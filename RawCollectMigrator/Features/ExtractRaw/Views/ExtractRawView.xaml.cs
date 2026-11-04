@@ -7,7 +7,6 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
-using Microsoft.Data.SqlClient;
 using Microsoft.Win32;
 using RawCollectMigrator.Infrastructure;
 
@@ -406,7 +405,7 @@ public partial class ExtractRawView : UserControl
         MigProgressText.Text = "사전 점검 중...";
         try
         {
-            var rep = await ExtractMigrationExecutor.PreflightAsync(
+            var rep = await ExtractPreflightChecker.CheckAsync(
                 Session.TargetConn.Trim(), sel, MigOptions(false));
 
             MigProgressText.Text = rep.CanProceed ? "사전 점검 통과" : "사전 점검 실패";
@@ -447,7 +446,7 @@ public partial class ExtractRawView : UserControl
         ExtractPreflight rep;
         try
         {
-            rep = await ExtractMigrationExecutor.PreflightAsync(
+            rep = await ExtractPreflightChecker.CheckAsync(
                 Session.TargetConn.Trim(), sel, MigOptions(false));
         }
         catch (Exception ex)

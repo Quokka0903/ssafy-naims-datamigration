@@ -27,10 +27,14 @@ public sealed class InsertColumnAuditTests
     private static readonly string RepoRoot = Path.GetFullPath(Path.Combine(
         AppContext.BaseDirectory, "..", "..", "..", ".."));
 
-    private static readonly string[] SourceFiles =
+    /// <summary>
+    /// 손으로 쓴 INSERT 가 사는 폴더. 파일이 아니라 폴더로 지정한다 — 파일을 나눠도 문장을 놓치지 않게.
+    /// (DB→DB 트랙의 INSERT 는 컬럼 목록을 실행 시 조립하므로 이 감사의 대상이 아니다.)
+    /// </summary>
+    private static readonly string[] SourceDirs =
     {
-        Path.Combine("RawCollectMigrator", "Features", "ExtractRaw", "Services", "ExtractMigrationExecutor.cs"),
-        Path.Combine("RawCollectMigrator", "Features", "Collection", "Services", "MigrationExecutor.cs"),
+        Path.Combine("RawCollectMigrator", "Features", "ExtractRaw", "Services"),
+        Path.Combine("RawCollectMigrator", "Features", "Collection", "Services"),
     };
 
     static InsertColumnAuditTests()
@@ -273,11 +277,12 @@ VALUES ( @ev, @len, @x, @y, @dt, @fc, @sf, @ef, @cf, @bw, @isTraining );";
     private static List<InsertStmt> LoadRealStatements()
     {
         var all = new List<InsertStmt>();
-        foreach (var rel in SourceFiles)
+        foreach (var rel in SourceDirs)
         {
-            var path = Path.Combine(RepoRoot, rel);
-            Assert.True(File.Exists(path), $"소스 파일이 없습니다: {path}");
-            all.AddRange(Parse(Path.GetFileName(rel), File.ReadAllText(path)));
+            var dir = Path.Combine(RepoRoot, rel);
+            Assert.True(Directory.Exists(dir), $"소스 폴더가 없습니다: {dir}");
+            foreach (var path in Directory.GetFiles(dir, "*.cs").OrderBy(f => f, StringComparer.Ordinal))
+                all.AddRange(Parse(Path.GetFileName(path), File.ReadAllText(path)));
         }
         return all;
     }
