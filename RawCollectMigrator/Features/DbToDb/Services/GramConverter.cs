@@ -79,18 +79,7 @@ public static class GramConverter
         if (frames <= 0 || bins <= 0)
             return new ConvertResult(false, Array.Empty<byte>(), "", 0, 0, "프레임/빈 수가 비정상");
 
-        var day = g.DetDate ?? baseDate ?? DateTime.Today;
-        var start = day.AddMilliseconds(Math.Max(0, g.StartTimeMs));
-        var end   = day.AddMilliseconds(Math.Max(0, g.EndTimeMs));
-
-        // 헤더에 쓸 만한 시간 범위가 없으면(둘 다 0 이거나 끝<시작) 넘겨받은 값으로 대신한다.
-        bool headerHasTime = g.EndTimeMs > g.StartTimeMs && g.StartTimeMs > 0;
-        if (!headerHasTime && fallbackStart is { } fs)
-        {
-            start = fs;
-            end = fallbackEnd is { } fe && fe > fs ? fe : fs;
-        }
-        if (end < start) end = start;
+        var (start, end) = ResolveTimeRange(g, baseDate, fallbackStart, fallbackEnd);
 
         // 레거시 Resolution 이 비어 있으면 주파수 범위에서 산출한다.
         double binRes = g.Resolution > 0
@@ -98,7 +87,39 @@ public static class GramConverter
             : (bins > 1 ? (g.EndFreq - g.StartFreq) / (bins - 1) : 0.0);
 
         string tag = forceTag is { Length: 2 } ft ? ft : ToR8Tag(g);
+        var output = WriteR8(g, tag, start, end, frames, bins, binRes);
 
+        var msg = $"{g.KindText} → R8 '{tag}'  |  {frames}프레임 × {bins}빈  |  {output.Length:N0} B";
+        if (g.Kind == LegacyGrmKind.RawFloat)
+            msg += "   ※ 헤더가 없어 주파수·시각 정보는 DB(FREQ_MIN/MAX, DET_DATE)에서 채워야 함";
+        return new ConvertResult(true, output, tag, frames, bins, msg);
+    }
+
+    /// <summary>
+    /// 절대 시작 · 끝 시각. 레거시 헤더(날짜 + 자정 이후 ms)로 만들고, 헤더에 쓸 만한 시간 범위가 없으면
+    /// (둘 다 0 이거나 끝&lt;시작) 넘겨받은 값으로 대신한다. 끝이 시작보다 앞서면 시작으로 맞춘다.
+    /// </summary>
+    private static (DateTime Start, DateTime End) ResolveTimeRange(
+        LegacyGrm g, DateTime? baseDate, DateTime? fallbackStart, DateTime? fallbackEnd)
+    {
+        var day = g.DetDate ?? baseDate ?? DateTime.Today;
+        var start = day.AddMilliseconds(Math.Max(0, g.StartTimeMs));
+        var end   = day.AddMilliseconds(Math.Max(0, g.EndTimeMs));
+
+        bool headerHasTime = g.EndTimeMs > g.StartTimeMs && g.StartTimeMs > 0;
+        if (!headerHasTime && fallbackStart is { } fs)
+        {
+            start = fs;
+            end = fallbackEnd is { } fe && fe > fs ? fe : fs;
+        }
+        if (end < start) end = start;
+        return (start, end);
+    }
+
+    /// <summary>R8 66B 공통 헤더 + 프레임(시각 + 진폭 float[bins]) 을 쓴다. 프레임 시각은 균등 분할한다.</summary>
+    private static byte[] WriteR8(LegacyGrm g, string tag, DateTime start, DateTime end,
+                                  int frames, int bins, double binRes)
+    {
         int frameBytes = GramHeader66.TimestampSize + bins * sizeof(float);
         var output = new byte[GramHeader66.TotalSize + (long)frames * frameBytes];
 
@@ -128,11 +149,7 @@ public static class GramConverter
                 Buffer.BlockCopy(amp, srcOffset * sizeof(float), output, pos, copy * sizeof(float));
             pos += bins * sizeof(float);   // 부족분은 0 으로 남긴다
         }
-
-        var msg = $"{g.KindText} → R8 '{tag}'  |  {frames}프레임 × {bins}빈  |  {output.Length:N0} B";
-        if (g.Kind == LegacyGrmKind.RawFloat)
-            msg += "   ※ 헤더가 없어 주파수·시각 정보는 DB(FREQ_MIN/MAX, DET_DATE)에서 채워야 함";
-        return new ConvertResult(true, output, tag, frames, bins, msg);
+        return output;
     }
 
     /// <summary>파일을 읽어 곧바로 R8 바이너리로 변환한다.</summary>

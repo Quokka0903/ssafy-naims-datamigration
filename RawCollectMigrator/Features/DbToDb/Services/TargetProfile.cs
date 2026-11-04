@@ -169,26 +169,33 @@ public sealed class TargetProfile
                 return ToLong(raw) is long p ? p + 1 : raw;
 
             case "map":
-                if (ToLong(raw) is not long v) return raw;
-                if (rule.Forbid.Contains(v))
-                {
-                    var msg = $"{targetTable}.{targetColumn}: 종전값 {v} 는 이 열에서 쓰이지 않는 값입니다 " +
-                              $"({rule.Note}). 소스를 확인하세요.";
-                    if (onForbidden != null) { onForbidden(msg); return raw; }
-                    throw new InvalidDataException(msg);
-                }
-                if (rule.Map.TryGetValue(v.ToString(), out var mapped)) return mapped;
-                if (rule.Passthrough) return raw;
-                {
-                    var msg = $"{targetTable}.{targetColumn}: 종전값 {v} 에 대응하는 최종값이 규칙에 없습니다 " +
-                              $"({rule.Note}). mapping_rules.json 의 valueTransforms 를 확인하세요.";
-                    if (onForbidden != null) { onForbidden(msg); return raw; }
-                    throw new InvalidDataException(msg);
-                }
+                return MapValue(targetTable, targetColumn, raw, rule, onForbidden);
 
             default:
                 return raw;
         }
+    }
+
+    /// <summary>값맵 규칙: 금지값 → 알림/예외, 대응값 → 그 값, 그 밖은 통과 규칙이면 그대로, 아니면 알림/예외.</summary>
+    private static object? MapValue(string targetTable, string targetColumn, object raw,
+                                    RuleValueTransform rule, Action<string>? onForbidden)
+    {
+        if (ToLong(raw) is not long v) return raw;
+        if (rule.Forbid.Contains(v))
+            return Reject($"{targetTable}.{targetColumn}: 종전값 {v} 는 이 열에서 쓰이지 않는 값입니다 " +
+                          $"({rule.Note}). 소스를 확인하세요.", raw, onForbidden);
+        if (rule.Map.TryGetValue(v.ToString(), out var mapped)) return mapped;
+        if (rule.Passthrough) return raw;
+        return Reject($"{targetTable}.{targetColumn}: 종전값 {v} 에 대응하는 최종값이 규칙에 없습니다 " +
+                      $"({rule.Note}). mapping_rules.json 의 valueTransforms 를 확인하세요.", raw, onForbidden);
+    }
+
+    /// <summary>알림 처리기가 있으면 알리고 원값을 돌려주고, 없으면 예외를 던진다.</summary>
+    private static object Reject(string msg, object raw, Action<string>? onForbidden)
+    {
+        if (onForbidden == null) throw new InvalidDataException(msg);
+        onForbidden(msg);
+        return raw;
     }
 
     // ── 값 영역(규격 enum) ───────────────────────────────────────

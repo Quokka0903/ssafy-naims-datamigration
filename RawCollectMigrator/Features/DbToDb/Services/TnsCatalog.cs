@@ -168,17 +168,7 @@ public static class TnsCatalog
         var result = new List<TnsEntry>();
         if (string.IsNullOrEmpty(text)) return result;
 
-        // 주석 제거 (줄 단위 '#')
-        var sb = new System.Text.StringBuilder(text.Length);
-        foreach (var raw in text.Split('\n'))
-        {
-            var line = raw;
-            int h = line.IndexOf('#');
-            if (h >= 0) line = line[..h];
-            sb.Append(line).Append('\n');
-        }
-        var body = sb.ToString();
-
+        var body = StripComments(text);
         int i = 0;
         while (i < body.Length)
         {
@@ -189,45 +179,76 @@ public static class TnsCatalog
             int eq = body.LastIndexOf('=', open);
             if (eq < 0) { i = open + 1; continue; }
 
-            int start = eq - 1;
-            while (start >= 0 && body[start] != '\n' && body[start] != ')') start--;
-            var alias = body[(start + 1)..eq].Trim();
-            // 별칭에 콤마(여러 별칭)가 붙을 수 있다 — 첫 것만 쓴다.
-            if (alias.Contains(',')) alias = alias.Split(',')[0].Trim();
-
-            // 괄호 균형으로 항목 본문 끝을 찾는다.
-            int depth = 0, j = open;
-            for (; j < body.Length; j++)
-            {
-                if (body[j] == '(') depth++;
-                else if (body[j] == ')') { depth--; if (depth == 0) { j++; break; } }
-            }
+            var alias = ReadAlias(body, eq);
+            int j = FindEntryEnd(body, open);
             var entry = body[open..Math.Min(j, body.Length)];
             i = j > open ? j : open + 1;
 
-            if (alias.Length == 0 || alias.Contains('(') || alias.Contains(')')) continue;
-            if (alias.Equals("IFILE", StringComparison.OrdinalIgnoreCase)) continue;
-
-            var hm = HostRx.Match(entry);
-            if (!hm.Success) continue;   // ADDRESS 가 없는 항목(파라미터 블록 등)은 제외
-            var pm = PortRx.Match(entry);
-            var sm = ServiceRx.Match(entry);
-
-            // [찾기:리스너정의제외] CONNECT_DATA 없이 ADDRESS 만 있는 항목은 "접속 대상"이 아니라
-            //   리스너 자신의 수신 주소 정의다(예: LISTENER_NAIMS12 = (ADDRESS=...(HOST=0.0.0.0)(PORT=1522))).
-            //   이걸 후보로 내보내면 0.0.0.0 같은 접속 불가 주소가 목록에 섞인다.
-            if (!sm.Success) continue;
-
-            var host = hm.Groups[1].Value;
-            if (host is "0.0.0.0" or "::" ) continue;   // 바인드 전용 주소
-
-            result.Add(new TnsEntry(
-                alias,
-                host,
-                pm.Success && int.TryParse(pm.Groups[1].Value, out var port) ? port : 1521,
-                sm.Groups[1].Value,
-                sourceFile));
+            if (TryCreateEntry(alias, entry, sourceFile) is { } e) result.Add(e);
         }
         return result;
+    }
+
+    /// <summary>줄 단위 '#' 주석을 지운다.</summary>
+    private static string StripComments(string text)
+    {
+        var sb = new System.Text.StringBuilder(text.Length);
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw;
+            int h = line.IndexOf('#');
+            if (h >= 0) line = line[..h];
+            sb.Append(line).Append('\n');
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>'=' 왼쪽, 줄 시작 또는 ')' 뒤까지의 토큰. 별칭에 콤마(여러 별칭)가 붙으면 첫 것만 쓴다.</summary>
+    private static string ReadAlias(string body, int eq)
+    {
+        int start = eq - 1;
+        while (start >= 0 && body[start] != '\n' && body[start] != ')') start--;
+        var alias = body[(start + 1)..eq].Trim();
+        if (alias.Contains(',')) alias = alias.Split(',')[0].Trim();
+        return alias;
+    }
+
+    /// <summary>괄호 균형으로 항목 본문 끝(닫는 괄호 다음 위치)을 찾는다. 닫히지 않으면 본문 끝.</summary>
+    private static int FindEntryEnd(string body, int open)
+    {
+        int depth = 0, j = open;
+        for (; j < body.Length; j++)
+        {
+            if (body[j] == '(') depth++;
+            else if (body[j] == ')') { depth--; if (depth == 0) { j++; break; } }
+        }
+        return j;
+    }
+
+    /// <summary>항목 하나를 접속 후보로 만든다. 접속 대상이 아니면(리스너 정의 · 바인드 주소 · IFILE 등) null.</summary>
+    private static TnsEntry? TryCreateEntry(string alias, string entry, string sourceFile)
+    {
+        if (alias.Length == 0 || alias.Contains('(') || alias.Contains(')')) return null;
+        if (alias.Equals("IFILE", StringComparison.OrdinalIgnoreCase)) return null;
+
+        var hm = HostRx.Match(entry);
+        if (!hm.Success) return null;   // ADDRESS 가 없는 항목(파라미터 블록 등)은 제외
+        var pm = PortRx.Match(entry);
+        var sm = ServiceRx.Match(entry);
+
+        // [찾기:리스너정의제외] CONNECT_DATA 없이 ADDRESS 만 있는 항목은 "접속 대상"이 아니라
+        //   리스너 자신의 수신 주소 정의다(예: LISTENER_NAIMS12 = (ADDRESS=...(HOST=0.0.0.0)(PORT=1522))).
+        //   이걸 후보로 내보내면 0.0.0.0 같은 접속 불가 주소가 목록에 섞인다.
+        if (!sm.Success) return null;
+
+        var host = hm.Groups[1].Value;
+        if (host is "0.0.0.0" or "::" ) return null;   // 바인드 전용 주소
+
+        return new TnsEntry(
+            alias,
+            host,
+            pm.Success && int.TryParse(pm.Groups[1].Value, out var port) ? port : 1521,
+            sm.Groups[1].Value,
+            sourceFile);
     }
 }
