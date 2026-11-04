@@ -15,10 +15,9 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" x:Name="HeaderText"
+        <TextBlock Grid.Row="0" Text="{Binding Header}"
                    FontSize="15" FontWeight="Bold" Margin="0,0,0,4"
-                   Foreground="{StaticResource TextBrush}"
-                   Text="연결 탐색"/>
+                   Foreground="{StaticResource TextBrush}"/>
         <TextBlock Grid.Row="1" TextWrapping="Wrap" Margin="0,0,0,10" FontSize="11"
                    Foreground="{StaticResource BrushTextHelp}"
                    Text="① 로컬 카탈로그는 부작용이 없습니다. ② 망 발견은 브로드캐스트 1회. ③ 서브넷 스캔은 망 스캔이므로 사전 승인 후 실행하세요. ④ 접속 판정은 입력한 계정으로 1회만 시도하며, 계정 잠김이 관측되면 해당 호스트 시도를 중단합니다."/>
@@ -29,57 +28,57 @@
                 Padding="10,8" Margin="0,0,0,8" CornerRadius="3">
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                    <Button Style="{StaticResource PrimaryButton}" x:Name="BtnLocal" Content="① 로컬 ODBC · TNS" Click="OnScanLocal"
+                    <Button Style="{StaticResource PrimaryButton}" Content="① 로컬 ODBC · TNS" Command="{Binding ScanLocalCommand}"
                             Padding="12,5"/>
-                    <Button Style="{StaticResource PrimaryButton}" x:Name="BtnBrowser" Content="② 망 자동 발견 (UDP 1434)" Click="OnDiscoverBrowser"
+                    <Button Style="{StaticResource PrimaryButton}" Content="② 망 자동 발견 (UDP 1434)" Command="{Binding DiscoverBrowserCommand}"
                             Padding="12,5" Margin="8,0,0,0"/>
 
                     <Border Width="1" Background="{StaticResource BorderBrush}" Margin="14,2,14,2"/>
 
                     <TextBlock Text="③ 대역:" VerticalAlignment="Center"
                                Foreground="{StaticResource TextBrush}"/>
-                    <ComboBox x:Name="CidrBox" Width="180" Margin="6,0,0,0" IsEditable="True"
+                    <ComboBox Width="180" Margin="6,0,0,0" IsEditable="True" ItemsSource="{Binding Subnets}" Text="{Binding Cidr, UpdateSourceTrigger=PropertyChanged}"
                               VerticalAlignment="Center"/>
                     <TextBlock Text="포트:" VerticalAlignment="Center" Margin="10,0,0,0"
                                Foreground="{StaticResource TextBrush}"/>
-                    <TextBox x:Name="PortsBox" Width="140" Margin="6,0,0,0" Text="1433,1521,1522"
+                    <TextBox Width="140" Margin="6,0,0,0" Text="{Binding Ports, UpdateSourceTrigger=PropertyChanged}"
                              VerticalAlignment="Center"
                              ToolTip="쉼표로 구분. Oracle 은 1521 이 아닐 수 있습니다(현장 예: 1522) — listener.ora 의 PORT 를 확인하세요."/>
-                    <Button Style="{StaticResource WarningButton}" x:Name="BtnScan" Content="서브넷 스캔" Click="OnScanSubnet"
+                    <Button Style="{StaticResource WarningButton}" Content="서브넷 스캔" Command="{Binding ScanSubnetCommand}"
                             Padding="12,5" Margin="8,0,0,0"
                            
                             ToolTip="망 스캔입니다. 실행 전 확인을 받습니다."/>
-                    <Button x:Name="BtnStop" Content="■ 중지" Click="OnStop" Padding="10,5"
-                            Margin="6,0,0,0" IsEnabled="False"/>
+                    <Button Content="■ 중지" Command="{Binding StopCommand}" Padding="10,5"
+                            Margin="6,0,0,0"/>
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="④ 접속 판정 —  계정:" VerticalAlignment="Center"
                                Foreground="{StaticResource TextBrush}"/>
-                    <TextBox x:Name="UserBox" Width="130" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    <TextBox Text="{Binding User, UpdateSourceTrigger=PropertyChanged}" Width="130" Margin="6,0,0,0" VerticalAlignment="Center"/>
                     <TextBlock Text="비밀번호:" VerticalAlignment="Center" Margin="10,0,0,0"
                                Foreground="{StaticResource TextBrush}"/>
                     <PasswordBox x:Name="PwdBox" Width="130" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                    <CheckBox x:Name="IntegratedChk" Content=" 통합 인증(MsSQL)" Margin="10,0,0,0"
+                    <CheckBox IsChecked="{Binding Integrated}" Content=" 통합 인증(MsSQL)" Margin="10,0,0,0"
                               VerticalAlignment="Center" Foreground="{StaticResource TextBrush}"/>
                     <TextBlock Text="방식:" VerticalAlignment="Center" Margin="10,0,0,0"
                                Foreground="{StaticResource TextBrush}"/>
-                    <ComboBox x:Name="ModeCombo" Width="120" Margin="6,0,0,0" SelectedIndex="0"
+                    <ComboBox Width="120" Margin="6,0,0,0" SelectedIndex="{Binding ModeIndex}"
                               VerticalAlignment="Center">
                         <ComboBoxItem Content="자동"/>
                         <ComboBoxItem Content="ODBC"/>
                         <ComboBoxItem Content="다이렉트"/>
                     </ComboBox>
-                    <Button Style="{StaticResource SuccessButton}" x:Name="BtnProbe" Content="선택 항목 접속 시험" Click="OnProbe"
+                    <Button Style="{StaticResource SuccessButton}" Content="선택 항목 접속 시험" Command="{Binding ProbeCommand}"
                             Padding="12,5" Margin="10,0,0,0"/>
-                    <Button Content="잠금 가드 해제" Click="OnClearLock" Padding="10,5" Margin="6,0,0,0"
+                    <Button Content="잠금 가드 해제" Command="{Binding ClearLockCommand}" Padding="10,5" Margin="6,0,0,0"
                             ToolTip="계정 잠금을 실제로 푼 뒤에만 누르세요."/>
                 </StackPanel>
             </StackPanel>
         </Border>
 
         <!-- 결과 -->
-        <DataGrid Grid.Row="3" x:Name="Grid" Style="{StaticResource DetailGrid}"
+        <DataGrid Grid.Row="3" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
                   AutoGenerateColumns="False" CanUserAddRows="False" SelectionMode="Extended"
                   GridLinesVisibility="Horizontal"
                   HorizontalGridLinesBrush="{StaticResource BorderBrush}">
@@ -128,19 +127,19 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" x:Name="StatusText" Text="대기" VerticalAlignment="Center"
+            <TextBlock Grid.Column="0" Text="{Binding Status}" VerticalAlignment="Center"
                        Margin="0,0,12,0" Foreground="{StaticResource AccentBrush}"/>
-            <ProgressBar Grid.Column="1" x:Name="Progress" Height="14" Minimum="0" Maximum="100"
+            <ProgressBar Grid.Column="1" Value="{Binding ProgressPercent, Mode=OneWay}" Height="14" Minimum="0" Maximum="100"
                          Background="{StaticResource BrushBGDeep}" Foreground="{StaticResource BrushPrimary}"/>
         </Grid>
 
         <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <Button Style="{StaticResource PrimaryButton}" Content="소스로 사용" Click="OnUseAsSource" Width="120" Margin="0,0,8,0"
+            <Button Style="{StaticResource PrimaryButton}" Content="소스로 사용" Command="{Binding UseAsSourceCommand}" Width="120" Margin="0,0,8,0"
                    />
-            <Button Style="{StaticResource DangerButton}" Content="타겟으로 사용" Click="OnUseAsTarget" Width="120" Margin="0,0,8,0"
+            <Button Style="{StaticResource DangerButton}" Content="타겟으로 사용" Command="{Binding UseAsTargetCommand}" Width="120" Margin="0,0,8,0"
                    
                     ToolTip="타겟은 항상 MsSQL 다이렉트입니다."/>
-            <Button Content="닫기" Click="OnClose" Width="80"/>
+            <Button Content="닫기" Command="{Binding CloseCommand}" Width="80"/>
         </StackPanel>
     </Grid>
 </Window>
