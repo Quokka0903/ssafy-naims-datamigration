@@ -152,7 +152,7 @@ public static class EndpointDiscovery
         if (colon > 0)
         {
             host = left[..colon].Trim();
-            int.TryParse(left[(colon + 1)..].Trim(), out port);
+            if (!int.TryParse(left[(colon + 1)..].Trim(), out port)) port = 0;
         }
         else host = left.Trim();
 
@@ -315,7 +315,7 @@ public static class EndpointDiscovery
         int comma = s.IndexOf(',');
         if (comma >= 0)
         {
-            int.TryParse(s[(comma + 1)..].Trim(), out port);
+            if (!int.TryParse(s[(comma + 1)..].Trim(), out port)) port = 0;
             s = s[..comma];
         }
         return (s.Trim(), port, instance);
@@ -384,7 +384,7 @@ public static class EndpointDiscovery
         if (len <= 0) return result;
 
         var text = Encoding.ASCII.GetString(buf, 3, len);
-        foreach (var block in text.Split(new[] { ";;" }, StringSplitOptions.RemoveEmptyEntries))
+        foreach (var block in text.Split(";;", StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = block.Split(';');
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -397,7 +397,7 @@ public static class EndpointDiscovery
             map.TryGetValue("Version", out var ver);
             map.TryGetValue("tcp", out var tcp);
 
-            int.TryParse(tcp, out int port);
+            if (!int.TryParse(tcp, out int port)) port = 0;
             bool isDefault = string.Equals(inst, "MSSQLSERVER", StringComparison.OrdinalIgnoreCase);
 
             result.Add(new DbEndpoint

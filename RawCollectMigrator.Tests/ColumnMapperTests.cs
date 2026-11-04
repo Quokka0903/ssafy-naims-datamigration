@@ -14,6 +14,8 @@ namespace RawCollectMigrator.Tests;
 /// </summary>
 public sealed class ColumnMapperTests
 {
+    private static readonly string[] ExpectedSourceOrder = { "DATA_ID", "COMMENTS", "COMMENT" };
+
     static ColumnMapperTests()
     {
         // 테스트 실행 폴더에 mapping_rules.json 이 전이 복사되지 않은 환경 대비:
@@ -143,7 +145,7 @@ public sealed class ColumnMapperTests
         Assert.Equal(MappingStatus.SourceOnly, alias.Status);
 
         // 결과 순서 불변식: 소스 컬럼 순 + 타겟 전용은 뒤
-        Assert.Equal(new[] { "DATA_ID", "COMMENTS", "COMMENT" },
+        Assert.Equal(ExpectedSourceOrder,
                      maps.Where(m => m.SourceName != "").Select(m => m.SourceName));
         Assert.All(maps.Skip(source.Count), m => Assert.Equal(MappingStatus.TargetOnly, m.Status));
     }

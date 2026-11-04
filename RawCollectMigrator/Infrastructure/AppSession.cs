@@ -270,11 +270,7 @@ public sealed class AppSession : INotifyPropertyChanged
                 SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
             };
             File.WriteAllText(ConfigPath,
-                JsonSerializer.Serialize(dto, new JsonSerializerOptions
-                {
-                    WriteIndented = true,
-                    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-                }),
+                JsonSerializer.Serialize(dto, JsonFileOptions.IndentedReadable),
                 new UTF8Encoding(false));
         }
         catch { /* 저장 실패가 작업을 막지 않는다 */ }

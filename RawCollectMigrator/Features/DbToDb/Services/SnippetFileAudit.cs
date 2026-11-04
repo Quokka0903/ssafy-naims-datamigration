@@ -12,7 +12,7 @@ public static class SnippetFileAudit
     /// <summary>스키마에서 ID 컬럼(첫 컬럼)과 파일명 컬럼(*FILENAME)을 찾는다.</summary>
     public static (string IdColumn, List<string> NameColumns) FindColumns(IReadOnlyList<ColumnInfo> cols)
     {
-        var idCol = cols.FirstOrDefault()?.Name ?? "";
+        var idCol = cols.Count > 0 ? cols[0].Name : "";
         var nameCols = cols.Where(c => c.Name.EndsWith("FILENAME", StringComparison.OrdinalIgnoreCase))
                            .Select(c => c.Name).ToList();
         return (idCol, nameCols);

@@ -91,7 +91,7 @@ public static class SdIndexParser
             {
                 var line = sr.ReadLine();
                 if (line == null) break;
-                if (line.Length > maxCharsPerLine) line = line.Substring(0, maxCharsPerLine) + " …";
+                if (line.Length > maxCharsPerLine) line = string.Concat(line.AsSpan(0, maxCharsPerLine), " …");
                 sb.AppendLine(line);
             }
             return sb.ToString();

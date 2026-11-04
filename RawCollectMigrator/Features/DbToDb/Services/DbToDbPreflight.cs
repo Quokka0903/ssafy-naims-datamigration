@@ -153,7 +153,7 @@ public sealed class DbToDbPreflight
         _log(rep.FullyReady ? "★ 전체 이관 준비 완료" : "△ 부분 이관 가능 — 위 항목 확인");
     }
 
-    private async Task<(bool ok, string msg)> TestConnAsync(
+    private static async Task<(bool ok, string msg)> TestConnAsync(
         DbProviderKind kind, DbConnectionMode mode, string conn, CancellationToken ct)
     {
         try

@@ -98,7 +98,7 @@ internal sealed class TargetRowStore
         plan.SubtreeParentColumn.Length > 0
             ? plan.ForeignKeys.FirstOrDefault(f =>
                   f.SourceColumn.Equals(plan.SubtreeParentColumn, StringComparison.OrdinalIgnoreCase))
-            : plan.ForeignKeys.FirstOrDefault(f => !f.Optional) ?? plan.ForeignKeys.FirstOrDefault();
+            : plan.ForeignKeys.FirstOrDefault(f => !f.Optional) ?? (plan.ForeignKeys.Count > 0 ? plan.ForeignKeys[0] : null);
 
     /// <summary>
     /// 키 컬럼 조건을 붙인다. 키 값이 하나라도 비면 false(대조하지 않는다).

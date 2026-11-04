@@ -158,7 +158,7 @@ internal sealed class SourceTableReader
 
         // 재사용 대조는 커밋된 기존 행을 읽으므로 공유 타겟 연결(트랜잭션 밖 읽기)로 처리한다.
         int matched = await _ids.SeedFromTargetAsync(
-            _tcn!, plan.SourceTable, plan.TargetTable, plan.TargetKeyColumn, pairs, ct, _tx);
+            _tcn!, plan.SourceTable, plan.TargetTable, plan.TargetKeyColumn, pairs, _tx, ct);
         if (matched > 0) _log($"    재사용 대조: 기존 {matched}건 선점");
     }
 }

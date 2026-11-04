@@ -253,15 +253,15 @@ Quick일시=20191223152004
             Assert.Contains("LIST/유효트랙수=2", pending);
 
             // 실제로 이관 결과에 남는 값
-            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/수집체계"));
-            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/수집일시"));
-            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/수집함="));
-            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/원음자료명"));
-            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/샘플율"));
+            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/수집체계", StringComparison.Ordinal));
+            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/수집일시", StringComparison.Ordinal));
+            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/수집함=", StringComparison.Ordinal));
+            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/원음자료명", StringComparison.Ordinal));
+            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/샘플율", StringComparison.Ordinal));
 
             // 미설정은 누락이 아니다
-            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/설명"));        // "-"
-            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/영상자료수"));   // "0"
+            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/설명", StringComparison.Ordinal));        // "-"
+            Assert.DoesNotContain(pending, x => x.StartsWith("LIST/영상자료수", StringComparison.Ordinal));   // "0"
         }
         finally { Directory.Delete(Path.GetDirectoryName(path)!, true); }
     }

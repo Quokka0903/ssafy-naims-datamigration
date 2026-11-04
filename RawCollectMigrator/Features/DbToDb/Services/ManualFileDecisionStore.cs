@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using RawCollectMigrator.Infrastructure;
 using RawCollectMigrator.Features.DbToDb.Models;
 
 namespace RawCollectMigrator.Features.DbToDb.Services;
@@ -33,6 +34,6 @@ public static class ManualFileDecisionStore
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SavePath)!);
         File.WriteAllText(SavePath,
-            JsonSerializer.Serialize(map, new JsonSerializerOptions { WriteIndented = true }));
+            JsonSerializer.Serialize(map, JsonFileOptions.Indented));
     }
 }

@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.Text.Json;
+using RawCollectMigrator.Infrastructure;
 using RawCollectMigrator.Features.DbToDb.Models.Rules;
 
 namespace RawCollectMigrator.Features.DbToDb.Models;
@@ -29,13 +30,7 @@ public static class MigrationRules
                 "mapping_rules.json 을 찾을 수 없습니다. csproj 의 CopyToOutputDirectory 설정을 확인하세요.");
 
         var json = File.ReadAllText(path);
-        var opts = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-            ReadCommentHandling = JsonCommentHandling.Skip,
-            AllowTrailingCommas = true,
-        };
-        return JsonSerializer.Deserialize<MigrationRulesModel>(json, opts)
+        return JsonSerializer.Deserialize<MigrationRulesModel>(json, JsonFileOptions.Lenient)
                ?? throw new InvalidDataException("mapping_rules.json 파싱 결과가 비어 있습니다.");
     }
 

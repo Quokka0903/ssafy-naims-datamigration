@@ -248,7 +248,7 @@ public sealed class DbToDbTablesViewModel : ObservableObject
             if (!m.IsCountable) { m.SourceCount = null; m.TargetCount = null; continue; }
 
             m.SourceCount = await TableInspector.TryGetRowCountAsync(kind, SourceMode, SrcConn, m.PrimarySourceTable);
-            m.TargetCount = m.PrimaryTargetTable.StartsWith("(")
+            m.TargetCount = m.PrimaryTargetTable.StartsWith('(')
                 ? null
                 : await TableInspector.TryGetRowCountAsync(DbProviderKind.MsSql, DbConnectionMode.Direct, DstConn, m.PrimaryTargetTable);
 
@@ -309,7 +309,7 @@ public sealed class DbToDbTablesViewModel : ObservableObject
         var srcCols = await TableInspector.GetColumnsAsync(SourceKind, SourceMode, SrcConn, m.PrimarySourceTable);
         if (srcCols.Count == 0) return $"소스 테이블 '{m.PrimarySourceTable}' 을(를) 찾을 수 없거나 접근 불가.";
 
-        var tgtCols = m.PrimaryTargetTable.StartsWith("(")
+        var tgtCols = m.PrimaryTargetTable.StartsWith('(')
             ? new List<ColumnInfo>()
             : await TableInspector.GetColumnsAsync(DbProviderKind.MsSql, DbConnectionMode.Direct, DstConn, m.PrimaryTargetTable);
 
@@ -382,7 +382,7 @@ public sealed class DbToDbTablesViewModel : ObservableObject
     private async Task LoadTargetRowsAsync()
     {
         if (_current is not { } m) return;
-        if (m.PrimaryTargetTable.StartsWith("("))
+        if (m.PrimaryTargetTable.StartsWith('('))
         {
             TgtRowInfo = "타겟 테이블이 확정되지 않았습니다.";
             return;

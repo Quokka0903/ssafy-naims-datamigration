@@ -138,6 +138,14 @@ dotnet_diagnostic.CA1303.severity = none
 # 새 코드는 CultureInfo.InvariantCulture 를 명시한다.
 dotnet_diagnostic.CA1305.severity = suggestion
 
+#### 성능 규칙 ####
+# CA1822(static 표시)는 비공개 · 내부 멤버만 본다. 공개 속성은 XAML 바인딩 대상이라
+# (바인딩은 인스턴스 속성만 따라간다) static 으로 바꾸면 화면이 끊긴다.
+dotnet_code_quality.CA1822.api_surface = private, internal
+# CA1859(인터페이스 대신 구체 형식)는 제안으로 둔다. 이 코드는 매개변수를 IReadOnlyList / IReadOnlySet 으로 받아
+# "읽기만 한다" 는 뜻을 드러내고, 스펙트로그램 생성기처럼 갈아 끼울 수 있게 인터페이스로 둔 곳이 있다.
+dotnet_diagnostic.CA1859.severity = suggestion
+
 [RawCollectMigrator.Tests/**.cs]
 # xUnit 시험 이름은 Method_Condition_Expected 처럼 밑줄을 쓴다.
 dotnet_naming_rule.members_rule.severity = none

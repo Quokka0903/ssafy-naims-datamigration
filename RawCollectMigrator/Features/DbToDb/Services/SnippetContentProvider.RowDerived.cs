@@ -67,7 +67,7 @@ public sealed partial class SnippetContentProvider
     /// 대개 같은 날이라는 이유로 채워 넣으면, 맞을 때는 티가 안 나고 틀릴 때는 알아낼 방법이 없다.
     /// 모르는 것은 모르는 채로 두어야 "이 행은 날짜를 모른다" 를 나중에 가려낼 수 있다.
     /// </summary>
-    private DateTime SnippetDate(IReadOnlyDictionary<string, object?> row) =>
+    private static DateTime SnippetDate(IReadOnlyDictionary<string, object?> row) =>
         row.GetValueOrDefault("DET_DATE") is DateTime d && !IsPlaceholderDate(d) ? d.Date : NoDate;
 
     private static bool IsPlaceholderDate(DateTime d) =>

@@ -1,4 +1,5 @@
-﻿using System.Collections.ObjectModel;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Collections.ObjectModel;
 using System.Windows.Input;
 using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Features.DbToDb.Services;
@@ -13,6 +14,8 @@ namespace RawCollectMigrator.Features.DbToDb.ViewModels;
 /// 소스 또는 타겟 접속문자열로 돌려준다.
 /// 비밀번호는 바인딩하지 않는다 — 창이 PasswordBox 에서 읽어 <see cref="_password"/> 로 건넨다.
 /// </summary>
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "취소 토큰은 스캔 한 번마다 만들고 그 스캔의 finally 에서 정리한다(스캔 사이에는 null).")]
 public sealed class EndpointBrowserViewModel : DialogViewModel
 {
     private readonly IDialogService _dialogs;

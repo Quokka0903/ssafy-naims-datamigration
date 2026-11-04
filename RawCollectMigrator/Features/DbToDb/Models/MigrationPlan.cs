@@ -42,7 +42,7 @@ public static class MigrationPlan
 
         new() { SourceTable = "WEAPON", TargetTable = "STD_WEAPON", SourcePk = "WEAPON_ID",
                 // [NAIMS-ISSUE:IDEMPOTENT-GAP] 부모 FK 가 없어 모델명 단독 자연키로 멱등.
-                DedupKeyColumns = new[] { "WEAPON_MODEL" },
+                DedupKeyColumns = ["WEAPON_MODEL"],
                 Note = "평문. 이름 컬럼은 WEAPON_NAME 이 아니라 WEAPON_MODEL — 매핑 재검증 완료. " +
                        "재이관 중복 방지: WEAPON_MODEL 자연키 dedup(타겟 컬럼 실측으로 자동 검증)." },
 
@@ -55,7 +55,7 @@ public static class MigrationPlan
                 //   실측: 같은 (소나, 0/0/NULL/300/300) 에 CWFM300L_U_NULL·CWFM300H_U_SEG2·
                 //   CWFM300L_D_SEG2·CWFM300H_D_SEG2 네 건이 있다. 이름의 U/D(상승·하강)와
                 //   SEG1/SEG2 가 실제 구분자다. SEGMENT_NAME 을 빼면 37행이 30행으로 뭉개졌다.
-                DedupKeyColumns = new[] { "SEGMENT_NAME", "FREQ_START", "FREQ_STOP", "MODULATION", "SEG_LEN_MS_MIN", "SEG_LEN_MS_MAX" },
+                DedupKeyColumns = ["SEGMENT_NAME", "FREQ_START", "FREQ_STOP", "MODULATION", "SEG_LEN_MS_MIN", "SEG_LEN_MS_MAX"],
                 Note = "재이관 중복 방지: (ACTIVE_SONAR, 주파수/변조/길이) 복합키 dedup." },
 
         new() { SourceTable = "DB_DIST_GROUP", TargetTable = "STD_DB_DIST_GROUP", SourcePk = "GROUP_ID" },
@@ -69,7 +69,7 @@ public static class MigrationPlan
                 // [NAIMS-ISSUE:IDEMPOTENT-GAP] NB_SNIPPET 과 같은 방식 — 오디오 파일명 자연키.
                 //   타겟 실측 컬럼명은 AUDIO_FILE_NAME (소스 AUDIO_FILENAME 에서 이름변경 매핑).
                 //   2026-08-19 G2 게이트가 오기(STD_TR_AUDIO_SNIPPET_FILE_NAME)를 잡아 교정.
-                DedupKeyColumns = new[] { "AUDIO_FILE_NAME" },
+                DedupKeyColumns = ["AUDIO_FILE_NAME"],
                 Note = ".wav 만. 실측 4개 전부 파일 없음 — 처리 방침 확인 필요. " +
                        "재이관 중복 방지: 오디오 파일명 dedup." },
 
@@ -100,7 +100,7 @@ public static class MigrationPlan
                     new ForeignKeyLink("SEVENTH_SEG_ID", "PULSE_SEGMENTS", "SEVENTH_SEG_ID", Optional: false),
                 },
                 // [NAIMS-ISSUE:IDEMPOTENT-GAP] (소나 + 펄스명)으로 재이관 중복 방지.
-                DedupKeyColumns = new[] { "PULSE_NAME" },
+                DedupKeyColumns = ["PULSE_NAME"],
                 Note = "소나 필수 FK. 세그먼트 7개는 FIRST_SEG_ID..SEVENTH_SEG_ID(NOT NULL), 미사용 슬롯 0 유지. " +
                        "재이관 중복 방지: (ACTIVE_SONAR, PULSE_NAME) 복합키 dedup." },
 
@@ -134,7 +134,7 @@ public static class MigrationPlan
                     new ForeignKeyLink("VESSEL_ID", "VESSEL_DATA", "REF_STD_VESSEL_DATA_ID"),
                 },
                 SubtreeParentColumn = "CLASS_ID",
-                DedupKeyColumns = new[] { "TR_NAME" },   // (REF_STD_CLASSES_ID, TR_NAME) 복합키
+                DedupKeyColumns = ["TR_NAME"],   // (REF_STD_CLASSES_ID, TR_NAME) 복합키
                 Note = "TR_NAME 암호화. 부모(클래스) 단위 멱등 + (클래스, TR_NAME) 복합키 dedup." },
 
         new() { SourceTable = "AI_SNIPPET", TargetTable = "STD_AI_SNIPPET", SourcePk = "AI_SNIPPET_ID",
@@ -142,7 +142,7 @@ public static class MigrationPlan
                 // [NAIMS-ISSUE:IDEMPOTENT-GAP] (펄스 + 그램 파일명) 복합키.
                 //   타겟 실측 컬럼명은 GRAM_FILE_NAME (소스 GRAM_FILENAME 에서 이름변경 매핑).
                 //   2026-08-19 G2 게이트가 오기(STD_AI_GRAM_SNIPPET_FILE_NAME)를 잡아 교정.
-                DedupKeyColumns = new[] { "GRAM_FILE_NAME" },
+                DedupKeyColumns = ["GRAM_FILE_NAME"],
                 // [NAIMS-ISSUE:DERIVED-CHILD] 스펙트로그램은 레거시에 없어 스니펫 원음에서 산출해 넣는다.
                 DerivedChild = new DerivedChildSpec("STD_AI_SPECTROGRAM", "REF_STD_AI_SNIPPET_ID"),
                 Note = ".grm → R8 66B 변환. 실측 6개 참조 중 1개만 파일 존재. " +
@@ -159,7 +159,7 @@ public static class MigrationPlan
         new() { SourceTable = "HARMONICS", TargetTable = "STD_HARMONICS", SourcePk = "HARM_ID",
                 ForeignKeys = new[] { new ForeignKeyLink("SIGNATURES_ID", "SIGNATURES", "REF_STD_SIGNATURES_ID", Optional: false) },
                 SubtreeParentColumn = "SIGNATURES_ID",
-                DedupKeyColumns = new[] { "HARM_NO" },   // (REF_STD_SIGNATURES_ID, HARM_NO) 복합키
+                DedupKeyColumns = ["HARM_NO"],   // (REF_STD_SIGNATURES_ID, HARM_NO) 복합키
                 Note = "부모(시그니처) 단위 멱등 + (시그니처, HARM_NO) 복합키 dedup." },
 
         new() { SourceTable = "TR_FRAME", TargetTable = "STD_TR_FRAME", SourcePk = "FRAME_ID",
@@ -215,13 +215,13 @@ public static class MigrationPlan
         // [NAIMS-ISSUE:IDEMPOTENT-GAP] ISUS90 전용 3표 — 부모 FK + 값 컬럼으로 재이관 중복 방지.
         new() { SourceTable = "PULSE_FREQUENCY_ISUS90",  TargetTable = "STD_PULSE_FREQUENCY_ISUS90",  SourcePk = "PULSE_F_ID",
                 ForeignKeys = new[] { new ForeignKeyLink("SONAR_ID", "ACTIVE_SONAR", "REF_STD_ACTV_SONAR_ID", Optional: false) },
-                DedupKeyColumns = new[] { "FREQUENCY" } },          // 타겟 실측명(소스 FREQUENCY 동일명)
+                DedupKeyColumns = ["FREQUENCY"] },          // 타겟 실측명(소스 FREQUENCY 동일명)
         new() { SourceTable = "PULSE_SEG_LENGTH_ISUS90", TargetTable = "STD_PULSE_SEG_LENGTH_ISUS90", SourcePk = "SEG_ID",
                 ForeignKeys = new[] { new ForeignKeyLink("PULSE_F_ID", "PULSE_FREQUENCY_ISUS90", "REF_STD_PULSE_FREQUENCY_ISUS90_ID", Optional: false) },
-                DedupKeyColumns = new[] { "LENGTH_MIN", "LENGTH_MAX" } },   // 타겟 실측명
+                DedupKeyColumns = ["LENGTH_MIN", "LENGTH_MAX"] },   // 타겟 실측명
         new() { SourceTable = "PULSE_SEG_SWING_ISUS90",  TargetTable = "STD_PULSE_SEG_SWING_ISUS90",  SourcePk = "SWING_ID",
                 ForeignKeys = new[] { new ForeignKeyLink("PULSE_F_ID", "PULSE_FREQUENCY_ISUS90", "REF_STD_PULSE_FREQUENCY_ISUS90_ID", Optional: false) },
-                DedupKeyColumns = new[] { "SWING", "MODULATION" } },        // 타겟 실측명
+                DedupKeyColumns = ["SWING", "MODULATION"] },        // 타겟 실측명
     };
 
     /// <summary>

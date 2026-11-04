@@ -1,4 +1,5 @@
-﻿using Microsoft.Data.SqlClient;
+﻿using System.Diagnostics.CodeAnalysis;
+using Microsoft.Data.SqlClient;
 using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Infrastructure;
 
@@ -38,6 +39,8 @@ namespace RawCollectMigrator.Features.DbToDb.Services;
 ///   · 스니펫 blob 은 파일 로드 + 그램 변환으로 채운다
 /// 배포관리·변경이력 분류는 제외한다(옵션).
 /// </summary>
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "타겟 연결 · 트랜잭션은 RunAsync 한 번 안에서 열고 그 finally 에서 닫는다.")]
 public sealed class DbToDbExecutor
 {
 

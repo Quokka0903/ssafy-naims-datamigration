@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Windows.Input;
 
 namespace RawCollectMigrator.Infrastructure.Mvvm;
@@ -7,6 +8,8 @@ namespace RawCollectMigrator.Infrastructure.Mvvm;
 /// 한 번에 하나만 <see cref="Begin"/> 할 수 있고, 그 동안 <see cref="Stop"/> 으로 취소를 요청할 수 있다.
 /// 상태가 바뀌면 명령들의 실행 가능 여부를 다시 묻게 한다.
 /// </summary>
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "취소 토큰은 Begin 에서 만들고 End 에서 정리한다(실행 사이에는 null).")]
 public sealed class RunGate
 {
     private CancellationTokenSource? _cts;

@@ -19,6 +19,8 @@ namespace RawCollectMigrator.Tests;
 /// </summary>
 public sealed class SpsListReaderTests
 {
+    private static readonly int[] ExpectedSegmentCounts = { 2, 1, 0 };
+
     // ── 바이트 조립 도우미 ───────────────────────────────────────────────
 
     /// <summary>이벤트 헤더 필드를 순서대로 쓴다(패딩 제어는 호출자가 인자로 지정).</summary>
@@ -155,7 +157,7 @@ public sealed class SpsListReaderTests
             var (events, layout, error) = SpsListReader.Read(path);
             Assert.Null(error);
             Assert.Equal(3, events.Count);
-            Assert.Equal(new[] { 2, 1, 0 }, events.ConvertAll(e => e.SegmentCount).ToArray());
+            Assert.Equal(ExpectedSegmentCounts, events.ConvertAll(e => e.SegmentCount).ToArray());
             Assert.Equal("A_detect+counts+dir255", layout);
             Assert.StartsWith("AAS packed/", SpsListReader.DescribeLayout(layout));
         }
@@ -172,7 +174,7 @@ public sealed class SpsListReaderTests
             var (events, layout, error) = SpsListReader.Read(path);
             Assert.Null(error);
             Assert.Equal(3, events.Count);
-            Assert.Equal(new[] { 2, 1, 0 }, events.ConvertAll(e => e.SegmentCount).ToArray());
+            Assert.Equal(ExpectedSegmentCounts, events.ConvertAll(e => e.SegmentCount).ToArray());
             Assert.Equal("P_pad+dir255+t5+seg68", layout);
             Assert.StartsWith("CDMU padded/", SpsListReader.DescribeLayout(layout));
         }

@@ -1,4 +1,5 @@
-﻿using System.Collections.ObjectModel;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Collections.ObjectModel;
 using System.Data;
 using System.Windows.Input;
 using RawCollectMigrator.Features.DbToDb.Models;
@@ -12,6 +13,8 @@ namespace RawCollectMigrator.Features.DbToDb.ViewModels;
 /// 이관 결과 창: 전체 요약(검산) · 테이블별 좌우 대조 탭 · 레코드 매칭 탭 · 레코드 미리보기.
 /// 두 표의 셀 강조 · 스크롤 동기화 · 행 펼침 같은 순수 화면 동작은 창 코드비하인드에 있다.
 /// </summary>
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "미리보기 취소 토큰은 다음 미리보기가 시작될 때 앞의 것을 취소만 한다(진행 중 조회가 그 토큰을 계속 쓰므로 폐기하지 않는다. 타이머 없는 토큰이라 붙들린 자원이 없다).")]
 public sealed class MigrationResultViewModel : DialogViewModel
 {
     private static readonly int[] RowLimits = { 50, 100, 300, 500 };

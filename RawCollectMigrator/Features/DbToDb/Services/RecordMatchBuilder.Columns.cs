@@ -218,7 +218,7 @@ public static partial class RecordMatchBuilder
         return string.Equals(sa, sb, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool IsNum(object v) =>
+    private static bool IsNum(object? v) =>
         v is byte or sbyte or short or ushort or int or uint or long or ulong
           or float or double or decimal;
 

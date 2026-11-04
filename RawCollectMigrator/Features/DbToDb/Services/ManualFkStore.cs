@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using RawCollectMigrator.Infrastructure;
 
 namespace RawCollectMigrator.Features.DbToDb.Services;
 
@@ -30,6 +31,6 @@ public static class ManualFkStore
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SavePath)!);
         File.WriteAllText(SavePath,
-            JsonSerializer.Serialize(map, new JsonSerializerOptions { WriteIndented = true }));
+            JsonSerializer.Serialize(map, JsonFileOptions.Indented));
     }
 }

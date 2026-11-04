@@ -567,11 +567,11 @@ public sealed class CryptoContext
     }
 
     /// <summary>Mode 와 무관하게 키를 연다. 능력 판정(ProbeAsync) 중에는 이쪽을 써야 한다.</summary>
-    private async Task OpenKeyCoreAsync(DbConnection cn, CancellationToken ct) =>
+    private static async Task OpenKeyCoreAsync(DbConnection cn, CancellationToken ct) =>
         await ExecAsync(cn,
             $"OPEN SYMMETRIC KEY {SymmetricKeyName} DECRYPTION BY CERTIFICATE {CertificateName};", ct);
 
-    private async Task CloseKeyCoreAsync(DbConnection cn, CancellationToken ct)
+    private static async Task CloseKeyCoreAsync(DbConnection cn, CancellationToken ct)
     {
         try { await ExecAsync(cn, $"CLOSE SYMMETRIC KEY {SymmetricKeyName};", ct); }
         catch (OperationCanceledException) { throw; }

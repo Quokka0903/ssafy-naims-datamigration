@@ -191,11 +191,7 @@ public static class ConnectionVault
                        "다른 계정·다른 PC 에서는 풀리지 않습니다.",
             };
             File.WriteAllText(StorePath,
-                JsonSerializer.Serialize(dto, new JsonSerializerOptions
-                {
-                    WriteIndented = true,
-                    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-                }),
+                JsonSerializer.Serialize(dto, JsonFileOptions.IndentedReadable),
                 new UTF8Encoding(false));
         }
         catch { /* 저장 실패가 작업을 막지 않는다 */ }

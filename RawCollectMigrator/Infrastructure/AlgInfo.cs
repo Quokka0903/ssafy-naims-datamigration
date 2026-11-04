@@ -31,9 +31,9 @@ public sealed class AlgInfo
         get
         {
             if (MissionDateFrom.Length != 8) return null;
-            if (!int.TryParse(MissionDateFrom.Substring(0, 4), out int y)) return null;
-            if (!int.TryParse(MissionDateFrom.Substring(4, 2), out int mo)) return null;
-            if (!int.TryParse(MissionDateFrom.Substring(6, 2), out int d)) return null;
+            if (!int.TryParse(MissionDateFrom.AsSpan(0, 4), out int y)) return null;
+            if (!int.TryParse(MissionDateFrom.AsSpan(4, 2), out int mo)) return null;
+            if (!int.TryParse(MissionDateFrom.AsSpan(6, 2), out int d)) return null;
             try { return new DateTime(y, mo, d); } catch { return null; }
         }
     }

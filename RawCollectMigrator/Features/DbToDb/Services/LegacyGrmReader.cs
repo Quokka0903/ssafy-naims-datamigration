@@ -144,7 +144,7 @@ public static class LegacyGrmReader
         // 파일명이 1차 힌트지만, 최종 판정은 "헤더 크기 + 본문 크기"가 파일 크기와 맞는지로 한다.
         var name = Path.GetFileName(filePath).ToLowerInvariant();
         LegacyGrm first, second;
-        if (name.StartsWith("ai_"))
+        if (name.StartsWith("ai_", StringComparison.Ordinal))
         {
             first  = TryReadAi(bytes, filePath);
             if (first.Ok) return first;

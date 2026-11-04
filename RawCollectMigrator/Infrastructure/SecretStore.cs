@@ -85,7 +85,7 @@ public static class SecretStore
 
         var key = Regex.IsMatch(conn, @"(?i)\b(?:uid|dsn|driver|dbq)\s*=") ? "Pwd" : "Password";
         var t = conn.TrimEnd();
-        return t + (t.EndsWith(";", StringComparison.Ordinal) ? "" : ";") + key + "=" + password + ";";
+        return t + (t.EndsWith(';') ? "" : ";") + key + "=" + password + ";";
     }
 
     /// <summary>로그·화면에 내보낼 때 쓰는 마스킹(비밀번호 값을 *** 로).</summary>

@@ -33,9 +33,7 @@ public static class ExtractDetailLoader
 
     private static async Task LoadShortPeriodAsync(ExtractItem it)
     {
-        (LstHeader hdr, List<SdEvent> lstEvts, List<SdEvent> spsEvts,
-         string? spsLayout, string? error) result = default;
-        await Task.Run(() =>
+        var result = await Task.Run(() =>
         {
             var lst = it.HasEventList && !string.IsNullOrEmpty(it.EventListPath)
                 ? EventListReader.Read(it.EventListPath!)
@@ -45,7 +43,8 @@ public static class ExtractDetailLoader
                 : (events: new List<SdEvent>(), layout: (string?)null, error: (string?)null);
             // 파싱 실패 사유는 합쳐서 화면에 드러낸다(침묵 부분-결과 금지).
             var err = string.Join(" / ", new[] { lst.error, sps.error }.Where(s => !string.IsNullOrEmpty(s)));
-            result = (lst.header, lst.events, sps.events, sps.layout, err.Length == 0 ? null : err);
+            return (hdr: lst.header, lstEvts: lst.events, spsEvts: sps.events, spsLayout: sps.layout,
+                    error: err.Length == 0 ? null : err);
         });
 
         it.LstHeader = result.hdr;

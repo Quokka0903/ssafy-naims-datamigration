@@ -333,7 +333,7 @@ public sealed partial class MigrationSession
         _log($"산출물 폴더: {Dir}");
     }
 
-    private object Summarize(MigrationReport r, GateScore? gate) => new
+    private static object Summarize(MigrationReport r, GateScore? gate) => new
     {
         dryRun = r.DryRun,
         totals = new

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
@@ -15,6 +16,8 @@ namespace RawCollectMigrator.Features.Collection.ViewModels;
 /// 임무폴더를 스캔해 고른 것을 사전 점검 · 시험 실행(INSERT 후 롤백) · 실제 이관한다.
 /// 적재 대상의 단일 원본은 <see cref="AppSession"/>(시작 화면)이다.
 /// </summary>
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "취소 토큰은 실행 한 번마다 만들고 그 실행의 finally 에서 정리한다(실행 사이에는 null).")]
 public sealed class CollectionViewModel : ObservableObject
 {
     /// <summary>폴더 고르기 창의 기본 시작 위치(경로가 아직 없을 때).</summary>

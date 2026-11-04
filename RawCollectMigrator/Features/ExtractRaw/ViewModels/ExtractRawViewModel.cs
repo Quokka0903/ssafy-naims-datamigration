@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Windows.Input;
 using RawCollectMigrator.Features.ExtractRaw.Models;
@@ -12,6 +13,8 @@ namespace RawCollectMigrator.Features.ExtractRaw.ViewModels;
 /// 사전 점검 · 시험 실행(INSERT 후 롤백) · 실제 이관한다.
 /// 적재 대상 · 원음 경로의 단일 원본은 <see cref="AppSession"/>(시작 화면)이다.
 /// </summary>
+[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "취소 토큰은 실행 한 번마다 만들고 그 실행의 finally 에서 정리한다(실행 사이에는 null).")]
 public sealed class ExtractRawViewModel : ObservableObject
 {
     private readonly IDialogService _dialogs;

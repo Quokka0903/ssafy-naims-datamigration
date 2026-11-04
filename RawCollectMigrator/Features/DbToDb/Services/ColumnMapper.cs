@@ -297,7 +297,7 @@ public static class ColumnMapper
         var s = name.Replace("_", "").ToUpperInvariant();
         if (s.EndsWith("IES", StringComparison.Ordinal)) s = s[..^3] + "Y";
         else if (s.EndsWith("ES", StringComparison.Ordinal) && s.Length > 4) s = s[..^2];
-        else if (s.EndsWith("S", StringComparison.Ordinal) && s.Length > 3) s = s[..^1];
+        else if (s.EndsWith('S') && s.Length > 3) s = s[..^1];
         return s;
     }
 

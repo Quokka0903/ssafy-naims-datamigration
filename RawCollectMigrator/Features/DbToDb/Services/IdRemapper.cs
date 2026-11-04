@@ -86,8 +86,8 @@ public sealed class IdRemapper
         string targetTable,
         string targetKeyColumn,
         IEnumerable<(long SourceId, string Key)> pairs,
-        CancellationToken ct = default,
-        DbTransaction? tx = null)
+        DbTransaction? tx = null,
+        CancellationToken ct = default)
     {
         // 타겟의 (자연키 → RECORD_ID) 를 한 번에 읽어 메모리에서 대조한다.
         var existing = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);

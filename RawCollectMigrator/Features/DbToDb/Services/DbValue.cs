@@ -5,7 +5,7 @@ namespace RawCollectMigrator.Features.DbToDb.Services;
 /// <summary>DB 값 · 문자열의 작은 변환 도우미(이관 경로 공용).</summary>
 internal static class DbValue
 {
-    internal static bool IsNumeric(object v) =>
+    internal static bool IsNumeric(object? v) =>
         v is byte or sbyte or short or ushort or int or uint or long or ulong
           or float or double or decimal;
 
