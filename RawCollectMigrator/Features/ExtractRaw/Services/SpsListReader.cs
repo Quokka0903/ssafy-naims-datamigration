@@ -214,51 +214,27 @@ public static class SpsListReader
 
         bool Fail() { fs.Position = basePos; return false; }
 
-        if (!TryReadInt32(br, out int eventId)) return Fail();
+        var r = new FieldReader(br);
+        int eventId = r.Int32();
         // 구조체 통째 읽기 산출물은 long(4B) 뒤 __int64 앞에 4B 정렬 패딩이 있다.
-        if (layout.Padded && !TrySkip(br, 4)) return Fail();
-        if (!TryReadInt64(br, out long startTime)) return Fail();
-        if (!TryReadInt64(br, out long endTime)) return Fail();
-        if (!TryReadInt64(br, out long eventLength)) return Fail();
+        if (layout.Padded) r.Skip(4);
+        long startTime = r.Int64();
+        long endTime = r.Int64();
+        long eventLength = r.Int64();
+        if (!r.Ok) return Fail();
 
-        uint? eventDetectTypeRaw = null;
-        if (layout.HasEventDetectType)
-        {
-            if (!TryReadUInt32(br, out uint dt)) return Fail();
-            eventDetectTypeRaw = dt;
-            if (dt > 1000) return Fail();
-        }
+        if (!TryReadDetectType(r, layout, out uint? eventDetectTypeRaw)) return Fail();
 
-        if (!TryReadInt32(br, out int segCount)) return Fail();
-        if (segCount < 0 || segCount > 200000) return Fail();
+        int segCount = r.Int32();
+        if (!r.Ok || segCount < 0 || segCount > 200000) return Fail();
 
-        int ai = 0, tr = 0, unk = 0;
-        if (layout.HasCounts)
-        {
-            if (!TryReadInt32(br, out ai)) return Fail();
-            if (!TryReadInt32(br, out tr)) return Fail();
-            if (!TryReadInt32(br, out unk)) return Fail();
-            if (ai < 0 || tr < 0 || unk < 0) return Fail();
-            // [NAIMS-ISSUE:SPSLIST-COUNTS-OVERFLOW] AI/TR/UNK 는 "표시용" 카운터라 SegmentCount 를 넘을 수 있다.
-            //   두 레거시 모두 파일에서 읽은 카운터 값 위에 세그먼트를 세며 ++ 를 덧쌓고 그대로 다시 저장한다
-            //   (AAS ModelPreciseAnalysis.cpp:4532 / USPASK ShortSignalProcessMainDlg.cpp:1526 의 읽기 루프)
-            //   → 열었다 저장할 때마다 값이 누적된다. 실측: 수집원음자료\ISUS83_20241125132026 의 SPSlist 는
-            //     TR=2 인데 세그먼트는 1개(같은 파일의 단주기원음자료 사본은 TR=1) — 정상 AAS 파일이다.
-            //   예전 게이트(ai/tr/unk <= segCount)는 이 파일을 통째로 거부해 항목 전체가 이관 실패했다.
-            //   실제 개수는 ParseWith 에서 세그먼트를 직접 세어 다시 채우므로 여기선 상한만 본다.
-            if (ai > 200000 || tr > 200000 || unk > 200000) return Fail();
-        }
+        if (!TryReadCounters(r, layout)) return Fail();
 
-        if (!TryReadUInt32(br, out uint manualAuto)) return Fail();
-
-        string dirPath = string.Empty;
-        if (layout.DirLen > 0)
-        {
-            if (!TryReadBytesExact(br, layout.DirLen, out var dirBuf)) return Fail();
-            dirPath = DecodeFixedString(dirBuf, Encoding.GetEncoding(949));
-        }
+        uint manualAuto = r.UInt32();
+        string dirPath = ReadDirPath(r, layout);
         // 구조체 통째 읽기면 헤더 끝에 꼬리 정렬 패딩이 붙는다(크기는 빌드 환경 의존 → 후보로 시도).
-        if (layout.EvtTrailPad > 0 && !TrySkip(br, layout.EvtTrailPad)) return Fail();
+        if (layout.EvtTrailPad > 0) r.Skip(layout.EvtTrailPad);
+        if (!r.Ok) return Fail();
 
         long remain = fs.Length - fs.Position;
         long need = (long)segCount * layout.SegSize;
@@ -285,6 +261,46 @@ public static class SpsListReader
         return true;
     }
 
+    /// <summary>레이아웃에 이벤트 검출 타입이 있으면 읽는다. 읽지 못했거나 1000 을 넘으면 false.</summary>
+    private static bool TryReadDetectType(FieldReader r, HeaderLayout layout, out uint? raw)
+    {
+        raw = null;
+        if (!layout.HasEventDetectType) return true;
+
+        uint dt = r.UInt32();
+        if (!r.Ok || dt > 1000) return false;
+        raw = dt;
+        return true;
+    }
+
+    /// <summary>레이아웃에 AI/TR/UNK 카운터가 있으면 읽고 범위만 본다. 읽지 못했거나 범위 밖이면 false.</summary>
+    private static bool TryReadCounters(FieldReader r, HeaderLayout layout)
+    {
+        if (!layout.HasCounts) return true;
+
+        int ai = r.Int32();
+        int tr = r.Int32();
+        int unk = r.Int32();
+        if (!r.Ok) return false;
+        if (ai < 0 || tr < 0 || unk < 0) return false;
+        // [NAIMS-ISSUE:SPSLIST-COUNTS-OVERFLOW] AI/TR/UNK 는 "표시용" 카운터라 SegmentCount 를 넘을 수 있다.
+        //   두 레거시 모두 파일에서 읽은 카운터 값 위에 세그먼트를 세며 ++ 를 덧쌓고 그대로 다시 저장한다
+        //   (AAS ModelPreciseAnalysis.cpp:4532 / USPASK ShortSignalProcessMainDlg.cpp:1526 의 읽기 루프)
+        //   → 열었다 저장할 때마다 값이 누적된다. 실측: 수집원음자료\ISUS83_20241125132026 의 SPSlist 는
+        //     TR=2 인데 세그먼트는 1개(같은 파일의 단주기원음자료 사본은 TR=1) — 정상 AAS 파일이다.
+        //   예전 게이트(ai/tr/unk <= segCount)는 이 파일을 통째로 거부해 항목 전체가 이관 실패했다.
+        //   실제 개수는 ParseWith 에서 세그먼트를 직접 세어 다시 채우므로 여기선 상한만 본다.
+        return ai <= 200000 && tr <= 200000 && unk <= 200000;
+    }
+
+    /// <summary>레이아웃에 디렉터리 경로 필드가 있으면 고정폭 CP949 로 읽는다. 없거나 읽지 못하면 빈 문자열.</summary>
+    private static string ReadDirPath(FieldReader r, HeaderLayout layout)
+    {
+        if (layout.DirLen <= 0) return string.Empty;
+        var dirBuf = r.Bytes(layout.DirLen);
+        return r.Ok ? DecodeFixedString(dirBuf, Encoding.GetEncoding(949)) : string.Empty;
+    }
+
     /// <summary>
     /// 현재 스트림 위치에서 세그먼트 레코드 1건(고정 <see cref="SegmentRecordSize"/>=64바이트)을 파싱한다.
     /// 필드 레이아웃(리틀엔디언, 오프셋 누계):
@@ -305,21 +321,23 @@ public static class SpsListReader
     {
         seg = new SdSegment();
         long start = br.BaseStream.Position;
-        if (!TryReadUInt32(br, out uint segId)) return false;
+        var r = new FieldReader(br);
+        uint segId = r.UInt32();
         // 구조체 통째 읽기면 UINT(4B) 뒤 __int64 앞에 4B 정렬 패딩이 있다.
-        if (layout.Padded && !TrySkip(br, 4)) return false;
-        if (!TryReadInt64(br, out long segStart)) return false;
-        if (!TryReadInt64(br, out long segEnd)) return false;
-        if (!TryReadInt64(br, out long segLen)) return false;
-        if (!TryReadSingle(br, out float ldaX)) return false;
-        if (!TryReadSingle(br, out float ldaY)) return false;
-        if (!TryReadUInt32(br, out uint segType)) return false;
-        if (!TryReadUInt32(br, out uint frameCount)) return false;
-        if (!TryReadSingle(br, out float startFreq)) return false;
-        if (!TryReadSingle(br, out float endFreq)) return false;
-        if (!TryReadInt32(br, out int mod)) return false;
-        if (!TryReadSingle(br, out float centerFreq)) return false;
-        if (!TryReadSingle(br, out float bandwidth)) return false;
+        if (layout.Padded) r.Skip(4);
+        long segStart = r.Int64();
+        long segEnd = r.Int64();
+        long segLen = r.Int64();
+        float ldaX = r.Single();
+        float ldaY = r.Single();
+        uint segType = r.UInt32();
+        uint frameCount = r.UInt32();
+        float startFreq = r.Single();
+        float endFreq = r.Single();
+        int mod = r.Int32();
+        float centerFreq = r.Single();
+        float bandwidth = r.Single();
+        if (!r.Ok) return false;
 
         seg.SegmentID = (int)segId;
         seg.StartTime = segStart;
@@ -337,18 +355,7 @@ public static class SpsListReader
 
         // 레코드 전체 크기(패딩 포함)만큼 정확히 소비해 다음 레코드 경계를 맞춘다.
         long consumed = br.BaseStream.Position - start;
-        if (consumed < layout.SegSize && !TrySkip(br, (int)(layout.SegSize - consumed))) return false;
-        return true;
-    }
-
-    /// <summary>정렬 패딩 등 의미 없는 n바이트를 건너뛴다. 잔여가 모자라면 false(잘린 파일 방어).</summary>
-    /// <param name="br">읽을 BinaryReader.</param>
-    /// <param name="n">건너뛸 바이트 수.</param>
-    /// <returns>정확히 n바이트를 건너뛰면 true.</returns>
-    private static bool TrySkip(BinaryReader br, int n)
-    {
-        if (br.BaseStream.Length - br.BaseStream.Position < n) return false;
-        br.BaseStream.Position += n;
+        if (consumed < layout.SegSize && !FieldReader.TrySkip(br, (int)(layout.SegSize - consumed))) return false;
         return true;
     }
 
@@ -361,21 +368,32 @@ public static class SpsListReader
     /// </summary>
     /// <param name="s">검사 대상 세그먼트.</param>
     /// <returns>모든 범위 조건을 통과하면 true(유효해 보임), 아니면 false.</returns>
-    private static bool LooksLikeValidSegment(SdSegment s)
+    private static bool LooksLikeValidSegment(SdSegment s) =>
+        HasPlausibleIdentity(s) && HasFiniteMeasures(s) && HasPlausibleFrequencies(s);
+
+    /// <summary>식별자 · 시간 · 길이 · 프레임 수 · 검출 타입 범위.</summary>
+    private static bool HasPlausibleIdentity(SdSegment s)
     {
         if (s.SegmentID < 0 || s.SegmentID > 1_000_000_000) return false;
         if (s.StartTime > 0 && s.EndTime > 0 && s.EndTime < s.StartTime) return false;
         if (s.Length < 0) return false;
-        if (!double.IsFinite(s.LDAx) || !double.IsFinite(s.LDAy)) return false;
-        if (!double.IsFinite(s.StartFreq) || !double.IsFinite(s.EndFreq)) return false;
+        if (s.FrameCount < 0 || s.FrameCount > 10_000_000) return false;
+        return s.DetectingType >= 0 && s.DetectingType <= 1000;
+    }
+
+    /// <summary>LDA 좌표 · 주파수 · 센터 · 대역폭이 모두 유한(NaN · Inf 아님).</summary>
+    private static bool HasFiniteMeasures(SdSegment s) =>
+        double.IsFinite(s.LDAx) && double.IsFinite(s.LDAy)
+        && double.IsFinite(s.StartFreq) && double.IsFinite(s.EndFreq)
+        && double.IsFinite(s.CenterFreq) && double.IsFinite(s.BandWidth);
+
+    /// <summary>주파수류(시작 · 끝 · 센터 · 대역폭)가 0 ~ 100만 안.</summary>
+    private static bool HasPlausibleFrequencies(SdSegment s)
+    {
         if (s.StartFreq < 0 || s.EndFreq < 0) return false;
         if (s.StartFreq > 1_000_000 || s.EndFreq > 1_000_000) return false;
-        if (!double.IsFinite(s.CenterFreq) || !double.IsFinite(s.BandWidth)) return false;
         if (s.CenterFreq < 0 || s.CenterFreq > 1_000_000) return false;
-        if (s.BandWidth < 0 || s.BandWidth > 1_000_000) return false;
-        if (s.FrameCount < 0 || s.FrameCount > 10_000_000) return false;
-        if (s.DetectingType < 0 || s.DetectingType > 1000) return false;
-        return true;
+        return s.BandWidth >= 0 && s.BandWidth <= 1_000_000;
     }
 
     /// <summary>
@@ -392,36 +410,4 @@ public static class SpsListReader
         if (nul >= 0) s = s[..nul];
         return s.Trim();
     }
-
-    /// <summary>지정 길이만큼 정확히 읽어낸다. 잔여 바이트가 부족해 요청 길이보다 적게 읽히면 false(잘린 파일 방어).</summary>
-    /// <param name="br">읽을 BinaryReader.</param>
-    /// <param name="len">읽어야 할 바이트 수.</param>
-    /// <param name="bytes">읽은 바이트 배열(길이가 len과 다를 수 있음).</param>
-    /// <returns>정확히 len바이트를 읽으면 true.</returns>
-    private static bool TryReadBytesExact(BinaryReader br, int len, out byte[] bytes)
-    { bytes = br.ReadBytes(len); return bytes.Length == len; }
-    /// <summary>4바이트 Int32를 경계 검사 후 읽는다. 잔여 바이트가 4 미만이면 읽지 않고 false.</summary>
-    /// <param name="br">읽을 BinaryReader.</param>
-    /// <param name="v">읽은 값(실패 시 0).</param>
-    /// <returns>읽기 성공 시 true.</returns>
-    private static bool TryReadInt32(BinaryReader br, out int v)
-    { v = 0; if (br.BaseStream.Length - br.BaseStream.Position < 4) return false; v = br.ReadInt32(); return true; }
-    /// <summary>4바이트 UInt32를 경계 검사 후 읽는다. 잔여 바이트가 4 미만이면 읽지 않고 false.</summary>
-    /// <param name="br">읽을 BinaryReader.</param>
-    /// <param name="v">읽은 값(실패 시 0).</param>
-    /// <returns>읽기 성공 시 true.</returns>
-    private static bool TryReadUInt32(BinaryReader br, out uint v)
-    { v = 0; if (br.BaseStream.Length - br.BaseStream.Position < 4) return false; v = br.ReadUInt32(); return true; }
-    /// <summary>8바이트 Int64를 경계 검사 후 읽는다. 잔여 바이트가 8 미만이면 읽지 않고 false.</summary>
-    /// <param name="br">읽을 BinaryReader.</param>
-    /// <param name="v">읽은 값(실패 시 0).</param>
-    /// <returns>읽기 성공 시 true.</returns>
-    private static bool TryReadInt64(BinaryReader br, out long v)
-    { v = 0; if (br.BaseStream.Length - br.BaseStream.Position < 8) return false; v = br.ReadInt64(); return true; }
-    /// <summary>4바이트 IEEE754 Single을 경계 검사 후 읽는다. 잔여 바이트가 4 미만이면 읽지 않고 false.</summary>
-    /// <param name="br">읽을 BinaryReader.</param>
-    /// <param name="v">읽은 값(실패 시 0).</param>
-    /// <returns>읽기 성공 시 true.</returns>
-    private static bool TryReadSingle(BinaryReader br, out float v)
-    { v = 0; if (br.BaseStream.Length - br.BaseStream.Position < 4) return false; v = br.ReadSingle(); return true; }
 }

@@ -67,24 +67,7 @@ public static class EventListReader
             string? firstLine = reader.ReadLine();
             if (firstLine == null) return (header, events, null);
 
-            string eventCountLine;
-            if (long.TryParse(firstLine.TrimStart(), out _))
-            {
-                eventCountLine = firstLine.TrimStart();
-            }
-            else
-            {
-                header.RawAcousticDataFileName = SafeSubstr(firstLine, 0, 80).TrimEnd();
-                header.DetectSystem             = SafeSubstr(firstLine, 80, 30).TrimEnd();
-                header.DetectShipName           = SafeSubstr(firstLine, 110, 30).TrimEnd();
-                header.DetectSonar              = SafeSubstr(firstLine, 140, 10).TrimEnd();
-                header.DetectDate               = SafeSubstr(firstLine, 150, 20).TrimEnd();
-                header.AnalyzerID               = SafeSubstr(firstLine, 170, 8).TrimEnd();
-                header.ClassificationEquipment  = SafeSubstr(firstLine, 178, 8).TrimEnd();
-
-                eventCountLine = reader.ReadLine()?.TrimStart() ?? "";
-            }
-
+            string eventCountLine = ReadHeader(reader, firstLine, header);
             if (!long.TryParse(eventCountLine, out var eventCount))
                 return (header, events, $"이벤트 수 라인이 숫자가 아님: \"{eventCountLine}\"");
 
@@ -98,102 +81,13 @@ public static class EventListReader
                     break;
                 }
 
-                var evt = new SdEvent
-                {
-                    Index = evtIdx,
-                    EventID = ParseInt64(line, 0, 8),
-                    StartTime = ParseInt64(line, 8, 20),
-                    EndTime = ParseInt64(line, 28, 20),
-                    EventLength = ParseInt64(line, 48, 20),
-                    DetectingType = SafeSubstr(line, 68, 3),
-                    PRI = ParseInt64(line, 71, 20),
-                    TRMMode = SafeSubstr(line, 91, 10),
-                    SPL = ParseDouble(line, 101, 16),
-                    Modulation = SafeSubstr(line, 117, 12),
-                    Comment = SafeSubstr(line, 129, 80),
-                    GramSnippetFileName = SafeSubstr(line, 209, 80).Trim(),
-                    AudioSnippetFileName = SafeSubstr(line, 289, 80).Trim(),
-                    SnippetComment = SafeSubstr(line, 369, 80).Trim(),
-                    ManualOrAuto = line.Length > 449
-                        && line.Substring(449, Math.Min(2, line.Length - 449)).Trim() == "1"
-                };
-
+                var evt = ParseEventLine(line, evtIdx);
                 bool trFlag = isTR ?? evt.DetectingType.Equals("TR", StringComparison.OrdinalIgnoreCase);
 
                 int segCount = int.TryParse(reader.ReadLine()?.Trim(), out var sc) ? sc : 0;
                 evt.SegmentCount = segCount;
 
-                for (int segIdx = 0; segIdx < segCount; segIdx++)
-                {
-                    string? segLine = reader.ReadLine();
-                    if (segLine == null)
-                    {
-                        error = $"이벤트 {evt.EventID}: 세그먼트 {segIdx + 1}/{segCount} 읽는 중 EOF (파일 절단 의심)";
-                        break;
-                    }
-
-                    var seg = new SdSegment
-                    {
-                        Index = segIdx,
-                        SegmentID = (int)ParseInt64(segLine, 0, 8),
-                        StartTime = ParseInt64(segLine, 8, 20),
-                        EndTime = ParseInt64(segLine, 28, 20),
-                        Length = ParseInt64(segLine, 48, 20),
-                        DetectingType = DetectTypeToInt(SafeSubstr(segLine, 68, 3).Trim()),
-                        LDAx = ParseDouble(segLine, 71, 16),
-                        LDAy = ParseDouble(segLine, 87, 16),
-                        StartFreq = ParseDouble(segLine, 103, 16),
-                        EndFreq = ParseDouble(segLine, 119, 16),
-                        Modulation = int.TryParse(SafeSubstr(segLine, 135, 4), out var md) ? md : 0,
-                        CenterFreq = ParseDouble(segLine, 139, 16),
-                        BandWidth = ParseDouble(segLine, 155, 16),
-                        SnippetFileName = SafeSubstr(segLine, 171, 80).Trim(),
-                        DBSegID = ParseInt64(segLine, 251, 16),
-                    };
-                    seg.FrameCount = (int)(seg.Length / 15625);
-
-                    if (trFlag)
-                    {
-                        var l1 = ReadNextNonEmptyLine(reader);
-                        if (l1 == null)
-                        {
-                            error = $"이벤트 {evt.EventID}: TR 블록 읽는 중 EOF (파일 절단 의심)";
-                            break;
-                        }
-
-                        if (LooksLikeSmallInt(l1))
-                        {
-                            var l2 = ReadNextNonEmptyLine(reader);
-                            if (l2 == null)
-                            {
-                                error = $"이벤트 {evt.EventID}: TR 블록 읽는 중 EOF (파일 절단 의심)";
-                                break;
-                            }
-                            if (LooksLikeDoubleLine(l2)) seg.PatternValue = ParseDoubleLine(l2);
-                            else
-                            {
-                                seg.PatternValue = ParseDoubleLine(l1);
-                                if (!SkipFrameTriples(reader, l2, out var frErr))
-                                {
-                                    error = $"이벤트 {evt.EventID}: {frErr}";
-                                    break;
-                                }
-                                goto AfterTr;
-                            }
-                        }
-                        else seg.PatternValue = ParseDoubleLine(l1);
-
-                        if (!SkipFrameTriples(reader, null, out var frErr2))
-                        {
-                            error = $"이벤트 {evt.EventID}: {frErr2}";
-                            break;
-                        }
-                        AfterTr:;
-                    }
-
-                    evt.Segments.Add(seg);
-                }
-
+                error = ReadSegments(reader, evt, segCount, trFlag);
                 if (error != null) break;   // 세그먼트/TR 블록 손상 — 이벤트 루프도 중단
 
                 // 세그먼트 타입별 재집계
@@ -210,6 +104,118 @@ public static class EventListReader
             error = $"[{ex.GetType().Name}] {ex.Message}";
         }
         return (header, events, error);
+    }
+
+    /// <summary>
+    /// 첫 줄이 숫자면 헤더 없는 파일이라 그 줄이 곧 이벤트 수다. 아니면 고정폭 헤더를 읽고 다음 줄을 이벤트 수로 본다.
+    /// </summary>
+    /// <returns>이벤트 수 줄(앞 공백 제거).</returns>
+    private static string ReadHeader(StreamReader reader, string firstLine, LstHeader header)
+    {
+        if (long.TryParse(firstLine.TrimStart(), out _)) return firstLine.TrimStart();
+
+        header.RawAcousticDataFileName = SafeSubstr(firstLine, 0, 80).TrimEnd();
+        header.DetectSystem             = SafeSubstr(firstLine, 80, 30).TrimEnd();
+        header.DetectShipName           = SafeSubstr(firstLine, 110, 30).TrimEnd();
+        header.DetectSonar              = SafeSubstr(firstLine, 140, 10).TrimEnd();
+        header.DetectDate               = SafeSubstr(firstLine, 150, 20).TrimEnd();
+        header.AnalyzerID               = SafeSubstr(firstLine, 170, 8).TrimEnd();
+        header.ClassificationEquipment  = SafeSubstr(firstLine, 178, 8).TrimEnd();
+
+        return reader.ReadLine()?.TrimStart() ?? "";
+    }
+
+    /// <summary>이벤트 고정폭 줄 하나를 해석한다.</summary>
+    private static SdEvent ParseEventLine(string line, int evtIdx) => new()
+    {
+        Index = evtIdx,
+        EventID = ParseInt64(line, 0, 8),
+        StartTime = ParseInt64(line, 8, 20),
+        EndTime = ParseInt64(line, 28, 20),
+        EventLength = ParseInt64(line, 48, 20),
+        DetectingType = SafeSubstr(line, 68, 3),
+        PRI = ParseInt64(line, 71, 20),
+        TRMMode = SafeSubstr(line, 91, 10),
+        SPL = ParseDouble(line, 101, 16),
+        Modulation = SafeSubstr(line, 117, 12),
+        Comment = SafeSubstr(line, 129, 80),
+        GramSnippetFileName = SafeSubstr(line, 209, 80).Trim(),
+        AudioSnippetFileName = SafeSubstr(line, 289, 80).Trim(),
+        SnippetComment = SafeSubstr(line, 369, 80).Trim(),
+        ManualOrAuto = line.Length > 449
+            && line.Substring(449, Math.Min(2, line.Length - 449)).Trim() == "1"
+    };
+
+    /// <summary>이벤트의 세그먼트 줄을 읽어 붙인다. TR 이벤트는 세그먼트마다 패턴값 · 프레임 블록이 따라온다.</summary>
+    /// <returns>절단 · 손상이면 오류 문구, 정상이면 null. 오류 난 세그먼트는 붙이지 않는다.</returns>
+    private static string? ReadSegments(StreamReader reader, SdEvent evt, int segCount, bool trFlag)
+    {
+        for (int segIdx = 0; segIdx < segCount; segIdx++)
+        {
+            string? segLine = reader.ReadLine();
+            if (segLine == null)
+                return $"이벤트 {evt.EventID}: 세그먼트 {segIdx + 1}/{segCount} 읽는 중 EOF (파일 절단 의심)";
+
+            var seg = ParseSegmentLine(segLine, segIdx);
+            if (trFlag && ReadTrBlock(reader, seg, evt.EventID) is { } trError)
+                return trError;
+
+            evt.Segments.Add(seg);
+        }
+        return null;
+    }
+
+    /// <summary>세그먼트 고정폭 줄 하나를 해석한다. FrameCount 는 Length/15625 로 산출한다.</summary>
+    private static SdSegment ParseSegmentLine(string segLine, int segIdx)
+    {
+        var seg = new SdSegment
+        {
+            Index = segIdx,
+            SegmentID = (int)ParseInt64(segLine, 0, 8),
+            StartTime = ParseInt64(segLine, 8, 20),
+            EndTime = ParseInt64(segLine, 28, 20),
+            Length = ParseInt64(segLine, 48, 20),
+            DetectingType = DetectTypeToInt(SafeSubstr(segLine, 68, 3).Trim()),
+            LDAx = ParseDouble(segLine, 71, 16),
+            LDAy = ParseDouble(segLine, 87, 16),
+            StartFreq = ParseDouble(segLine, 103, 16),
+            EndFreq = ParseDouble(segLine, 119, 16),
+            Modulation = int.TryParse(SafeSubstr(segLine, 135, 4), out var md) ? md : 0,
+            CenterFreq = ParseDouble(segLine, 139, 16),
+            BandWidth = ParseDouble(segLine, 155, 16),
+            SnippetFileName = SafeSubstr(segLine, 171, 80).Trim(),
+            DBSegID = ParseInt64(segLine, 251, 16),
+        };
+        seg.FrameCount = (int)(seg.Length / 15625);
+        return seg;
+    }
+
+    /// <summary>
+    /// TR 세그먼트 뒤의 패턴값 · 프레임 블록을 읽는다.
+    /// 첫 줄이 작은 정수면 그 다음 줄이 패턴값일 수 있다. 다음 줄이 실수 줄이 아니면
+    /// 첫 줄이 패턴값이고, 이미 읽은 다음 줄은 프레임 블록의 첫 줄이다.
+    /// </summary>
+    /// <returns>절단 · 손상이면 오류 문구, 정상이면 null.</returns>
+    private static string? ReadTrBlock(StreamReader reader, SdSegment seg, long eventId)
+    {
+        var l1 = ReadNextNonEmptyLine(reader);
+        if (l1 == null) return $"이벤트 {eventId}: TR 블록 읽는 중 EOF (파일 절단 의심)";
+
+        string? firstFrameLine = null;
+        if (LooksLikeSmallInt(l1))
+        {
+            var l2 = ReadNextNonEmptyLine(reader);
+            if (l2 == null) return $"이벤트 {eventId}: TR 블록 읽는 중 EOF (파일 절단 의심)";
+            if (LooksLikeDoubleLine(l2)) seg.PatternValue = ParseDoubleLine(l2);
+            else
+            {
+                seg.PatternValue = ParseDoubleLine(l1);
+                firstFrameLine = l2;
+            }
+        }
+        else seg.PatternValue = ParseDoubleLine(l1);
+
+        return SkipFrameTriples(reader, firstFrameLine, out var frErr) ? null : $"이벤트 {eventId}: {frErr}";
     }
 
     /// <summary>
