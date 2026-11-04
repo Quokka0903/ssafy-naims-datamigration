@@ -1,6 +1,7 @@
 ﻿<Application x:Class="RawCollectMigrator.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mvvm="clr-namespace:RawCollectMigrator.Infrastructure.Mvvm"
              StartupUri="Shell/MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -17,6 +18,8 @@
 
         <!-- [찾기:MVVM] ViewModel 의 bool 을 표시 여부로 바꾼다(true = Visible, false = Collapsed). -->
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+        <!-- 반대: true = Collapsed, false = Visible ("선택 없음" 안내 등). -->
+        <mvvm:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility"/>
 
         <!--
           상세 그리드 공용 스타일.

@@ -28,7 +28,7 @@ public interface IDialogService
     string? PickFolder(string title, string? initialDirectory = null);
 
     /// <summary>열 파일 고르기. 취소면 null.</summary>
-    string? PickOpenFile(string title, string filter, string? initialDirectory = null);
+    string? PickOpenFile(string title, string filter, string? initialDirectory = null, string? fileName = null);
 
     /// <summary>저장할 파일 고르기. 취소면 null.</summary>
     string? PickSaveFile(string title, string filter, string defaultFileName, string? initialDirectory = null);

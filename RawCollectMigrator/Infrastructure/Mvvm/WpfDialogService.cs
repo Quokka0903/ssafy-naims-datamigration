@@ -64,9 +64,9 @@ public sealed class WpfDialogService : IDialogService
     }
 
     /// <inheritdoc />
-    public string? PickOpenFile(string title, string filter, string? initialDirectory = null)
+    public string? PickOpenFile(string title, string filter, string? initialDirectory = null, string? fileName = null)
     {
-        var dlg = new OpenFileDialog { Title = title, Filter = filter };
+        var dlg = new OpenFileDialog { Title = title, Filter = filter, FileName = fileName ?? "" };
         if (!string.IsNullOrWhiteSpace(initialDirectory) && Directory.Exists(initialDirectory))
             dlg.InitialDirectory = initialDirectory;
         return dlg.ShowDialog(_owner()) == true ? dlg.FileName : null;
