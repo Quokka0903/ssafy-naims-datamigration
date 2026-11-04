@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>환경 점검 결과.</summary>
 public sealed class PreflightReport

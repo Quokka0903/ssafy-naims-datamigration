@@ -1,8 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
+﻿using System.IO;
 using System.Text;
-using RawCollectMigrator.Features.ExtractRaw;
+using RawCollectMigrator.Features.ExtractRaw.Services;
 using Xunit;
 
 namespace RawCollectMigrator.Tests;

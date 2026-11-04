@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>세션 단계.</summary>
 public enum Stage

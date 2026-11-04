@@ -3,9 +3,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using RawCollectMigrator.Features.ExtractRaw.Models;
+using RawCollectMigrator.Features.ExtractRaw.Services;
+using RawCollectMigrator.Features.ExtractRaw.ViewModels;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Views;
 
 /// <summary>
 /// 발췌 원음 화면. 데이터 · 명령은 <see cref="ExtractRawViewModel"/> 이 갖고,

@@ -1,8 +1,4 @@
-﻿using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
-namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models.Rules;
 
 /// <summary>타겟 고정 기본값 (JSON targetFixedDefault[] 항목).</summary>
 public sealed class RuleFixedDefault

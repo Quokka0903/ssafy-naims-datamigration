@@ -1,9 +1,10 @@
 ﻿using System.Data;
 using System.IO;
-using RawCollectMigrator.Features.DbToDb.Spectrogram;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services.Spectrogram;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 스니펫 테이블(STD_NB/AI/TR_SNIPPET)의 blob·산출 컬럼을 파일에서 채운다.

@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>덤프 복구 실행 옵션(화면 입력을 담는 값 객체).</summary>
 public sealed class DumpRestoreOptions

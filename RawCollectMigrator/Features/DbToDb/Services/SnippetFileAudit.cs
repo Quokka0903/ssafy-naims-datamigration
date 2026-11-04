@@ -1,6 +1,7 @@
 using System.Data;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 테이블의 동반 파일을 DB ↔ 디스크 양방향으로 대조한다: DB 레코드가 참조하는 파일이 폴더에 있는지,

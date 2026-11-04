@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>수록매체 1건. 하나의 매체에 담긴 레코드(수록 구간) 집합을 표현.</summary>
 public sealed class SupplementRecmedia

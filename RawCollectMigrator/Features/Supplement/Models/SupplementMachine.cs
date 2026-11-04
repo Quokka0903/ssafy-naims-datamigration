@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>소음원 기계 1건(가동 시간·발생 주파수). SupplementNoiseInfo에 종속.</summary>
 public sealed class SupplementMachine

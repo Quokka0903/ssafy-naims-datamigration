@@ -1,9 +1,11 @@
 ﻿using System.IO;
 using System.Windows.Input;
-using RawCollectMigrator.Features.ExtractRaw;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
+using RawCollectMigrator.Infrastructure;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.ViewModels;
 
 /// <summary>DB→DB 화면의 실행 쪽: 환경 점검 · 암호화 추출 · DryRun/Trial/Commit · 세션(리허설 → 승인 → 커밋) · 자동 준비.</summary>
 public sealed partial class DbToDbViewModel

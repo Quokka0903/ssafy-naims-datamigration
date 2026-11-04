@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>세트(관측 회차)별 항해·해양환경 정보. 진수 위치·심도·속력과 수온 프로파일을 담음.</summary>
 public sealed class SupplementNaviSeaInfo

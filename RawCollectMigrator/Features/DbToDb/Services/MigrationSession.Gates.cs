@@ -1,10 +1,6 @@
-﻿using System.IO;
-using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using Microsoft.Data.SqlClient;
+﻿using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // 게이트 채점(G1 연결 · G2 매핑 · G3 DryRun · G4 Trial).
 public sealed partial class MigrationSession

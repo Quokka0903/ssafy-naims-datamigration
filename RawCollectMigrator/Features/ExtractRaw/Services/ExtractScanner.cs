@@ -1,6 +1,7 @@
 ﻿using System.IO;
+using RawCollectMigrator.Features.ExtractRaw.Models;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Services;
 
 /// <summary>디렉터리를 훑어 협대역/단주기 발췌 항목 목록을 산출하는 스캐너.</summary>
 public static class ExtractScanner

@@ -1,4 +1,6 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿using RawCollectMigrator.Features.DbToDb.Models;
+
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>DB 값 · 문자열의 작은 변환 도우미(이관 경로 공용).</summary>
 internal static class DbValue

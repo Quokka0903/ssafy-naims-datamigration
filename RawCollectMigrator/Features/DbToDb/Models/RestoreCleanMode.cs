@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>
 /// 재적재 전 대상 스키마 정리 방식. classic imp 는 append(INSERT) 전용이라 재실행 중복을 막으려면 선정리가 필요하다.

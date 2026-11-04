@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.ExtractRaw;
+﻿namespace RawCollectMigrator.Features.ExtractRaw.Models;
 
 /// <summary>발췌 원음 자료 종류.</summary>
 public enum ExtractKind

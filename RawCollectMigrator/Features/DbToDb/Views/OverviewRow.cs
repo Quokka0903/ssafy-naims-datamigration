@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Views;
 
 // [찾기:이관결과창] 전체 요약 표의 한 행
 /// <summary>

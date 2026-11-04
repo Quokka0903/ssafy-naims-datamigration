@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>세션 실행 옵션(원버튼 동작 조정).</summary>
 public sealed class SessionOptions

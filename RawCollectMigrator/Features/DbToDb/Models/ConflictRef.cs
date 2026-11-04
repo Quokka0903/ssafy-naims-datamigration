@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 // [찾기:충돌해결]
 /// <summary>멱등 충돌 한 건. 어느 행이, 어느 컬럼이, 무엇에서 무엇으로 달라지는지.</summary>

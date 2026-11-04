@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>사전 매핑 리스트의 한 행(컬럼 1개).</summary>
 public sealed class SchemaMapRow

@@ -1,9 +1,12 @@
 ﻿using System.Collections.ObjectModel;
 using System.Data;
 using System.Windows.Input;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
+using RawCollectMigrator.Features.DbToDb.Views;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.ViewModels;
 
 /// <summary>
 /// 이관 결과 창: 전체 요약(검산) · 테이블별 좌우 대조 탭 · 레코드 매칭 탭 · 레코드 미리보기.

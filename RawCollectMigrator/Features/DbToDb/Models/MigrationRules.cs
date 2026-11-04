@@ -1,7 +1,8 @@
 ﻿using System.IO;
 using System.Text.Json;
+using RawCollectMigrator.Features.DbToDb.Models.Rules;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>
 /// mapping_rules.json 을 로드해 매핑 규칙을 제공하는 단일 접근점.

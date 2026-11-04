@@ -1,4 +1,6 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿using RawCollectMigrator.Features.DbToDb.Models;
+
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 실제 이관 전 환경 점검. 두 전제를 구체 수치로 판정한다.

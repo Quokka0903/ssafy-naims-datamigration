@@ -1,7 +1,9 @@
 ﻿using Microsoft.Data.SqlClient;
-using static RawCollectMigrator.Features.DbToDb.DbValue;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Infrastructure;
+using static RawCollectMigrator.Features.DbToDb.Services.DbValue;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 테이블 한 개를 이관한다(<see cref="DbToDbExecutor"/> 에서 분리).
@@ -396,7 +398,7 @@ internal sealed class TableMigrator
         {
             res.Skipped++;
             res.AddSkipReason(SkipKindOf(ex));
-            if (res.Errors.Count < ErrorSampleLimit) res.Errors.Add($"행 PK={srcPk}: {ExtractRaw.ExceptionText.Describe(ex)}");
+            if (res.Errors.Count < ErrorSampleLimit) res.Errors.Add($"행 PK={srcPk}: {ExceptionText.Describe(ex)}");
         }
     }
 
@@ -490,7 +492,7 @@ internal sealed class TableMigrator
         {
             if (res.Errors.Count < ErrorSampleLimit)
                 res.Errors.Add($"{spec.TargetTable} 자식행 실패(부모 RECORD_ID={parentId}): " +
-                               ExtractRaw.ExceptionText.Describe(ex));
+                               ExceptionText.Describe(ex));
         }
     }
 

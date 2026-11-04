@@ -1,4 +1,6 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿using RawCollectMigrator.Features.DbToDb.Models;
+
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>타겟 컬럼 종류 판정과 안전 채움값(이관 경로 공용).</summary>
 internal static class TargetColumnRules

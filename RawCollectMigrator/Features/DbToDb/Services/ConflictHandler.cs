@@ -1,9 +1,10 @@
 ﻿using System.Data;
 using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Infrastructure;
-using static RawCollectMigrator.Features.DbToDb.DbValue;
+using static RawCollectMigrator.Features.DbToDb.Services.DbValue;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 멱등 충돌 처리(<see cref="DbToDbExecutor"/> 에서 분리). 타겟에 이미 있는 행과 넣으려던 값을 맞대

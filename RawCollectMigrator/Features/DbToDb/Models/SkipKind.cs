@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 // [NAIMS-ISSUE:GATE-METRICS] 스킵 사유 분류
 /// <summary>스킵 사유 분류 상수. 게이트 채점이 이 문자열로 판정하므로 임의로 바꾸지 말 것.</summary>

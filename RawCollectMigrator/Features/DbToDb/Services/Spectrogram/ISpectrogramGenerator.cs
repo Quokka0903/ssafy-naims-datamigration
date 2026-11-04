@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb.Spectrogram;
+﻿namespace RawCollectMigrator.Features.DbToDb.Services.Spectrogram;
 
 /// <summary>
 /// WAV 원음에서 스펙트로그램을 만드는 생성기.

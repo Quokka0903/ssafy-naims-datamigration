@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>
 /// CLASS(함정급) 단위 선택 이관 UI의 체크박스 한 줄.

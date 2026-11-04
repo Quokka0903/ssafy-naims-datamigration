@@ -1,7 +1,8 @@
 ﻿using System.IO;
 using System.Text;
+using RawCollectMigrator.Features.ExtractRaw.Models;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Services;
 
 /// <summary>
 /// SPSlist(단주기 신호처리 이벤트/세그먼트 인덱스, 바이너리).

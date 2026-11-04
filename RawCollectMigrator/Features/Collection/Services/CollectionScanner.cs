@@ -1,6 +1,7 @@
 ﻿using System.IO;
+using RawCollectMigrator.Features.Collection.Models;
 
-namespace RawCollectMigrator.Features.Collection;
+namespace RawCollectMigrator.Features.Collection.Services;
 
 public static class CollectionScanner
 {

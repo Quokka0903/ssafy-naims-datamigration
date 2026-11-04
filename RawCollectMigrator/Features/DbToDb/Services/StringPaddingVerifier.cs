@@ -1,7 +1,8 @@
 ﻿using System.Data;
 using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 이관 직후 문자열 패딩 오염 자체 검증(<see cref="DbToDbExecutor"/> 에서 분리).

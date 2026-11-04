@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Collection;
+﻿namespace RawCollectMigrator.Features.Collection.Models;
 
 /// <summary>
 /// 확장 상세영역에 뿌리는 WAV 파일 한 건.

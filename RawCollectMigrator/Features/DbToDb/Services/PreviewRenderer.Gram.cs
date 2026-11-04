@@ -1,9 +1,6 @@
-﻿using System.IO;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
+﻿using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // 그램(스펙트로그램) 열지도 그리기 — 축 규약 · MAX 집약 · 시간줄별 자동대비 · Parula.
 public static partial class PreviewRenderer

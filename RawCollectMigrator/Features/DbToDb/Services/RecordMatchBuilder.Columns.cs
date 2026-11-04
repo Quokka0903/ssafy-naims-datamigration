@@ -1,7 +1,8 @@
 ﻿using System.Data;
 using System.Globalization;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // 대조 컬럼 · 자연키 선택과 값 비교 규칙.
 public static partial class RecordMatchBuilder

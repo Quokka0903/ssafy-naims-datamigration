@@ -1,8 +1,4 @@
-﻿using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
-namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models.Rules;
 
 /// <summary>타겟 컬럼별 산출/변환 규칙 (JSON columnRules[] 항목).</summary>
 public sealed class RuleColumn

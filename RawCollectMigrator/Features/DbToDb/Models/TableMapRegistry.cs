@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>
 /// 소스 NAIMS(기준식별 DB, 42 테이블) → 타겟 NAIMS2(143 테이블)의 STD_* 매핑.

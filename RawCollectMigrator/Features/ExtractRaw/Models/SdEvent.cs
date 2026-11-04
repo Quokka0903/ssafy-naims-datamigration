@@ -1,6 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Models;
 
 /// <summary>
 /// 단주기 이벤트/세그먼트 모델 (열람 전용, Main 프로젝트 SdLoader.Models 서브셋).

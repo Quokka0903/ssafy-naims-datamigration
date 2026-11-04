@@ -1,7 +1,9 @@
 ﻿using System.IO;
 using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Models.Rules;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 타겟 DB 의 세대를 실측해 두고, 세대에 따라 달라지는 값을 한 곳에서 돌려준다.

@@ -1,6 +1,8 @@
 ﻿using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // ════════════════════════════════════════════════════════════════════════════
 //  [가이드:이관흐름] [가이드:테이블매핑] [GUIDE:MIGRATION-FLOW] [GUIDE:TABLE-MAPPING] [찾기:이관실행] [찾기:INSERT]
@@ -231,7 +233,7 @@ public sealed class DbToDbExecutor
             }
             catch (Exception ex)
             {
-                res.Errors.Add(ExtractRaw.ExceptionText.Describe(ex));
+                res.Errors.Add(ExceptionText.Describe(ex));
             }
             _log("  " + res.Summary);
             LogErrorDetail(res);

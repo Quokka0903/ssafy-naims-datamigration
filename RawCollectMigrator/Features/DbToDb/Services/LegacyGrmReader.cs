@@ -1,7 +1,8 @@
 ﻿using System.IO;
 using System.Text;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 레거시 .grm 파서.

@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="RawCollectMigrator.Features.DbToDb.DbToDbView"
+﻿<UserControl x:Class="RawCollectMigrator.Features.DbToDb.Views.DbToDbView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{StaticResource BgBrush}">

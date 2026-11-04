@@ -1,9 +1,8 @@
-﻿using System.Data;
-using System.IO;
-using RawCollectMigrator.Features.DbToDb.Spectrogram;
+﻿using System.IO;
+using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // 파일에서만 파생되는 값(원음 · 그램 · 국기 · 영상 · TR 스펙트로그램)의 캐시 구축.
 public sealed partial class SnippetContentProvider

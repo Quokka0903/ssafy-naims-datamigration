@@ -2,8 +2,10 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // ════════════════════════════════════════════════════════════════════════════
 //  [가이드:매핑리스트] [GUIDE:MAPPING-EXPORT] [찾기:매핑리스트] [찾기:사후매핑]
@@ -67,7 +69,7 @@ public static class MappingExporter
         }
         catch (Exception ex)
         {
-            result.Problems.Add("타겟 스키마 로드 실패 — " + ExtractRaw.ExceptionText.Describe(ex));
+            result.Problems.Add("타겟 스키마 로드 실패 — " + ExceptionText.Describe(ex));
             return result;
         }
 

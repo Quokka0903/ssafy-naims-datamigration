@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>기존 타겟 행을 재사용할지 판단하는 정책.</summary>
 public enum ReusePolicy

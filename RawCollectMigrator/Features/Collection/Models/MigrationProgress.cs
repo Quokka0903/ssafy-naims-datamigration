@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Collection;
+﻿namespace RawCollectMigrator.Features.Collection.Models;
 
 public sealed class MigrationProgress
 {

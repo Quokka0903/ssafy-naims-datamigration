@@ -1,6 +1,7 @@
 ﻿using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// DB→DB 이관 실행 한 번 동안 유효한 공유 상태와 협력 객체 묶음.

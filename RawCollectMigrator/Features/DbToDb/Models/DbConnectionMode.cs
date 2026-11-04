@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 // [NAIMS-ISSUE:CONN-MODE] 소스 접속 방식 — ODBC(폐쇄망 기본) vs 다이렉트(관리형 라이브러리)
 /// <summary>

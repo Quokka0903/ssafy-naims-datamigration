@@ -1,6 +1,7 @@
 ﻿using Microsoft.Win32;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // ════════════════════════════════════════════════════════════════════════════
 //  [가이드:ODBC탐색] [GUIDE:ODBC-CATALOG] [찾기:DSN] [찾기:tnsnames]

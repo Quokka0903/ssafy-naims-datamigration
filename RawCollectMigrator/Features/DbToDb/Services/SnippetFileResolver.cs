@@ -1,6 +1,6 @@
 ﻿using System.IO;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 스니펫/영상 파일을 지정된 폴더에서 찾는다.

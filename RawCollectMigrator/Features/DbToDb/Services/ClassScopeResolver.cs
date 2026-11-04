@@ -1,6 +1,7 @@
 ﻿using System.Data.Common;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 기준식별 트리(CLASS→VESSEL→SIGNATURES/… )에서, 선택한 CLASS 서브트리에 속한

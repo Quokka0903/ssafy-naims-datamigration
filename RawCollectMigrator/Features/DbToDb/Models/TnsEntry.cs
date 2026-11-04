@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>tnsnames.ora 항목 한 건.</summary>
 /// <param name="Alias">TNS 별칭(DSN 의 ServerName 과 대조된다).</param>

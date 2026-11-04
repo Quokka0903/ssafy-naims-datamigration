@@ -1,7 +1,8 @@
 ﻿using System.IO;
 using System.Text;
+using RawCollectMigrator.Features.Supplement.Models;
 
-namespace RawCollectMigrator.Features.Supplement;
+namespace RawCollectMigrator.Features.Supplement.Services;
 
 /// <summary>
 /// 보조정보.alg 파서 (전체 구조).

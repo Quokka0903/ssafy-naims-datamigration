@@ -1,8 +1,4 @@
-﻿using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
-namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models.Rules;
 
 /// <summary>
 /// 규격 enum 한 열의 <b>값 영역</b> (JSON enumDomains[]).

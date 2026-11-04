@@ -1,8 +1,10 @@
-﻿using static RawCollectMigrator.Features.DbToDb.DbValue;
-using static RawCollectMigrator.Features.DbToDb.ScalarConverter;
-using static RawCollectMigrator.Features.DbToDb.TargetColumnRules;
+﻿using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Models.Rules;
+using static RawCollectMigrator.Features.DbToDb.Services.DbValue;
+using static RawCollectMigrator.Features.DbToDb.Services.ScalarConverter;
+using static RawCollectMigrator.Features.DbToDb.Services.TargetColumnRules;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 소스 한 행을 타겟 INSERT 의 컬럼 · 값 목록으로 바꾼다(<see cref="DbToDbExecutor"/> 에서 분리).

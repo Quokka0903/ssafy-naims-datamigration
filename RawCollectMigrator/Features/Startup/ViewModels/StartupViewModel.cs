@@ -1,11 +1,11 @@
 ﻿using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
-using RawCollectMigrator.Features.DbToDb;
+using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Infrastructure;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.Startup;
+namespace RawCollectMigrator.Features.Startup.ViewModels;
 
 // [찾기:시작화면] [찾기:접속설정]
 /// <summary>

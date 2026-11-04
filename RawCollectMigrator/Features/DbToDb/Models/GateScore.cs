@@ -1,6 +1,6 @@
 ﻿using System.Text;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>한 게이트의 채점 결과.</summary>
 public sealed class GateScore

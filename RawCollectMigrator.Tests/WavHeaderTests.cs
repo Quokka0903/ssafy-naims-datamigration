@@ -1,7 +1,6 @@
-﻿using System;
-using System.IO;
+﻿using System.IO;
 using System.Text;
-using RawCollectMigrator.Features.DbToDb;
+using RawCollectMigrator.Features.DbToDb.Services;
 using RawCollectMigrator.Infrastructure;
 using Xunit;
 

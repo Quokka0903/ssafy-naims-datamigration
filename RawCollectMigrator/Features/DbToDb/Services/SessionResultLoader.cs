@@ -1,7 +1,8 @@
 ﻿using System.IO;
 using System.Text.Json;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // [찾기:사후조회]
 /// <summary>

@@ -1,12 +1,12 @@
 ﻿<Window x:Class="RawCollectMigrator.Shell.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:extract="clr-namespace:RawCollectMigrator.Features.ExtractRaw"
-        xmlns:dbdb="clr-namespace:RawCollectMigrator.Features.DbToDb"
+        xmlns:extract="clr-namespace:RawCollectMigrator.Features.ExtractRaw.Views"
+        xmlns:dbdb="clr-namespace:RawCollectMigrator.Features.DbToDb.Views"
         Title="NAIMS Data Migrator — 수집원음 / 발췌원음 / DB→DB"
         Height="920" Width="1560"
-        xmlns:startup="clr-namespace:RawCollectMigrator.Features.Startup"
-        xmlns:collection="clr-namespace:RawCollectMigrator.Features.Collection"
+        xmlns:startup="clr-namespace:RawCollectMigrator.Features.Startup.Views"
+        xmlns:collection="clr-namespace:RawCollectMigrator.Features.Collection.Views"
         Background="{StaticResource BgBrush}">
     <Grid>
         <!-- ══════════ 작업 화면 (연결 설정 완료 후 표시) ══════════ -->

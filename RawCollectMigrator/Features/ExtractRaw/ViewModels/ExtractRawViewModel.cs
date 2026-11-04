@@ -1,9 +1,11 @@
 using System.IO;
 using System.Windows.Input;
+using RawCollectMigrator.Features.ExtractRaw.Models;
+using RawCollectMigrator.Features.ExtractRaw.Services;
 using RawCollectMigrator.Infrastructure;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.ViewModels;
 
 /// <summary>
 /// 발췌 원음 자료 → DB 이관 화면. 협대역 · 단주기 두 탭의 스캔 결과에서 고른 항목을

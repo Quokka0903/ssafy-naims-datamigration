@@ -1,7 +1,9 @@
-using RawCollectMigrator.Features.DbToDb;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
+using RawCollectMigrator.Features.Startup.Services;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.Startup;
+namespace RawCollectMigrator.Features.Startup.ViewModels;
 
 /// <summary>시작 화면의 접속 쪽: 최근 접속 · 연결 확인 · 접속 문자열 변환 · 연결 탐색.</summary>
 public sealed partial class StartupViewModel

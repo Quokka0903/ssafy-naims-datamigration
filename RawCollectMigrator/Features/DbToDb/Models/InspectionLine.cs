@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>.grm 분석 결과 한 줄(화면은 <see cref="Kind"/> 에 따라 그린다).</summary>
 public sealed record InspectionLine(InspectionLineKind Kind, string Text, string Key = "", string Color = "#e0e0e0")

@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>게이트 판정 항목 하나.</summary>
 /// <param name="Name">지표 이름.</param>

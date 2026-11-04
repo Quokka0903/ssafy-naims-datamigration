@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Collection;
+﻿namespace RawCollectMigrator.Features.Collection.Models;
 
 /// <summary>사전 점검 결과.</summary>
 public sealed class PreflightReport

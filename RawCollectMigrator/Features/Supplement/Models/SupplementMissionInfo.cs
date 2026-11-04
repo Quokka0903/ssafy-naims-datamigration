@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>
 /// 보조정보.alg 임무정보 헤더 블록. 진수(수록) 체계·함정과 임무 일자/해역을 담으며

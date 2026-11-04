@@ -1,4 +1,6 @@
-namespace RawCollectMigrator.Features.DbToDb;
+using RawCollectMigrator.Features.DbToDb.Models;
+
+namespace RawCollectMigrator.Features.DbToDb.ViewModels;
 
 /// <summary>
 /// 리허설 결과에서 사람이 정할 것을 묻는 하위 창(고아 · 파일 부재 · 멱등 충돌)을 띄우는 창구.

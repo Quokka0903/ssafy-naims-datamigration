@@ -1,7 +1,7 @@
 ﻿using System.IO;
 using System.Text;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>
 /// R8 66B 공통 gram 헤더 파서 (신규 NAIMS2 gram 포맷).

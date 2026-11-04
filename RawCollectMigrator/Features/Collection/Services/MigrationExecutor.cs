@@ -1,10 +1,14 @@
 ﻿using System.IO;
 using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.Collection.Models;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
 using RawCollectMigrator.Infrastructure;
+using static RawCollectMigrator.Features.Collection.Services.CollectionRowInserter;
+// 같은 이름의 DB→DB 사전 점검 보고서(DbToDb.Models.PreflightReport)와 구분한다.
+using PreflightReport = RawCollectMigrator.Features.Collection.Models.PreflightReport;
 
-using static RawCollectMigrator.Features.Collection.CollectionRowInserter;
-
-namespace RawCollectMigrator.Features.Collection;
+namespace RawCollectMigrator.Features.Collection.Services;
 
 /// <summary>
 /// 선택된 CollectionRow들에 대해 RAW_COLLECT_SIG / RAW_COLLECT_SUPPLEMENT / RAW_SCHANNEL_INFO 삽입.
@@ -56,15 +60,15 @@ public static class MigrationExecutor
 
         // [찾기:세대] 타겟 세대를 먼저 재고 보고한다. 섞여 있으면 여기서 막는다 —
         //   원음 트랙은 CHECK 가 없어(실측) 틀린 값이 조용히 들어가므로 사전에 드러내야 한다.
-        DbToDb.TargetProfile pfProfile;
+        TargetProfile pfProfile;
         try
         {
-            pfProfile = await DbToDb.TargetProfile.ProbeAsync(connectionString, null, ct);
+            pfProfile = await TargetProfile.ProbeAsync(connectionString, null, ct);
             rep.Ok.Add($"타겟 스키마 세대: {pfProfile.Generation} " +
-                       (pfProfile.Generation == DbToDb.SchemaGeneration.Final1
+                       (pfProfile.Generation == SchemaGeneration.Final1
                         ? "(261103 종합묶음 1~7 적용됨)" : "(묶음 미적용 — 구세대)"));
         }
-        catch (DbToDb.MixedSchemaGenerationException ex)
+        catch (MixedSchemaGenerationException ex)
         {
             rep.Errors.Add(ex.Message);
             return false;
@@ -85,7 +89,7 @@ public static class MigrationExecutor
 
     /// <summary>쓰기 권한: 롤백되는 트랜잭션으로 확인.</summary>
     private static async Task CheckInsertPermissionAsync(
-        SqlConnection conn, DbToDb.TargetProfile pfProfile, PreflightReport rep, CancellationToken ct)
+        SqlConnection conn, TargetProfile pfProfile, PreflightReport rep, CancellationToken ct)
     {
         try
         {
@@ -186,7 +190,7 @@ public static class MigrationExecutor
         //   PROCESSING_STATE·ACCESS_LEVEL·DELETED 의 '정상' 값이 세대마다 다르므로
         //   리터럴 0 을 그대로 넣으면 신세대에서 CHECK 위반이거나 뜻이 달라진다.
         //   섞여 있으면 MixedSchemaGenerationException 으로 여기서 멈춘다.
-        var profile = await DbToDb.TargetProfile.ProbeAsync(connectionString, null, ct);
+        var profile = await TargetProfile.ProbeAsync(connectionString, null, ct);
 
         var list = rows.ToList();
         var prog = new MigrationProgress { TotalCollections = list.Count };
@@ -212,7 +216,7 @@ public static class MigrationExecutor
 
     /// <summary>임무폴더 한 건을 자기 트랜잭션 안에서 이관하고 상태 · 오류 · 집계를 행에 남긴다.</summary>
     private static async Task MigrateRowAsync(
-        SqlConnection conn, CollectionRow row, DbToDb.TargetProfile profile, MigrationOptions opt,
+        SqlConnection conn, CollectionRow row, TargetProfile profile, MigrationOptions opt,
         MigrationProgress prog, IProgress<MigrationProgress>? progress, CancellationToken ct)
     {
         row.Status = "진행중";
@@ -280,7 +284,7 @@ public static class MigrationExecutor
     /// <summary>Signal_*.wav 마다 RAW_SCHANNEL_INFO 를 넣는다. 크기 초과 파일은 건너뛴다.</summary>
     /// <returns>넣은 채널 수와 건너뛴 WAV 수.</returns>
     private static async Task<(int Inserted, int Skipped)> InsertChannelsAsync(
-        SqlConnection conn, SqlTransaction tx, CollectionRow row, int collectSigId, DbToDb.TargetProfile profile,
+        SqlConnection conn, SqlTransaction tx, CollectionRow row, int collectSigId, TargetProfile profile,
         MigrationOptions opt, Action<string> phase, CancellationToken ct)
     {
         int schCount = 0, skipped = 0;

@@ -1,7 +1,7 @@
 ﻿using System.IO;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.DbToDb.Spectrogram;
+namespace RawCollectMigrator.Features.DbToDb.Services.Spectrogram;
 
 // [찾기:스펙트로그램]
 /// <summary>

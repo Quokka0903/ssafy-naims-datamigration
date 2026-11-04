@@ -2,7 +2,7 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using RawCollectMigrator.Features.DbToDb;
+using RawCollectMigrator.Features.DbToDb.Models;
 
 namespace RawCollectMigrator.Infrastructure;
 

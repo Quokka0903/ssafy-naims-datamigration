@@ -1,6 +1,6 @@
 ﻿using System.IO;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Services;
 
 /// <summary>
 /// 경계 검사 읽기를 이어서 하는 도우미. 한 번 실패하면 그 뒤로는 아무것도 읽지 않는다

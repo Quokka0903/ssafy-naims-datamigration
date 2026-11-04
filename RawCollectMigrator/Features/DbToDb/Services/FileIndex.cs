@@ -1,6 +1,6 @@
 ﻿using System.IO;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 한 폴더의 "파일명 → 전체경로" 인덱스.

@@ -1,4 +1,6 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿using RawCollectMigrator.Features.Supplement.Services;
+
+namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>
 /// 파싱된 <see cref="SupplementSheet"/> 를 UI 바인딩에 맞게 평탄화한 읽기 전용 뷰.

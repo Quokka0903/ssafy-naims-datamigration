@@ -1,7 +1,8 @@
-﻿using RawCollectMigrator.Infrastructure;
-using static RawCollectMigrator.Features.DbToDb.DbValue;
+﻿using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Infrastructure;
+using static RawCollectMigrator.Features.DbToDb.Services.DbValue;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>소스 스칼라 값을 타겟 컬럼 타입으로 캐스팅한다(이관 경로 공용, 상태 없음).</summary>
 internal static class ScalarConverter

@@ -1,7 +1,8 @@
 ﻿using System.Data;
 using System.Globalization;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // [찾기:레코드매칭]
 /// <summary>

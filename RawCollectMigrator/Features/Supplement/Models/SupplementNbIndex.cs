@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>협대역 주파수 라인(지표) 1건. 중심 주파수·정규화 주파수·차수 등. SupplementNbDetection에 종속.</summary>
 public sealed class SupplementNbIndex

@@ -1,6 +1,6 @@
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>충돌 행 안의 달라지는 컬럼 하나(타겟 값 · 소스 값 · 사람이 적은 새 값).</summary>
 public sealed class ConflictDiffRow : ObservableObject

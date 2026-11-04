@@ -1,10 +1,12 @@
 ﻿using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows.Input;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
 using RawCollectMigrator.Infrastructure;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.ViewModels;
 
 /// <summary>
 /// DB→DB 이관 화면. 접속 확인 · 실행 옵션 · 이관 범위(CLASS) · 실행/세션 · 덤프 복구 · 테이블 열람을 맡는다.

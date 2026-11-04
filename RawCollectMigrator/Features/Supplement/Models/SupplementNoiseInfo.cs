@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>세트별 소음원 정보. 관측 중 가동된 자함 기계류 소음 목록을 담음.</summary>
 public sealed class SupplementNoiseInfo

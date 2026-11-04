@@ -1,8 +1,4 @@
-﻿using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
-namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models.Rules;
 
 /// <summary>수동 컬럼 대응 (JSON manual[] 항목). Target 이 null 이면 "대응 없음/미결".</summary>
 public sealed class RuleManual

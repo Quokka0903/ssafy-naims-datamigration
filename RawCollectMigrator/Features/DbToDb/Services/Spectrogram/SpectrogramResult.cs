@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb.Spectrogram;
+﻿namespace RawCollectMigrator.Features.DbToDb.Services.Spectrogram;
 
 // [찾기:스펙트로그램] AI/TR 스니펫 스펙트로그램 생성 지점
 /// <summary>

@@ -1,8 +1,4 @@
-﻿using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
-namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models.Rules;
 
 /// <summary>묶음으로 새로 생긴 타겟 컬럼의 처리 (JSON newTargetColumns[]).</summary>
 public sealed class RuleNewTargetColumn

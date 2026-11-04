@@ -1,7 +1,9 @@
 ﻿using System.Windows;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.ViewModels;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Views;
 
 // [찾기:게이트승인창]
 /// <summary>리허설 결과 검토 · 실제 이관 승인 창. 화면 로직은 <see cref="GateReviewViewModel"/> 에 있다.</summary>

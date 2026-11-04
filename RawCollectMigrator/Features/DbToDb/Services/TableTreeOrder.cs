@@ -1,4 +1,6 @@
-namespace RawCollectMigrator.Features.DbToDb;
+using RawCollectMigrator.Features.DbToDb.Models;
+
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // [찾기:트리정렬]
 /// <summary>

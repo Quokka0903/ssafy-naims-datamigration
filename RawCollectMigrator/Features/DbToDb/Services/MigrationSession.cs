@@ -2,9 +2,9 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // ════════════════════════════════════════════════════════════════════════════
 //  [가이드:세션] [GUIDE:MIGRATION-SESSION] [찾기:세션] [찾기:게이트] [찾기:원버튼]

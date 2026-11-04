@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>수온 프로파일 측정점 1건(심도별 수온·음속·염도). SupplementNaviSeaInfo에 종속.</summary>
 public sealed class SupplementTemperature

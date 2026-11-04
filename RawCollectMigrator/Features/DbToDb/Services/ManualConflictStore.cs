@@ -1,7 +1,8 @@
 using System.IO;
 using System.Text.Json;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>멱등 충돌 결정(결정 키 → 유지 / 덮어쓰기 / 새 값)의 저장소. config/manual_conflicts.json.</summary>
 public static class ManualConflictStore

@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>소스 상태 지문 — Trial 과 Commit 사이에 소스가 바뀌지 않았음을 확인한다.</summary>
 public sealed class SourceFingerprint

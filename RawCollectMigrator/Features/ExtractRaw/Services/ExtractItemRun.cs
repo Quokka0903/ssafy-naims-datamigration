@@ -1,11 +1,13 @@
 ﻿using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Services;
+using RawCollectMigrator.Features.ExtractRaw.Models;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Services;
 
 /// <summary>항목 한 건을 이관하는 동안의 공유 상태(연결 · 트랜잭션 · 진행 보고 · 집계).</summary>
 internal sealed class ExtractItemRun
 {
-    public ExtractItemRun(SqlConnection conn, SqlTransaction tx, ExtractItem item, DbToDb.TargetProfile profile,
+    public ExtractItemRun(SqlConnection conn, SqlTransaction tx, ExtractItem item, TargetProfile profile,
                    ExtractOptions options, ExtractProgress prog, IProgress<ExtractProgress>? progress,
                    CancellationToken ct)
     {
@@ -25,7 +27,7 @@ internal sealed class ExtractItemRun
     public SqlConnection Conn { get; }
     public SqlTransaction Tx { get; }
     public ExtractItem Item { get; }
-    public DbToDb.TargetProfile Profile { get; }
+    public TargetProfile Profile { get; }
     public ExtractOptions Options { get; }
     public CancellationToken Ct { get; }
 

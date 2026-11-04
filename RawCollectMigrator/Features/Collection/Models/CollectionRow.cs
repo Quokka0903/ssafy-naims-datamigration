@@ -1,9 +1,10 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using RawCollectMigrator.Features.Supplement.Models;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.Collection;
+namespace RawCollectMigrator.Features.Collection.Models;
 
 /// <summary>
 /// 수집원음자료 임무폴더 한 건. RAW_COLLECT_SIG 1건 + 보조정보.alg(SUPPLEMENT) + Signal_*.wav N건(SCHANNEL_INFO)
@@ -58,8 +59,8 @@ public sealed class CollectionRow : INotifyPropertyChanged
     }
 
     /// <summary>보조정보.alg 전체 파싱 결과. SupplementDetailTemplate 바인딩 대상.</summary>
-    private Features.Supplement.SupplementView? _supplement;
-    public Features.Supplement.SupplementView? Supplement
+    private SupplementView? _supplement;
+    public SupplementView? Supplement
     {
         get => _supplement;
         set => Set(ref _supplement, value);

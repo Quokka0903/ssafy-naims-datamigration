@@ -1,9 +1,11 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
-using RawCollectMigrator.Features.DbToDb;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Views;
+using RawCollectMigrator.Features.Startup.ViewModels;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.Startup;
+namespace RawCollectMigrator.Features.Startup.Views;
 
 /// <summary>
 /// 연결 · 경로 설정 화면. 데이터 · 명령은 <see cref="StartupViewModel"/> 이 갖고,

@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>이 PC에 설치된 Oracle 인스턴스 한 건(서비스 등록 기준).</summary>
 /// <param name="Sid">인스턴스 SID(서비스명 OracleService&lt;SID&gt; 에서 추출).</param>

@@ -1,6 +1,8 @@
 using System.Data;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Views;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 결과 창의 테이블 탭 하나를 채운다: 소스 · 타겟 행을 (소스 PK → 타겟 RECORD_ID) 짝 순서대로 나란히 읽고,

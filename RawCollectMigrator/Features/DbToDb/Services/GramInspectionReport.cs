@@ -1,7 +1,8 @@
 using System.IO;
 using System.Text;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 레거시 .grm(그램/스펙트로그램) 파일을 분석해 화면에 늘어놓을 결과 줄을 만든다.

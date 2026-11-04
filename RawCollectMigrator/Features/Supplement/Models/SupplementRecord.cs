@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>수록매체 내 개별 레코드(수록 시간 구간).</summary>
 public sealed class SupplementRecord

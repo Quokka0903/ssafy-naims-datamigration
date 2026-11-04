@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>탐색으로 찾은 DB 접속 후보 한 건.</summary>
 public sealed class DbEndpoint : INotifyPropertyChanged

@@ -1,7 +1,7 @@
 ﻿using System.Data;
-using System.Globalization;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // "DB 간 데이터 비교" 모드: 자연키로 소스 ↔ 타겟 행을 맞춘다.
 public static partial class RecordMatchBuilder

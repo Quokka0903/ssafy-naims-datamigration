@@ -4,10 +4,12 @@ using System.Data;
 using System.IO;
 using System.Windows.Data;
 using System.Windows.Input;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
 using RawCollectMigrator.Infrastructure;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.ViewModels;
 
 /// <summary>DB→DB 화면의 테이블 열람: 매핑 목록 · 행수 · CLASSIFICATION 루트 · 컬럼 매핑 · 레코드 · 동반 파일 대조.</summary>
 public sealed class DbToDbTablesViewModel : ObservableObject

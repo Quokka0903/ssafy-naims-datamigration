@@ -1,8 +1,9 @@
 ﻿using System.IO;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// tnsnames.ora 를 찾아 파싱한다.

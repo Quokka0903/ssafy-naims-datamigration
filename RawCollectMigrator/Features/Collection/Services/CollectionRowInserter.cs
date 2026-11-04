@@ -1,8 +1,10 @@
 ﻿using System.IO;
 using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.Collection.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.Collection;
+namespace RawCollectMigrator.Features.Collection.Services;
 
 /// <summary>
 /// 수집 원음 이관의 INSERT 문(<see cref="MigrationExecutor"/> 에서 분리).
@@ -35,7 +37,7 @@ internal static class CollectionRowInserter
 
     internal static async Task<int> InsertRawCollectSigAsync(
         SqlConnection conn, SqlTransaction tx, CollectionRow row, AlgInfo? alg,
-        DbToDb.TargetProfile profile, CancellationToken ct)
+        TargetProfile profile, CancellationToken ct)
     {
         // 매핑 규칙 (사용자 지정):
         //   RAW_SIG_TYPE   = 1 (고정)
@@ -95,7 +97,7 @@ VALUES
 
     internal static async Task<int> InsertSupplementAsync(
         SqlConnection conn, SqlTransaction tx, int refCollectSigId, string algPath,
-        AlgInfo? alg, DbToDb.TargetProfile profile, CancellationToken ct)
+        AlgInfo? alg, TargetProfile profile, CancellationToken ct)
     {
         byte[] algBytes;
         try { algBytes = await File.ReadAllBytesAsync(algPath, ct); }
@@ -133,7 +135,7 @@ VALUES
 
     internal static async Task InsertSchannelInfoAsync(
         SqlConnection conn, SqlTransaction tx, int refCollectSigId, string wavPath,
-        DbToDb.TargetProfile profile, CancellationToken ct)
+        TargetProfile profile, CancellationToken ct)
     {
         // WAV 헤더 빠른 읽기 (sample rate, audio length sec)
         var wh = WavHeader.TryRead(wavPath);

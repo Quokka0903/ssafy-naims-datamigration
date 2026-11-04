@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>세트별 표적 정보. 관측된 표적(Contact) 목록을 담음.</summary>
 public sealed class SupplementTargetInfo

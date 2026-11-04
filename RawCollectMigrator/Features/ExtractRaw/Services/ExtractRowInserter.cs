@@ -1,10 +1,12 @@
 ﻿using System.Data;
 using System.IO;
 using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Services;
+using RawCollectMigrator.Features.ExtractRaw.Models;
 using RawCollectMigrator.Infrastructure;
-using static RawCollectMigrator.Features.ExtractRaw.ExtractMigrationExecutor;
+using static RawCollectMigrator.Features.ExtractRaw.Services.ExtractMigrationExecutor;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Services;
 
 /// <summary>
 /// 발췌 원음 이관의 INSERT 문(<see cref="ExtractMigrationExecutor"/> 에서 분리).
@@ -32,7 +34,7 @@ internal static class ExtractRowInserter
     internal static async Task<int> InsertSigAsync(
         SqlConnection conn, SqlTransaction tx, ExtractItem it,
         AlgInfo? alg, int sampleRate, DateTime recTime,
-        DbToDb.TargetProfile profile, CancellationToken ct)
+        TargetProfile profile, CancellationToken ct)
     {
         // PREC_SRC_SIG_TYPE : 협대역 0 / 단주기 1 (기존 데이터 관례)
         int sigType = it.Kind == ExtractKind.NarrowBand ? 0 : 1;
@@ -97,7 +99,7 @@ VALUES
     /// <returns>삽입한 행 수(성공 1, 파일 읽기 실패 0).</returns>
     internal static async Task<int> InsertSupplementAsync(
         SqlConnection conn, SqlTransaction tx, int sigId, string algPath,
-        AlgInfo? alg, DbToDb.TargetProfile profile, CancellationToken ct)
+        AlgInfo? alg, TargetProfile profile, CancellationToken ct)
     {
         byte[] data;
         try { data = await File.ReadAllBytesAsync(algPath, ct); }
@@ -179,7 +181,7 @@ VALUES ( @type, @data, @len );";
     /// <param name="ct">비동기 취소 토큰.</param>
     internal static async Task InsertNbSigAsync(
         SqlConnection conn, SqlTransaction tx, int sigId, int storeId,
-        DateTime start, DateTime end, int sampleRate, DbToDb.TargetProfile profile, CancellationToken ct)
+        DateTime start, DateTime end, int sampleRate, TargetProfile profile, CancellationToken ct)
     {
         // 주파수는 참고용 — 나이퀴스트(fs/2) 로 채운다(기존 데이터 관례).
         float nyquist = sampleRate > 0 ? sampleRate / 2f : 0f;
@@ -229,7 +231,7 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, @isTraining, @chngDt, @delete
     /// <returns>삽입된 이벤트행의 RECORD_ID(세그먼트 부모 키).</returns>
     internal static async Task<int> InsertSsEventAsync(
         SqlConnection conn, SqlTransaction tx, int sigId, int storeId,
-        SdEvent? ev, DateTime recTime, WavHeaderInfo wh, DbToDb.TargetProfile profile, CancellationToken ct,
+        SdEvent? ev, DateTime recTime, WavHeaderInfo wh, TargetProfile profile, CancellationToken ct,
         int seqForFallback = 0)
     {
         // START/END_MICROSEC 은 KST 자정 기준 offset μs.
@@ -306,7 +308,7 @@ VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, @deleted, @isTraining
     /// <param name="ct">비동기 취소 토큰.</param>
     internal static async Task InsertSsSegmentAsync(
         SqlConnection conn, SqlTransaction tx, int eventId, SdSegment seg,
-        DbToDb.TargetProfile profile, CancellationToken ct)
+        TargetProfile profile, CancellationToken ct)
     {
         long st = NormalizeDayOffsetMicros(seg.StartTime);
         long ed = NormalizeDayOffsetMicros(seg.EndTime);

@@ -1,6 +1,7 @@
 using System.Data;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>고아 레코드 해결 창이 쓰는 DB 읽기: 부모 후보 목록과 고아 행의 소스 요약.</summary>
 public sealed class OrphanCandidateLoader

@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>세트별 협대역(Narrow Band) 탐지 정보. 표적별 협대역 분석 결과 목록을 담음.</summary>
 public sealed class SupplementNbDetectionInfo

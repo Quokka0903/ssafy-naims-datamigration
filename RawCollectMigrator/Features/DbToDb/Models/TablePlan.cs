@@ -1,4 +1,6 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿using RawCollectMigrator.Features.DbToDb.Services;
+
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>테이블 한 건의 이관 계획.</summary>
 public sealed class TablePlan

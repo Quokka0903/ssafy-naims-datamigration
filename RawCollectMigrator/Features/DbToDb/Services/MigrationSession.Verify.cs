@@ -1,10 +1,8 @@
-﻿using System.IO;
-using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // Commit 뒤 사후 검증(행수 항등식 · ID 짝 · FK 무결성 · 이름 판독 · 파생 자식 · 멱등 재검증).
 public sealed partial class MigrationSession
@@ -50,7 +48,7 @@ public sealed partial class MigrationSession
         }
         catch (Exception ex)
         {
-            var msg = "타겟 검증 조회 실패 — " + ExtractRaw.ExceptionText.Describe(ex);
+            var msg = "타겟 검증 조회 실패 — " + ExceptionText.Describe(ex);
             v.Problems.Add(msg); v.Lines.Add("✗ " + msg);
         }
 

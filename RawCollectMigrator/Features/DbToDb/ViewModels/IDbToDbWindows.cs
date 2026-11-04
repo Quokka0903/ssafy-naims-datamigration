@@ -1,4 +1,6 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿using RawCollectMigrator.Features.DbToDb.Models;
+
+namespace RawCollectMigrator.Features.DbToDb.ViewModels;
 
 /// <summary>
 /// DB→DB 화면이 띄우는 하위 창들. ViewModel 은 창을 직접 만들지 않고 이 창구로 부탁한다

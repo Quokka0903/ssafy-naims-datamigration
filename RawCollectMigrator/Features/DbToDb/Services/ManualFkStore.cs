@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 고아 레코드 결정(결정 키 → 붙일 부모의 소스 PK, 0 = 버림)의 저장소. config/manual_fk.json.

@@ -1,9 +1,11 @@
 using System.Collections;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.ViewModels;
 
 // [찾기:고아해결] [NAIMS-ISSUE:MANUAL-FK]
 /// <summary>

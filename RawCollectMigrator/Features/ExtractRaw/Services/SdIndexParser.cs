@@ -1,7 +1,7 @@
 ﻿using System.IO;
 using System.Text;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Services;
 
 /// <summary>
 /// 단주기 이벤트/세그먼트 인덱스 파일 파서.

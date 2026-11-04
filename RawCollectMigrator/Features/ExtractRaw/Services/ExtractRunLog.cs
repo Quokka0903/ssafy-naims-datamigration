@@ -1,7 +1,8 @@
 using System.IO;
 using System.Text;
+using RawCollectMigrator.Features.ExtractRaw.Models;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Services;
 
 /// <summary>발췌 원음 이관 · 시험 실행 결과를 logs/extract_last.log 와 시각 붙은 사본으로 남긴다.</summary>
 public static class ExtractRunLog

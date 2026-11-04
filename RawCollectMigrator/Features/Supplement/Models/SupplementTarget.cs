@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>
 /// 표적(Contact) 1건. 수록 조건(소나·감도·전치증폭·AGC 등)과 표적 식별

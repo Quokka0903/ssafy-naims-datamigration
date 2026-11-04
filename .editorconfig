@@ -32,6 +32,10 @@ dotnet_sort_system_directives_first = true
 csharp_using_directive_placement = outside_namespace:suggestion
 # 쓰지 않는 using 제거(IDE 제안). 빌드 경고로 올리려면 문서 XML 생성이 필요해 제안으로 둔다.
 dotnet_diagnostic.IDE0005.severity = suggestion
+# 네임스페이스 = 폴더 경로 (예: Features/DbToDb/Services → RawCollectMigrator.Features.DbToDb.Services).
+#   파일을 옮기면 네임스페이스도 함께 옮긴다. 어긋나면 빌드 경고로 보인다.
+dotnet_style_namespace_match_folder = true
+dotnet_diagnostic.IDE0130.severity = warning
 
 #### 언어 선택 (제안 수준) ####
 csharp_style_var_for_built_in_types = true:silent

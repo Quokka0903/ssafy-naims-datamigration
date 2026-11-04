@@ -1,4 +1,4 @@
-﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.EndpointBrowserWindow"
+﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.Views.EndpointBrowserWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="🔎 연결 탐색 — ODBC · 망 발견 · 스캔 · 접속 판정"

@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>
 /// 협대역 탐지 1건. 표적의 협대역 음향 특성(축·기관 관련 주파수비, RPM 등)과

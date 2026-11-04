@@ -1,4 +1,6 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿using RawCollectMigrator.Features.DbToDb.Services;
+
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>DB → DB 이관 실행 옵션.</summary>
 public sealed class DbToDbOptions

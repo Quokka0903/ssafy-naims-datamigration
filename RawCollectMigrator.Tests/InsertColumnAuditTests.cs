@@ -1,7 +1,8 @@
 ﻿using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using RawCollectMigrator.Features.DbToDb;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
 using Xunit;
 
 namespace RawCollectMigrator.Tests;

@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.ExtractRaw;
+﻿namespace RawCollectMigrator.Infrastructure;
 
 /// <summary>
 /// 예외를 InnerException 까지 펼쳐 문자열로 만든다.

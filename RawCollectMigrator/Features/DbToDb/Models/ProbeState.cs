@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>엔드포인트 판정 상태. 아래로 갈수록 확신이 강하다.</summary>
 public enum ProbeState

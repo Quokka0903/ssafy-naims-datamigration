@@ -1,4 +1,4 @@
-﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.GramPreviewWindow"
+﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.Views.GramPreviewWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="🔍 .grm 미리보기 — 신규 R8 66B 헤더 판별"

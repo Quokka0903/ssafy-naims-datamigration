@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Collection;
+﻿namespace RawCollectMigrator.Features.Collection.Models;
 
 /// <summary>실행 옵션.</summary>
 public sealed class MigrationOptions

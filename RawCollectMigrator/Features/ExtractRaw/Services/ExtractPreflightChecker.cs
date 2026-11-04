@@ -1,9 +1,12 @@
 ﻿using System.IO;
 using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
+using RawCollectMigrator.Features.ExtractRaw.Models;
 using RawCollectMigrator.Infrastructure;
-using static RawCollectMigrator.Features.ExtractRaw.ExtractRowInserter;
+using static RawCollectMigrator.Features.ExtractRaw.Services.ExtractRowInserter;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Services;
 
 /// <summary>
 /// 발췌 원음 이관 사전 점검(<see cref="ExtractMigrationExecutor"/> 에서 분리).
@@ -66,15 +69,15 @@ public static class ExtractPreflightChecker
         }
 
         // [찾기:세대] 타겟 세대 실측. 발췌 트랙은 개명된 열을 쓰므로 이름부터 갈린다.
-        DbToDb.TargetProfile pfProfile;
+        TargetProfile pfProfile;
         try
         {
-            pfProfile = await DbToDb.TargetProfile.ProbeAsync(connStr, null, ct);
+            pfProfile = await TargetProfile.ProbeAsync(connStr, null, ct);
             rep.Ok.Add($"타겟 스키마 세대: {pfProfile.Generation} " +
-                       (pfProfile.Generation == DbToDb.SchemaGeneration.Final1
+                       (pfProfile.Generation == SchemaGeneration.Final1
                         ? "(261103 종합묶음 1~7 적용됨)" : "(묶음 미적용 — 구세대)"));
         }
-        catch (DbToDb.MixedSchemaGenerationException ex)
+        catch (MixedSchemaGenerationException ex)
         {
             rep.Errors.Add(ex.Message);
             return false;
@@ -87,7 +90,7 @@ public static class ExtractPreflightChecker
 
     /// <summary>쓰기 권한 확인: 시험 삽입 후 롤백.</summary>
     private static async Task CheckInsertPermissionAsync(
-        SqlConnection conn, DbToDb.TargetProfile pfProfile, ExtractPreflight rep, CancellationToken ct)
+        SqlConnection conn, TargetProfile pfProfile, ExtractPreflight rep, CancellationToken ct)
     {
         try
         {

@@ -1,7 +1,8 @@
 using System.IO;
 using System.Text.Json;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 파일 부재 결정(파일명 → 빈 값 / 버림 / 대체 파일)의 저장소. config/manual_files.json.

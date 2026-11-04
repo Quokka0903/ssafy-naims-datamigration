@@ -1,8 +1,10 @@
 ﻿using System.IO;
 using System.Windows.Input;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.ViewModels;
 
 /// <summary>DB→DB 화면의 덤프 복구: 오프라인 Oracle .dmp → 대상 스키마 [찾기:덤프복구].</summary>
 public sealed class DumpRestoreViewModel : ObservableObject

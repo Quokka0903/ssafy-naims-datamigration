@@ -1,10 +1,11 @@
 ﻿using System.Data;
 using System.Data.Common;
 using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Infrastructure;
-using static RawCollectMigrator.Features.DbToDb.DbValue;
+using static RawCollectMigrator.Features.DbToDb.Services.DbValue;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 이관할 소스 테이블을 읽는다(<see cref="DbToDbExecutor"/> 에서 분리).

@@ -1,6 +1,8 @@
 ﻿using System.Text;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // [찾기:dedup감사] [NAIMS-ISSUE:DEDUP-KEY-VERIFY]
 /// <summary>
@@ -112,7 +114,7 @@ public static class DedupKeyAudit
             catch (Exception ex)
             {
                 result.Add(new KeyAudit(plan.SourceTable, kind, cols, 0, 0, 0,
-                    ExtractRaw.ExceptionText.Describe(ex)));
+                    ExceptionText.Describe(ex)));
             }
         }
 

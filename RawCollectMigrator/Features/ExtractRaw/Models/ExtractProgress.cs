@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.ExtractRaw;
+﻿namespace RawCollectMigrator.Features.ExtractRaw.Models;
 
 public sealed class ExtractProgress
 {

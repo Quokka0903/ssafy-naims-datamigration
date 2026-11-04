@@ -1,6 +1,8 @@
+using RawCollectMigrator.Features.ExtractRaw.Models;
+using RawCollectMigrator.Features.Supplement.Models;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Services;
 
 /// <summary>발췌 항목을 펼칠 때 보여 줄 상세(보조정보 · SPSlist · 이벤트리스트 판독 결과)를 읽어 항목에 채운다.</summary>
 public static class ExtractDetailLoader
@@ -16,7 +18,7 @@ public static class ExtractDetailLoader
                 await Task.Run(() =>
                 {
                     it.ParsedAlg   = AlgParser.TryParse(it.AlgPath!);                        // 헤더 요약
-                    it.Supplement  = Features.Supplement.SupplementView.TryLoad(it.AlgPath!); // 전체 구조
+                    it.Supplement  = SupplementView.TryLoad(it.AlgPath!); // 전체 구조
                 });
             }
 

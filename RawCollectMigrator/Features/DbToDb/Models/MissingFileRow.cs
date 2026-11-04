@@ -1,6 +1,6 @@
 ﻿using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>파일 부재 해결 대상 파일 하나.</summary>
 public sealed class MissingFileRow : ObservableObject

@@ -1,8 +1,9 @@
 ﻿using System.Globalization;
 using System.IO;
 using System.Text;
+using RawCollectMigrator.Features.ExtractRaw.Models;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Services;
 
 /// <summary>
 /// 이벤트리스트.lst (텍스트, 고정폭, EUC-KR). Main 프로젝트 EventListReader 이식.

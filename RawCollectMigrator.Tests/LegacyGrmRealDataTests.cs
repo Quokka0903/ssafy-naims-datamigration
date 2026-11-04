@@ -1,7 +1,6 @@
-﻿using System;
-using System.IO;
-using System.Linq;
-using RawCollectMigrator.Features.DbToDb;
+﻿using System.IO;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
 using Xunit;
 
 namespace RawCollectMigrator.Tests;

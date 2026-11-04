@@ -1,4 +1,6 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿using RawCollectMigrator.Features.DbToDb.Services;
+
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>등록된 DSN 한 건(레지스트리 전개 결과 포함).</summary>
 /// <param name="Name">DSN 별칭.</param>

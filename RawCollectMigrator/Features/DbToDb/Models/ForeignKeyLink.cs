@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>테이블 하나가 부모 테이블을 참조하는 외래키 한 건.</summary>
 /// <param name="SourceColumn">소스 테이블의 FK 컬럼 (예: CLASS_ID)</param>

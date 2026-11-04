@@ -1,7 +1,8 @@
-using RawCollectMigrator.Features.DbToDb;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.Startup;
+namespace RawCollectMigrator.Features.Startup.Services;
 
 /// <summary>접속 문자열로 실제 접속해 버전 SQL 을 읽어 본다. 실패 사유는 예외 대신 문자열로 돌려준다.</summary>
 public static class ConnectionTester
@@ -53,7 +54,7 @@ public static class ConnectionTester
         }
         catch (Exception ex)
         {
-            var msg = Features.ExtractRaw.ExceptionText.Describe(ex);
+            var msg = ExceptionText.Describe(ex);
             // [찾기:접속계측] 화면 값과 실제 전달값이 다를 수 있으므로 시도 내용을 먼저 박아 둔다.
             msg += "\n" + DbProvider.DescribeAttempt(kind, mode, conn);
             // [찾기:IM002] ODBC 실패는 메시지만으로 원인을 못 가린다 — 이 프로세스가 본 것을 함께 보여준다.

@@ -3,10 +3,12 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows.Data;
 using System.Windows.Input;
+using RawCollectMigrator.Features.Collection.Models;
+using RawCollectMigrator.Features.Collection.Services;
 using RawCollectMigrator.Infrastructure;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.Collection;
+namespace RawCollectMigrator.Features.Collection.ViewModels;
 
 /// <summary>
 /// 수집 원음 자료 → RAW_COLLECT_SIG / RAW_COLLECT_SUPPLEMENT / RAW_SCHANNEL_INFO 이관 화면.

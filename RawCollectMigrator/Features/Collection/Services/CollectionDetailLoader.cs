@@ -1,7 +1,9 @@
 using System.IO;
+using RawCollectMigrator.Features.Collection.Models;
+using RawCollectMigrator.Features.Supplement.Models;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.Collection;
+namespace RawCollectMigrator.Features.Collection.Services;
 
 /// <summary>수집 임무폴더 행을 펼칠 때 보여 줄 상세(보조정보.alg 판독 · WAV 헤더)를 읽어 행에 채운다. DB 는 건드리지 않는다.</summary>
 public static class CollectionDetailLoader
@@ -22,7 +24,7 @@ public static class CollectionDetailLoader
                 await Task.Run(() =>
                 {
                     row.ParsedAlg  = AlgParser.TryParse(row.SupplementAlgPath!);
-                    row.Supplement = Features.Supplement.SupplementView.TryLoad(row.SupplementAlgPath!);
+                    row.Supplement = SupplementView.TryLoad(row.SupplementAlgPath!);
                 });
             }
 

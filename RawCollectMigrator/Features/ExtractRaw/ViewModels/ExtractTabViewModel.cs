@@ -3,9 +3,10 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows.Data;
 using System.Windows.Input;
+using RawCollectMigrator.Features.ExtractRaw.Models;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.ViewModels;
 
 /// <summary>
 /// 발췌 원음 화면의 탭 하나(협대역 또는 단주기): 루트 경로, 스캔 결과, 빈 폴더 필터, 요약, 전체 선택/해제.

@@ -1,6 +1,6 @@
 ﻿using Microsoft.Data.SqlClient;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>타겟 테이블 컬럼 메타를 실측으로 로드한다.</summary>
 public sealed class TargetSchema

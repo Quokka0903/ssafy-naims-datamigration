@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // [찾기:로그배치] 줄마다 동기 Dispatcher.Invoke 하면 대량 로그에서 UI가 멎는다 —
 // 백그라운드는 큐에만 넣고(파일은 그 자리에서 기록), 화면은 주기적으로 한 번에 꺼내 간다.

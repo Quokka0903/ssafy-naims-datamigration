@@ -1,8 +1,9 @@
 using System.Data;
 using System.IO;
 using System.Text;
+using RawCollectMigrator.Features.DbToDb.Views;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>결과 창의 표를 파일로 쓴다(엑셀이 한글을 깨뜨리지 않도록 UTF-8 BOM).</summary>
 public static class ResultExport

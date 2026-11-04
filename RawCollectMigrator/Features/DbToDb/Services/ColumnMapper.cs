@@ -1,6 +1,7 @@
 ﻿using System.Text.RegularExpressions;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 구 NAIMS → NAIMS2 컬럼 매칭기.

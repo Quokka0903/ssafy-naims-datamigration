@@ -1,8 +1,9 @@
 ﻿using System.ComponentModel;
 using System.Data;
 using System.Runtime.CompilerServices;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Views;
 
 /// <summary>결과 창의 탭 하나 = 이관된 테이블 하나. 좌우 레코드는 탭 선택 시 채워진다.</summary>
 public sealed class ResultTabItem : INotifyPropertyChanged

@@ -1,10 +1,10 @@
 ﻿using System.Data.Common;
 using System.IO;
 using System.Text;
-
+using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // ════════════════════════════════════════════════════════════════════════════
 //  [가이드:복호화] [가이드:암호화] [GUIDE:DECRYPT] [GUIDE:ENCRYPT] [찾기:이름복호] [찾기:CRYPTO]

@@ -1,7 +1,8 @@
 ﻿using System.Data;
 using System.Text;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 이관 종합 보고서 파일을 쓴다(<see cref="DbToDbExecutor"/> 에서 분리).

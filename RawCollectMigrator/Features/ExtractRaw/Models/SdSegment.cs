@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.ExtractRaw;
+﻿namespace RawCollectMigrator.Features.ExtractRaw.Models;
 
 /// <summary>
 /// 이벤트 하위 세그먼트 모델(열람 전용). 원본 SPSlist의 개별 세그먼트 행에 대응.

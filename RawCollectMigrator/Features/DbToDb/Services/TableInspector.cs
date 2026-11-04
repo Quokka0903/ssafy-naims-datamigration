@@ -1,7 +1,8 @@
 ﻿using System.Data;
 using System.Data.Common;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 소스/타겟 DB에서 테이블 존재 여부, 레코드 수, 컬럼 스키마, 상위 N행 샘플을 읽는 헬퍼.

@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="RawCollectMigrator.Features.Collection.CollectionView"
+﻿<UserControl x:Class="RawCollectMigrator.Features.Collection.Views.CollectionView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- 수집 원음 자료 → RAW_COLLECT_SIG/SUPPLEMENT/SCHANNEL_INFO. 데이터 · 명령은 CollectionViewModel. -->

@@ -1,6 +1,7 @@
 ﻿using System.IO;
+using RawCollectMigrator.Features.DbToDb.Services;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>
 /// 스니펫/영상 테이블이 참조하는 외부 파일 한 건의 대조 결과.

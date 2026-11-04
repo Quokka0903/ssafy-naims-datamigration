@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Serialization;
+using RawCollectMigrator.Features.DbToDb.Models.Rules;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>
 /// mapping_rules.json 역직렬화 모델. Python 의 build_mapping / dump_rules_json.py 와

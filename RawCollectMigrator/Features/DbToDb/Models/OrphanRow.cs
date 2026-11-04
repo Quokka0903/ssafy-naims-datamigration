@@ -1,6 +1,6 @@
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>고아 레코드 해결 대상 행 하나(부모를 못 찾은 FK 하나).</summary>
 public sealed class OrphanRow : ObservableObject

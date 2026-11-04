@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>타겟(NAIMS2, MsSQL) 컬럼 한 개의 메타데이터.</summary>
 public sealed class TargetColumn

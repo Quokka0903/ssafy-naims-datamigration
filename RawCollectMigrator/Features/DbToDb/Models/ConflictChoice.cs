@@ -1,4 +1,4 @@
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>멱등 충돌 결정 콤보의 항목.</summary>
 public sealed class ConflictChoice

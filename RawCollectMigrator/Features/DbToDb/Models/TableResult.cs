@@ -1,6 +1,6 @@
 ﻿using System.Data;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>테이블 한 건의 이관 결과.</summary>
 public sealed class TableResult

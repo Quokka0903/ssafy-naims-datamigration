@@ -2,7 +2,7 @@
 using System.IO;
 using System.Text;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 소스 PK → 타겟 RECORD_ID 재매핑 저장소.

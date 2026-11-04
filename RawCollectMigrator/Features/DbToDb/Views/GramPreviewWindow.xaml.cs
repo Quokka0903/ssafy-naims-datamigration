@@ -1,7 +1,9 @@
 ﻿using System.Windows;
+using RawCollectMigrator.Features.DbToDb.Services;
+using RawCollectMigrator.Features.DbToDb.ViewModels;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Views;
 
 /// <summary>
 /// 레거시 .grm 미리보기 창(진단용, 읽기 전용). 화면 로직은 <see cref="GramPreviewViewModel"/>,

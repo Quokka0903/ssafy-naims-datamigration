@@ -1,9 +1,10 @@
 ﻿using System.Data;
 using System.Text;
 using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 이관 중 타겟 테이블에 직접 묻고 쓰는 일을 맡는다(<see cref="DbToDbExecutor"/> 에서 분리).

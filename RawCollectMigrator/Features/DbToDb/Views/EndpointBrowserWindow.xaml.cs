@@ -1,7 +1,9 @@
 ﻿using System.Windows;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.ViewModels;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Views;
 
 // [찾기:연결탐색창]
 /// <summary>연결 탐색 창. 화면 로직은 <see cref="EndpointBrowserViewModel"/> 에 있다.</summary>

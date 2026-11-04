@@ -1,8 +1,9 @@
 ﻿using System.Data;
 using System.Windows;
 using System.Windows.Media;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // [찾기:미리보기]
 /// <summary>

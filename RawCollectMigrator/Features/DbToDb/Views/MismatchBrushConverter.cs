@@ -3,8 +3,9 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
+using RawCollectMigrator.Features.DbToDb.Services;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Views;
 
 // [찾기:불일치셀]
 /// <summary>

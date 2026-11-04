@@ -1,6 +1,7 @@
 ﻿using System.IO;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 /// <summary>
 /// 레거시 .grm → 신규 R8 66B 포맷 변환.

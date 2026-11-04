@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>Oracle 덤프의 산출 도구 종류. imp/impdp 선택을 가른다.</summary>
 public enum OracleDumpKind

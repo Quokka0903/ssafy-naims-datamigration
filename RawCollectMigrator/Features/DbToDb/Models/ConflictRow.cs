@@ -1,6 +1,6 @@
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>멱등 충돌 해결 대상 행 하나(타겟에 이미 있고 값이 다른 행).</summary>
 public sealed class ConflictRow : ObservableObject

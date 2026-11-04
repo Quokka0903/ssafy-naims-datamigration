@@ -1,8 +1,4 @@
-﻿using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
-namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models.Rules;
 
 /// <summary>세대 판정용 프로브 한 건 (JSON schemaGeneration.probes[]).</summary>
 public sealed class RuleGenerationProbe

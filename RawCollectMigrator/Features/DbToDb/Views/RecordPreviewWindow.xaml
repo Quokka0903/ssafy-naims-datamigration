@@ -1,4 +1,4 @@
-﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.RecordPreviewWindow"
+﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.Views.RecordPreviewWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="🖼 레코드 미리보기 — 소스(레거시 파싱) ↔ 타겟(R8 66B 파싱)"

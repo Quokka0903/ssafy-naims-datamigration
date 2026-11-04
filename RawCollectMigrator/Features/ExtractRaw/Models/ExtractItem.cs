@@ -1,8 +1,9 @@
 ﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using RawCollectMigrator.Features.Supplement.Models;
 using RawCollectMigrator.Infrastructure;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Models;
 
 /// <summary>
 /// 발췌 원음 자료 스캔 결과 한 건.
@@ -208,8 +209,8 @@ public sealed class ExtractItem : INotifyPropertyChanged
     }
 
     /// <summary>보조정보.alg 전체 파싱 결과. SupplementDetailTemplate 바인딩 대상.</summary>
-    private Features.Supplement.SupplementView? _supplement;
-    public Features.Supplement.SupplementView? Supplement
+    private SupplementView? _supplement;
+    public SupplementView? Supplement
     {
         get => _supplement;
         set => Set(ref _supplement, value);

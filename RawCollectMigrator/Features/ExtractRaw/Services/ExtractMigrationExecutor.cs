@@ -2,10 +2,12 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Services;
+using RawCollectMigrator.Features.ExtractRaw.Models;
 using RawCollectMigrator.Infrastructure;
-using static RawCollectMigrator.Features.ExtractRaw.ExtractRowInserter;
+using static RawCollectMigrator.Features.ExtractRaw.Services.ExtractRowInserter;
 
-namespace RawCollectMigrator.Features.ExtractRaw;
+namespace RawCollectMigrator.Features.ExtractRaw.Services;
 
 /// <summary>
 /// 발췌 원음(협대역/단주기) → NAIMS2 PREC_SRC_* 계열 이관.
@@ -152,7 +154,7 @@ public static class ExtractMigrationExecutor
 
         // [찾기:세대] 발췌 트랙도 개명된 열(OPERATION_STATE)과 1-based ENUM 을 쓴다.
         //   섞인 DB 면 여기서 멈춘다 — 적재해 보고 깨지는 것보다 먼저 막는 편이 싸다.
-        var profile = await DbToDb.TargetProfile.ProbeAsync(connStr, null, ct);
+        var profile = await TargetProfile.ProbeAsync(connStr, null, ct);
 
         var list = items.ToList();
         var prog = new ExtractProgress { Total = list.Count };
@@ -178,7 +180,7 @@ public static class ExtractMigrationExecutor
 
     /// <summary>항목 한 건을 자기 트랜잭션 안에서 이관하고 상태 · 오류 · 집계를 항목에 남긴다.</summary>
     private static async Task MigrateItemAsync(
-        SqlConnection conn, ExtractItem it, DbToDb.TargetProfile profile, ExtractOptions opt,
+        SqlConnection conn, ExtractItem it, TargetProfile profile, ExtractOptions opt,
         ExtractProgress prog, IProgress<ExtractProgress>? progress, CancellationToken ct)
     {
         it.MigStatus = "진행중";

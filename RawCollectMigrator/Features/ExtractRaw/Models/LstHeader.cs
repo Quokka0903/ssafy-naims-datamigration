@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.ExtractRaw;
+﻿namespace RawCollectMigrator.Features.ExtractRaw.Models;
 
 /// <summary>
 /// 리스트 파일(.lst) 헤더 모델. 원음자료 1건의 메타데이터(탐지 체계/함명/일자 등)를 표현.

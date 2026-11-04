@@ -1,4 +1,6 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿using RawCollectMigrator.Features.DbToDb.Services;
+
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>설치된 ODBC 드라이버 한 건.</summary>
 public sealed record OdbcDriver(string Name, string Bitness)

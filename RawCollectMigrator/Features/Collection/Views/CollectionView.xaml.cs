@@ -3,9 +3,12 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using RawCollectMigrator.Features.Collection.Models;
+using RawCollectMigrator.Features.Collection.Services;
+using RawCollectMigrator.Features.Collection.ViewModels;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.Collection;
+namespace RawCollectMigrator.Features.Collection.Views;
 
 /// <summary>
 /// 수집 원음 화면. 데이터 · 명령은 <see cref="CollectionViewModel"/> 이 갖고,

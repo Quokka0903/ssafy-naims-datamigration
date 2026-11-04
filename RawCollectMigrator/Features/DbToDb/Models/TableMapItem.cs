@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.Data;
 using System.Runtime.CompilerServices;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Models;
 
 /// <summary>
 /// 소스 DB(구 NAIMS = 기준식별 DB) → 타겟 DB(NAIMS2) 테이블 매핑 한 건.

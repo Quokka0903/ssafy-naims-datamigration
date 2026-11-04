@@ -1,8 +1,9 @@
 ﻿using System.Diagnostics;
 using System.IO;
 using System.Text;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // ════════════════════════════════════════════════════════════════════════════
 //  [가이드:덤프복구] [GUIDE:DUMP-RESTORE] [찾기:덤프복구] [찾기:imp] [찾기:impdp]

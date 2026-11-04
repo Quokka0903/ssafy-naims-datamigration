@@ -1,4 +1,4 @@
-﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.MissingFileResolveWindow"
+﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.Views.MissingFileResolveWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="📁 파일 부재 해결 — 빈 값으로 실을지, 행을 버릴지, 다른 파일을 쓸지 정합니다"

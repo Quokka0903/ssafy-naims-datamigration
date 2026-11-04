@@ -1,9 +1,8 @@
-﻿using System.Data;
-using System.IO;
-using RawCollectMigrator.Features.DbToDb.Spectrogram;
-using RawCollectMigrator.Infrastructure;
+﻿using System.IO;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.Services.Spectrogram;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // 행마다 달라지는 값(시각 · 그램 blob · 스펙트로그램 blob)과 AI 스펙트로그램 자식행.
 public sealed partial class SnippetContentProvider

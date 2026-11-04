@@ -1,4 +1,4 @@
-﻿using RawCollectMigrator.Features.DbToDb;
+﻿using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Infrastructure;
 using Xunit;
 

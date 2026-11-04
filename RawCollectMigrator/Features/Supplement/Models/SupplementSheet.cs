@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.Supplement;
+﻿namespace RawCollectMigrator.Features.Supplement.Models;
 
 /// <summary>
 /// 보조정보.alg 전체 스키마. Main 프로젝트 Features/Supplement/SupplementModels.cs 이식.

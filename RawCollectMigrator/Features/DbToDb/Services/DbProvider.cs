@@ -2,8 +2,9 @@
 using System.Data.Odbc;
 using Microsoft.Data.SqlClient;
 using Oracle.ManagedDataAccess.Client;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // ════════════════════════════════════════════════════════════════════════════
 //  [가이드:ORACLE연결] [GUIDE:ORACLE-CONNECTION] [찾기:소스접속] [찾기:DSN]

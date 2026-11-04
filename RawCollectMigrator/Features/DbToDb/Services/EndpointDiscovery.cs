@@ -4,8 +4,9 @@ using System.Net.Sockets;
 using System.Text;
 using Microsoft.Data.SqlClient;
 using Oracle.ManagedDataAccess.Client;
+using RawCollectMigrator.Features.DbToDb.Models;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Services;
 
 // ════════════════════════════════════════════════════════════════════════════
 //  [가이드:연결탐색] [GUIDE:ENDPOINT-DISCOVERY] [찾기:연결탐색] [찾기:포트스캔]

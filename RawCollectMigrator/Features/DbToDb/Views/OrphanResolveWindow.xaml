@@ -1,4 +1,4 @@
-﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.OrphanResolveWindow"
+﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.Views.OrphanResolveWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="🔗 고아 레코드 해결 — 붙일 부모를 고르거나 버립니다"

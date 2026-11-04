@@ -1,7 +1,9 @@
 ﻿using System.Windows;
+using RawCollectMigrator.Features.DbToDb.Models;
+using RawCollectMigrator.Features.DbToDb.ViewModels;
 using RawCollectMigrator.Infrastructure.Mvvm;
 
-namespace RawCollectMigrator.Features.DbToDb;
+namespace RawCollectMigrator.Features.DbToDb.Views;
 
 /// <summary>파일 부재 해결 창. 화면 로직은 <see cref="MissingFileResolveViewModel"/> 에 있다.</summary>
 public partial class MissingFileResolveWindow : Window

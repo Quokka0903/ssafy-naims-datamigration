@@ -1,4 +1,4 @@
-﻿namespace RawCollectMigrator.Features.DbToDb;
+﻿namespace RawCollectMigrator.Features.DbToDb.Models;
 
 // [NAIMS-ISSUE:DERIVED-CHILD] 부모 INSERT 직후 만들어 넣는 파생 자식행
 /// <summary>
