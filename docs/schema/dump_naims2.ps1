@@ -1,15 +1,56 @@
-﻿# 비밀번호는 스크립트에 두지 않는다(이 저장소는 git 추적 대상).
-#   $env:NAIMS2_PW 로 넘기거나, 없으면 실행 중 입력받는다.
-$pw = $env:NAIMS2_PW
-if (-not $pw) {
-  $sec = Read-Host -Prompt 'NAIMS2DB 비밀번호' -AsSecureString
-  $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
-  try { $pw = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
-  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+﻿<#
+  NAIMS2 타겟 스키마 덤프 (열·PK·FK·행수).
+
+  인증:
+    기본은 Windows 통합인증이다 — 개발 DB(192.168.200.205)는 이것으로 붙는다.
+    SQL 인증이 필요하면 -SqlAuth 를 주고, 비밀번호는 $env:NAIMS2_PW 로 넘기거나
+    실행 중 입력받는다. 비밀번호는 스크립트에 두지 않는다(이 저장소는 git 추적 대상).
+
+  출력:
+    기본은 이 스크립트 옆(docs/schema/naims2_schema.txt)이다.
+    -Out 으로 다른 경로를 줄 수 있다.
+
+  예)
+    .\dump_naims2.ps1
+    .\dump_naims2.ps1 -Server localhost -Database NAIMS2_OfflineSim -Out ..\..\tmp\sim.txt
+    .\dump_naims2.ps1 -SqlAuth -User NAIMS2DB
+#>
+[CmdletBinding()]
+param(
+  [string]$Server   = '192.168.200.205',
+  [string]$Database = 'NAIMS2',
+  [string]$Out,
+  [switch]$SqlAuth,
+  [string]$User     = 'NAIMS2DB',
+  [switch]$Json
+)
+
+$ErrorActionPreference = 'Stop'
+
+if (-not $Out) {
+  $Out = Join-Path $PSScriptRoot 'naims2_schema.txt'
 }
-$cs = "Server=tcp:192.168.200.205,1433;Database=NAIMS2;User Id=NAIMS2DB;Password=$pw;Encrypt=true;TrustServerCertificate=true;Connect Timeout=20;"
+
+if ($SqlAuth) {
+  $pw = $env:NAIMS2_PW
+  if (-not $pw) {
+    $sec = Read-Host -Prompt "$Database 비밀번호($User)" -AsSecureString
+    $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+    try { $pw = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+  }
+  $cs = "Server=tcp:$Server,1433;Database=$Database;User Id=$User;Password=$pw;" +
+        "Encrypt=true;TrustServerCertificate=true;Connect Timeout=20;"
+} else {
+  # 통합인증. 개발 DB 의 현행 접속 방식이다(sqlcmd -E -C 와 동일).
+  $cs = "Server=$Server;Database=$Database;Integrated Security=SSPI;" +
+        "Encrypt=true;TrustServerCertificate=true;Connect Timeout=20;"
+}
+
 $cn = New-Object System.Data.SqlClient.SqlConnection $cs
 $cn.Open()
+$authLabel = if ($SqlAuth) { 'SQL 인증' } else { '통합인증' }
+Write-Host ("접속: {0} / {1} ({2})" -f $Server, $Database, $authLabel)
 
 $cmd = $cn.CreateCommand()
 $cmd.CommandText = @'
@@ -22,11 +63,12 @@ JOIN sys.types ty ON ty.user_type_id = c.user_type_id
 ORDER BY t.name, c.column_id
 '@
 $r = $cmd.ExecuteReader()
-$out = New-Object System.Text.StringBuilder
+$sb = New-Object System.Text.StringBuilder
+$cols = New-Object System.Collections.Generic.List[object]
 $last = ""
 while ($r.Read()) {
   $tbl = [string]$r["tbl"]
-  if ($tbl -ne $last) { [void]$out.AppendLine(""); [void]$out.AppendLine("### TABLE: $tbl"); $last = $tbl }
+  if ($tbl -ne $last) { [void]$sb.AppendLine(""); [void]$sb.AppendLine("### TABLE: $tbl"); $last = $tbl }
   $typ = [string]$r["typ"]; $ml = [int]$r["ml"]; $pr = [int]$r["pr"]; $sc = [int]$r["sc"]
   $t2 = $typ
   if ($typ -match '^(varchar|char|binary|varbinary)$') {
@@ -38,7 +80,11 @@ while ($r.Read()) {
   if (-not [bool]$r["nb"]) { $flags += " NOT NULL" }
   if ([bool]$r["idt"]) { $flags += " IDENTITY" }
   if ([bool]$r["cmp"]) { $flags += " COMPUTED" }
-  [void]$out.AppendLine(("{0}`t{1}{2}" -f $r["col"], $t2, $flags))
+  [void]$sb.AppendLine(("{0}`t{1}{2}" -f $r["col"], $t2, $flags))
+  $cols.Add([pscustomobject]@{
+    table = $tbl; column = [string]$r["col"]; type = $t2
+    nullable = [bool]$r["nb"]; identity = [bool]$r["idt"]; computed = [bool]$r["cmp"]
+  })
 }
 $r.Close()
 
@@ -53,8 +99,8 @@ WHERE i.is_primary_key = 1
 ORDER BY t.name, ic.key_ordinal
 '@
 $r2 = $cmd2.ExecuteReader()
-[void]$out.AppendLine(""); [void]$out.AppendLine("## PRIMARY KEYS")
-while ($r2.Read()) { [void]$out.AppendLine(("{0}.{1}" -f $r2["tbl"], $r2["col"])) }
+[void]$sb.AppendLine(""); [void]$sb.AppendLine("## PRIMARY KEYS")
+while ($r2.Read()) { [void]$sb.AppendLine(("{0}.{1}" -f $r2["tbl"], $r2["col"])) }
 $r2.Close()
 
 $cmd3 = $cn.CreateCommand()
@@ -69,8 +115,8 @@ JOIN sys.columns cr ON cr.object_id=fkc.referenced_object_id AND cr.column_id=fk
 ORDER BY tp.name, cp.name
 '@
 $r3 = $cmd3.ExecuteReader()
-[void]$out.AppendLine(""); [void]$out.AppendLine("## FOREIGN KEYS")
-while ($r3.Read()) { [void]$out.AppendLine(("{0}.{1} -> {2}.{3}" -f $r3["child"], $r3["childcol"], $r3["parent"], $r3["parentcol"])) }
+[void]$sb.AppendLine(""); [void]$sb.AppendLine("## FOREIGN KEYS")
+while ($r3.Read()) { [void]$sb.AppendLine(("{0}.{1} -> {2}.{3}" -f $r3["child"], $r3["childcol"], $r3["parent"], $r3["parentcol"])) }
 $r3.Close()
 
 $cmd4 = $cn.CreateCommand()
@@ -81,12 +127,25 @@ JOIN sys.partitions p ON p.object_id=t.object_id AND p.index_id IN (0,1)
 GROUP BY t.name ORDER BY t.name
 '@
 $r4 = $cmd4.ExecuteReader()
-[void]$out.AppendLine(""); [void]$out.AppendLine("## ROW COUNTS")
-while ($r4.Read()) { [void]$out.AppendLine(("{0}`t{1}" -f $r4["name"], $r4["n"])) }
+[void]$sb.AppendLine(""); [void]$sb.AppendLine("## ROW COUNTS")
+while ($r4.Read()) { [void]$sb.AppendLine(("{0}`t{1}" -f $r4["name"], $r4["n"])) }
 $r4.Close()
 $cn.Close()
 
-$p = "D:\Caches\UserTemp\claude\F--JKYi-2026-260109-DB----\250d295a-84f0-4a20-b1ee-b46eee45ccb5\scratchpad\naims2_schema.txt"
-[System.IO.File]::WriteAllText($p, $out.ToString(), (New-Object System.Text.UTF8Encoding $false))
-"tables " + ([regex]::Matches($out.ToString(), '### TABLE:')).Count
-"chars " + $out.Length
+[System.IO.File]::WriteAllText($Out, $sb.ToString(), (New-Object System.Text.UTF8Encoding $false))
+
+$nTbl = ([regex]::Matches($sb.ToString(), '### TABLE:')).Count
+Write-Host ("표 {0}개 / 열 {1}개 → {2}" -f $nTbl, $cols.Count, $Out)
+
+if ($Json) {
+  $jp = [System.IO.Path]::ChangeExtension($Out, '.json')
+  $payload = [pscustomobject]@{
+    server = $Server; database = $Database
+    dumpedAt = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ssK')
+    tableCount = $nTbl; columnCount = $cols.Count
+    columns = $cols
+  }
+  $payload | ConvertTo-Json -Depth 5 -Compress |
+    Set-Content -Path $jp -Encoding utf8NoBOM
+  Write-Host ("열 단위 JSON → {0}" -f $jp)
+}

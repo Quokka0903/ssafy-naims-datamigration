@@ -1,0 +1,278 @@
+using System.IO;
+using RawCollectMigrator.Features.DbToDb;
+using Xunit;
+
+namespace RawCollectMigrator.Tests
+{
+    /// <summary>
+    /// 261103 종합묶음 1~7 값 변환 단위 테스트 (DB 불필요).
+    ///
+    /// <para>
+    /// 여기서 지키는 것은 "숫자가 맞나" 가 아니라 <b>틀렸을 때 드러나나</b> 다.
+    /// 이 묶음의 ENUM 변환은 대상 열에 CHECK 가 거의 없어(실측 2026-11-04: PREC_ANALYSIS 1건뿐)
+    /// 종전 0-based 값을 넣어도 INSERT 가 <b>성공한다</b>. DB 가 막아 주지 않으므로
+    /// 규칙이 맞는지는 여기서만 보증된다.
+    /// </para>
+    /// </summary>
+    public sealed class TargetProfileTests
+    {
+        static TargetProfileTests()
+        {
+            if (!File.Exists(MigrationRules.RulesPath))
+            {
+                var src = Path.GetFullPath(Path.Combine(
+                    AppContext.BaseDirectory, "..", "..", "..", "..",
+                    "RawCollectMigrator", "Features", "DbToDb", "mapping_rules.json"));
+                if (File.Exists(src)) MigrationRules.RulesPath = src;
+            }
+        }
+
+        private static TargetProfile Final => TargetProfile.ForGeneration(SchemaGeneration.Final1);
+        private static TargetProfile Legacy => TargetProfile.ForGeneration(SchemaGeneration.Legacy0);
+
+        // ── 1) 거리: km → m ──────────────────────────────────────────
+
+        [Theory]
+        [InlineData("STD_NB_SNIPPET", "DISTANCE_M")]
+        [InlineData("STD_TR_SNIPPET", "DISTANCE_M")]
+        [InlineData("STD_AI_SNIPPET", "DET_DISTANCE_M")]
+        [InlineData("STD_ACTV_SONAR", "DET_RANGE_M")]
+        [InlineData("STD_CLASSES", "DET_RANGE_M")]
+        [InlineData("STD_WEAPON", "ATTACK_RANGE_M")]
+        public void Distance_km_becomes_m(string table, string column)
+        {
+            Assert.Equal(12_500d, Convert.ToDouble(Final.Transform(table, column, 12.5)));
+        }
+
+        [Fact]
+        public void Distance_is_untouched_on_legacy_generation()
+        {
+            Assert.Equal(12.5d, Convert.ToDouble(Legacy.Transform("STD_NB_SNIPPET", "DISTANCE_M", 12.5)));
+        }
+
+        // ── 2) DELETED: 상수가 아니라 값맵이어야 한다 (11번 N1) ──────
+
+        [Theory]
+        [InlineData(0, 1)]   // 정상
+        [InlineData(1, 2)]   // 임시삭제
+        public void Deleted_is_mapped_not_constant(int legacy, int expected)
+        {
+            Assert.Equal((long)expected,
+                Convert.ToInt64(Final.Transform("STD_SIGNATURES", "DELETED", legacy)));
+        }
+
+        /// <summary>
+        /// 이 시험이 막는 사고: DELETED 를 상수 1 로 채우면 레거시에서 <b>삭제 표시된 행이
+        /// 정상으로 되살아난다</b>. 실측(2026-11-04) STD_SIGNATURES 에 DELETED=1 이 10행 있었다.
+        /// </summary>
+        [Fact]
+        public void Deleted_rows_do_not_come_back_alive()
+        {
+            var migrated = Convert.ToInt64(Final.Transform("STD_SIGNATURES", "DELETED", 1));
+            Assert.NotEqual(1L, migrated);    // 1 = 정상. 삭제 행이 정상이 되면 안 된다.
+            Assert.Equal(2L, migrated);       // 2 = 임시삭제
+        }
+
+        // ── 3) PROCESSING_STATE 통합 ─────────────────────────────────
+
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(1, 2)]
+        [InlineData(2, 3)]
+        [InlineData(3, 5)]
+        [InlineData(4, 6)]
+        public void RawCollectSig_processing_state_follows_bundle_A(int legacy, int expected)
+        {
+            Assert.Equal((long)expected,
+                Convert.ToInt64(Final.Transform("RAW_COLLECT_SIG", "PROCESSING_STATE", legacy)));
+        }
+
+        /// <summary>RAW_SCHANNEL_INFO 는 0→2 다. 다른 표와 계수가 다르니 표별로 본다.</summary>
+        [Fact]
+        public void SchannelInfo_processing_state_starts_at_two()
+        {
+            Assert.Equal(2L, Convert.ToInt64(Final.Transform("RAW_SCHANNEL_INFO", "PROCESSING_STATE", 0)));
+        }
+
+        /// <summary>
+        /// 종전 1 은 이 열에서 쓰이지 않는다. 조용히 통과시키지 않고 드러내야 한다 —
+        /// 알림 경로가 없으면 예외, 있으면 원값 유지 + 경고.
+        /// </summary>
+        [Fact]
+        public void Forbidden_legacy_value_is_surfaced_not_swallowed()
+        {
+            Assert.Throws<InvalidDataException>(
+                () => Final.Transform("RAW_SCHANNEL_INFO", "PROCESSING_STATE", 1));
+
+            string? warned = null;
+            var kept = Final.Transform("RAW_SCHANNEL_INFO", "PROCESSING_STATE", 1, m => warned = m);
+            Assert.NotNull(warned);
+            Assert.Equal(1L, Convert.ToInt64(kept));
+        }
+
+        /// <summary>규칙에 없는 값도 조용히 통과하면 안 된다.</summary>
+        [Fact]
+        public void Unmapped_value_is_surfaced()
+        {
+            Assert.Throws<InvalidDataException>(
+                () => Final.Transform("RAW_COLLECT_SIG", "PROCESSING_STATE", 99));
+        }
+
+        // ── 4) +1 계열 ───────────────────────────────────────────────
+
+        [Theory]
+        [InlineData("PREC_SRC_SIG", "PREC_SRC_SIG_TYPE", 0, 1)]
+        [InlineData("PREC_SRC_SIG", "PREC_SRC_SIG_TYPE", 3, 4)]
+        [InlineData("RAW_COLLECT_SIG", "ACCESS_LEVEL", 0, 1)]
+        [InlineData("PREC_SRC_SS_SIG_EVENT", "MANUAL_AUTO", 1, 2)]
+        [InlineData("STD_DIST_LIST", "IAUDIOINCLUDE", 2, 3)]
+        [InlineData("STD_HARMONICS", "PREDOMINANCE", 0, 1)]
+        public void Plus_one_columns(string table, string column, int legacy, int expected)
+        {
+            Assert.Equal((long)expected, Convert.ToInt64(Final.Transform(table, column, legacy)));
+        }
+
+        // ── 5) E20 MODE: 0 만 바꾸고 나머지는 통과 ───────────────────
+
+        [Theory]
+        [InlineData(0, 128)]
+        [InlineData(128, 128)]
+        [InlineData(129, 129)]
+        public void Segment_mode_passes_through_except_zero(int legacy, int expected)
+        {
+            Assert.Equal((long)expected,
+                Convert.ToInt64(Final.Transform("PREC_SRC_SS_SIG_SEGMENT", "MODE", legacy)));
+        }
+
+        // ── 6) NULL 은 NULL ─────────────────────────────────────────
+
+        [Fact]
+        public void Null_stays_null()
+        {
+            Assert.Null(Final.Transform("RAW_COLLECT_SIG", "ACCESS_LEVEL", null));
+            Assert.IsType<DBNull>(Final.Transform("RAW_COLLECT_SIG", "ACCESS_LEVEL", DBNull.Value)!);
+        }
+
+        // ── 7) 멱등이 아니다 — 두 번 걸면 틀린다 ────────────────────
+
+        /// <summary>
+        /// <b>이 시험은 버그를 막는 것이 아니라 위험을 고정한다.</b>
+        /// Transform 은 멱등이 아니다. 호출 지점이 둘이 되면 +1 이 +2 가 되고,
+        /// 거리는 ×1,000,000 이 된다. 그래서 호출은 TransformMapped 한 곳뿐이어야 한다.
+        /// 이 성질이 사라지면(= 멱등이 되면) 아래가 깨지고, 그때 설계 전제를 다시 본다.
+        /// </summary>
+        [Fact]
+        public void Transform_is_not_idempotent_by_design()
+        {
+            var once = Final.Transform("RAW_COLLECT_SIG", "ACCESS_LEVEL", 0);
+            var twice = Final.Transform("RAW_COLLECT_SIG", "ACCESS_LEVEL", once);
+            Assert.Equal(1L, Convert.ToInt64(once));
+            Assert.Equal(2L, Convert.ToInt64(twice));   // 두 번 걸면 틀린 값
+
+            var d1 = Final.Transform("STD_NB_SNIPPET", "DISTANCE_M", 1.0);
+            var d2 = Final.Transform("STD_NB_SNIPPET", "DISTANCE_M", d1);
+            Assert.Equal(1_000d, Convert.ToDouble(d1));
+            Assert.Equal(1_000_000d, Convert.ToDouble(d2));
+        }
+
+        // ── 8) 보조정보 (11번 D2) ───────────────────────────────────
+
+        /// <summary>
+        /// DET_SONAR 는 enum 이 아니라 blob 코덱 선택자다. 2009 가 아니면 클라이언트가
+        /// 레거시 .alg 바이트를 UOTUSUB 코덱으로 파싱해 깨진다.
+        /// </summary>
+        [Fact]
+        public void Supplement_det_sonar_marks_logsheet_bytes()
+        {
+            Assert.Equal(2009, Final.SupplementDetSonar);
+            Assert.Equal(2009, Legacy.SupplementDetSonar);   // 코덱 선택자는 세대와 무관하다
+        }
+
+        /// <summary>해역 코드는 이미 1기반이다 — +1 하지 않는다. 미상은 0(1 로 단정하지 않는다).</summary>
+        [Theory]
+        [InlineData("동해", 1)]
+        [InlineData("남해", 2)]
+        [InlineData("서해", 3)]
+        [InlineData("괌근해", 4)]
+        [InlineData("하와이해", 5)]
+        [InlineData("기타", 6)]
+        public void Sea_area_is_already_one_based(string name, int expected)
+        {
+            Assert.Equal(expected, Final.SeaAreaCode(name));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        [InlineData("알 수 없는 해역")]
+        public void Unknown_sea_area_is_zero_not_one(string? name)
+        {
+            Assert.Equal(0, Final.SeaAreaCode(name));
+        }
+
+        // ── 9) 컬럼 개명 ────────────────────────────────────────────
+
+        /// <summary>
+        /// 같은 소스명이 표마다 다른 타겟으로 간다. 전역 별칭으로는 적을 수 없는 경우라
+        /// 표별 규칙이 실제로 표를 구분하는지 본다.
+        /// </summary>
+        [Fact]
+        public void Distance_km_renames_differently_per_table()
+        {
+            Assert.Equal("DISTANCE_M", MigrationRules.RenamedTarget("STD_NB_SNIPPET", "DISTANCE_KM"));
+            Assert.Equal("DET_DISTANCE_M", MigrationRules.RenamedTarget("STD_AI_SNIPPET", "DISTANCE_KM"));
+            Assert.Null(MigrationRules.RenamedTarget("STD_SIGNATURES", "DISTANCE_KM"));
+            Assert.Null(MigrationRules.RenamedTarget(null, "DISTANCE_KM"));
+        }
+
+        [Fact]
+        public void Processing_state_is_renamed_only_on_final_generation()
+        {
+            Assert.Equal("OPERATION_STATE", Final.ResolveColumn("PREC_SRC_SIG", "PROCESSING_STATE"));
+            Assert.Equal("PROCESSING_STATE", Legacy.ResolveColumn("PREC_SRC_SIG", "PROCESSING_STATE"));
+        }
+
+        // ── 10) 세대 기본값 ────────────────────────────────────────
+
+        [Fact]
+        public void Generation_defaults_differ_for_deleted()
+        {
+            Assert.Equal(1, Final.Default("DELETED"));
+            Assert.Equal(0, Legacy.Default("DELETED"));
+            Assert.Equal(1, Final.Default("IS_LEGACY"));
+            Assert.Equal(0, Final.Default("IS_TRAINING"));   // 묶음에서 바뀌지 않았다
+            Assert.Null(Final.Default("SOME_UNKNOWN_COLUMN"));
+        }
+
+        // ── 11) 시각 열 규칙이 되살아나지 않는지 ───────────────────
+
+        /// <summary>
+        /// D1-b 가 종결되기 전까지 시각 열에는 변환 규칙이 있어서는 안 된다.
+        /// 타겟은 '그램 첫 행 기준 상대 ms' 인데 레거시 값은 epoch 초(코드) 또는
+        /// 자정 이후 초(실데이터)로 엇갈려, 어느 쪽을 ×1,000 해도 틀린다.
+        /// 누군가 규칙을 되살리면 여기서 걸린다.
+        /// </summary>
+        [Theory]
+        [InlineData("STD_NB_SNIPPET", "A_START_MILLISEC")]
+        [InlineData("STD_NB_SNIPPET", "A_END_MILLISEC")]
+        [InlineData("STD_AI_SNIPPET", "A_START_MICROSEC")]
+        [InlineData("STD_TR_SNIPPET", "A_START_MICROSEC")]
+        public void Time_columns_have_no_conversion_rule_until_d1b_is_settled(string table, string column)
+        {
+            Assert.Null(MigrationRules.ValueTransform(table, column));
+            Assert.Null(MigrationRules.ColumnRule(table, column));
+        }
+
+        /// <summary>
+        /// 규칙만 지우고 별칭을 남기면 소스 '초' 값이 µs 컬럼에 그대로 들어간다 — 더 나쁘다.
+        /// 별칭도 함께 없어야 한다.
+        /// </summary>
+        [Fact]
+        public void Time_aliases_are_gone_too()
+        {
+            Assert.False(MigrationRules.Aliases.ContainsKey("A_START_TIME"));
+            Assert.False(MigrationRules.Aliases.ContainsKey("A_END_TIME"));
+        }
+    }
+}

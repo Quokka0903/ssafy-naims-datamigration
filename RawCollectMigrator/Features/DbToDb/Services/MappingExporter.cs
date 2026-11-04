@@ -211,7 +211,7 @@ namespace RawCollectMigrator.Features.DbToDb
                     Nullable = c.IsNullable ? "YES" : "NO",
                 }).ToList();
 
-                var mappings = ColumnMapper.Build(srcCols, tgtAsInfo, plan.SourceTable);
+                var mappings = ColumnMapper.Build(srcCols, tgtAsInfo, plan.SourceTable, plan.TargetTable);
                 var fkByTarget = plan.ForeignKeys.ToDictionary(f => f.TargetColumn, StringComparer.OrdinalIgnoreCase);
                 var dedup = new HashSet<string>(plan.DedupKeyColumns, StringComparer.OrdinalIgnoreCase);
 

@@ -1,6 +1,6 @@
 {
   "_comment": "NAIMS→NAIMS2 DB→DB 매핑 규칙 단일 원본(SSOT). docs/schema/build_mapping.py 와 C# MigrationRules.cs 가 함께 읽는다. 생성: docs/schema/dump_rules_json.py",
-  "version": "2026-07-23",
+  "version": "2026-11-04",
   "plan": [
     {
       "source": "COUNTRY_CODES",
@@ -238,17 +238,16 @@
     "COMMENTS2": "COMMENT2",
     "DET_DATE": "DET_DATETIME",
     "NO_FRAME": "FRAME_NUM",
-    "A_START_TIME": "A_START_MICROSEC",
-    "A_END_TIME": "A_END_MICROSEC",
     "NO_SEGMENT": "SEGMENT_NUM"
   },
   "targetOnlyNotes": {
     "ROWGUID": "NEWID() 기본값 (merge replication용)",
     "IS_LEGACY": "1 로 채움 (레거시 이관 데이터 표시)",
-    "DELETED": "소스 동명 컬럼 없으면 0",
+    "DELETED": "소스 동명 컬럼이 있으면 값맵({0:1,1:2}), 없으면 세대 기본값(Final1=1)",
     "CHNG_DATETIME": "소스 DATE_SET_CHNG, 없으면 이관 시각",
     "RECORD_ID": "IDENTITY — 타겟이 자동 채번 (INSERT 목록에서 제외)",
-    "IS_TRAINING": "0 으로 채움 (신규 체계 생성 필드)"
+    "IS_TRAINING": "0 으로 채움 (신규 체계 생성 필드)",
+    "HAS_CLUTTER": "소스 대응 없음 — 세대 기본값(Final1=1)"
   },
   "manual": [
     {
@@ -292,13 +291,6 @@
       "target": "REF_EXT_RAW_SIG_ID",
       "rule": "미결",
       "note": "타겟이 EXT_RAW_SIG 참조로 바뀜 — 값 변환 규칙 확인 필요"
-    },
-    {
-      "source": "AI_SNIPPET",
-      "column": "DISTANCE_KM",
-      "target": "DET_DISTANCE_NM",
-      "rule": "단위변환",
-      "note": "km → 해리(NM) 단위 변환 필요 (÷1.852)"
     },
     {
       "source": "IMAGE_DATA",
@@ -485,48 +477,6 @@
       "note": "초당 프레임 직접 계산"
     },
     {
-      "target": "STD_TR_SNIPPET",
-      "column": "A_START_MICROSEC",
-      "rule": "초→µs (×1000000)",
-      "verdict": "확정",
-      "note": "소스 A_START_TIME 은 초(seconds). AAS 확인: a_start_time = 오디오헤더 factchunk.start_time(= µs/1000000 = 초, ViewCCFApplySubTR.cpp:1993). 타겟 µs 이므로 ×1,000,000"
-    },
-    {
-      "target": "STD_TR_SNIPPET",
-      "column": "A_END_MICROSEC",
-      "rule": "초→µs (×1000000)",
-      "verdict": "확정",
-      "note": "소스 A_END_TIME 은 초. 타겟 µs 이므로 ×1,000,000"
-    },
-    {
-      "target": "STD_AI_SNIPPET",
-      "column": "A_START_MICROSEC",
-      "rule": "초→µs (×1000000)",
-      "verdict": "확정",
-      "note": "소스 A_START_TIME 은 초. AAS 확인: a_start_time = factchunk.start_time(초, ViewCCFApplySubAI.cpp:3180). 타겟 µs 이므로 ×1,000,000"
-    },
-    {
-      "target": "STD_AI_SNIPPET",
-      "column": "A_END_MICROSEC",
-      "rule": "초→µs (×1000000)",
-      "verdict": "확정",
-      "note": "소스 A_END_TIME 은 초. 타겟 µs 이므로 ×1,000,000"
-    },
-    {
-      "target": "STD_NB_SNIPPET",
-      "column": "A_START_MILLISEC",
-      "rule": "초→ms (×1000)",
-      "verdict": "확정",
-      "note": "소스 A_START_TIME 은 초. AAS: NB DB a_start_time = factchunk.start_time(초). 타겟 컬럼이 밀리초(A_START_MILLISEC) 이므로 ×1000 (AI/TR 은 µs 라 ×1,000,000)"
-    },
-    {
-      "target": "STD_NB_SNIPPET",
-      "column": "A_END_MILLISEC",
-      "rule": "초→ms (×1000)",
-      "verdict": "확정",
-      "note": "소스 A_END_TIME 은 초. 타겟 밀리초 이므로 ×1000"
-    },
-    {
       "target": "STD_REFERENCE_DATA",
       "column": "FILE_NAME",
       "rule": "IMG_FILENAME",
@@ -560,32 +510,22 @@
       "rule": "VESSEL→RECORD_ID",
       "verdict": "확정",
       "note": "소스 VESSEL_ID 를 VESSEL_DATA 신규 RECORD_ID 로 치환"
-    },
-    {
-      "target": "STD_AI_SNIPPET",
-      "column": "DET_DISTANCE_NM",
-      "rule": "DISTANCE_KM ÷1.852 (NM)",
-      "verdict": "확정",
-      "note": "소스 AI_SNIPPET.DISTANCE_KM(킬로미터) → 해리. 1 NM = 1.852 km. 이름이 달라 자동 대응이 안 되므로 규칙으로 명시한다."
     }
   ],
-  "targetFixedDefault": [
-    {
-      "target": "STD_VESSEL_DATA",
-      "column": "HAS_CLUTTER",
-      "value": "0"
-    }
-  ],
+  "targetFixedDefault": [],
   "classesFillDefault": {
     "value": "-1",
     "except": [
       "CHNG_DATETIME",
       "COMMENT",
       "DELETED",
+      "DET_RANGE_M",
       "IS_LEGACY",
+      "IS_TRAINING",
       "RECORD_ID",
       "REF_COMMENT",
-      "ROWGUID"
+      "ROWGUID",
+      "SONAR_KIND"
     ],
     "note": "STD_CLASSES 소스 대응 없는 신규 컬럼 임시 기본값"
   },
@@ -702,5 +642,382 @@
     "AI": 2,
     "ACTIVE": 4,
     "VESSEL": 5
-  }
+  },
+  "columnAliasByTable": {
+    "STD_NB_SNIPPET": {
+      "DISTANCE_KM": "DISTANCE_M"
+    },
+    "STD_TR_SNIPPET": {
+      "DISTANCE_KM": "DISTANCE_M"
+    },
+    "STD_AI_SNIPPET": {
+      "DISTANCE_KM": "DET_DISTANCE_M"
+    },
+    "STD_ACTV_SONAR": {
+      "DET_RANGE_KM": "DET_RANGE_M"
+    },
+    "STD_CLASSES": {
+      "DET_RANGE_KM": "DET_RANGE_M"
+    },
+    "STD_WEAPON": {
+      "ATTACK_RANGE_KM": "ATTACK_RANGE_M"
+    },
+    "PREC_SRC_SIG": {
+      "PROCESSING_STATE": "OPERATION_STATE"
+    }
+  },
+  "_columnAliasByTableNote": "261103 묶음 2·3 거리단위 개명. aliases 는 전역이라 AI_SNIPPET.DISTANCE_KM→DET_DISTANCE_M 과 NB_SNIPPET.DISTANCE_KM→DISTANCE_M 을 동시에 표현할 수 없다. 그래서 표별로 둔다.",
+  "schemaGeneration": {
+    "probes": [
+      {
+        "id": "distanceM",
+        "table": "STD_NB_SNIPPET",
+        "column": "DISTANCE_M",
+        "bundle": "2·3 거리단위"
+      },
+      {
+        "id": "sonarKind",
+        "table": "STD_ACTV_SONAR",
+        "column": "SONAR_KIND",
+        "bundle": "1 STD소나"
+      },
+      {
+        "id": "enumFinal",
+        "table": "PREC_SRC_SIG",
+        "column": "OPERATION_STATE",
+        "bundle": "5 통합상태값"
+      },
+      {
+        "id": "prereq",
+        "table": "RAW_COLLECT_SIG",
+        "column": "ASSIGN_PRECISE",
+        "bundle": "7 선행이관"
+      }
+    ],
+    "onMixed": "fail",
+    "note": "프로브 전부 있으면 Final1, 전부 없으면 Legacy0, 섞이면 중단한다(묶음 번호를 함께 알린다)."
+  },
+  "valueTransforms": [
+    {
+      "target": "STD_NB_SNIPPET",
+      "column": "DISTANCE_M",
+      "kind": "scale",
+      "factor": 1000.0,
+      "note": "묶음 2·3 — 소스 km → 타겟 m"
+    },
+    {
+      "target": "STD_TR_SNIPPET",
+      "column": "DISTANCE_M",
+      "kind": "scale",
+      "factor": 1000.0,
+      "note": "묶음 2·3 — 소스 km → 타겟 m"
+    },
+    {
+      "target": "STD_AI_SNIPPET",
+      "column": "DET_DISTANCE_M",
+      "kind": "scale",
+      "factor": 1000.0,
+      "note": "묶음 2·3 — 소스 km → 타겟 m"
+    },
+    {
+      "target": "STD_ACTV_SONAR",
+      "column": "DET_RANGE_M",
+      "kind": "scale",
+      "factor": 1000.0,
+      "note": "묶음 2·3 — 소스 km → 타겟 m"
+    },
+    {
+      "target": "STD_CLASSES",
+      "column": "DET_RANGE_M",
+      "kind": "scale",
+      "factor": 1000.0,
+      "note": "묶음 2·3 — 소스 km → 타겟 m"
+    },
+    {
+      "target": "STD_WEAPON",
+      "column": "ATTACK_RANGE_M",
+      "kind": "scale",
+      "factor": 1000.0,
+      "note": "묶음 2·3 — 소스 km → 타겟 m"
+    },
+    {
+      "target": "STD_AI_SNIPPET",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "STD_CLASSES",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "STD_NB_SNIPPET",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "STD_SIGNATURES",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "STD_TR_SNIPPET",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "STD_VESSEL_DATA",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "RAW_COLLECT_SIG",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "RAW_COLLECT_SUPPLEMENT",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "RAW_SCHANNEL_INFO",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "PREC_SRC_SIG",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "PREC_SRC_NB_SIG",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "PREC_SRC_SS_SIG_EVENT",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "PREC_SRC_COLLECT_SUPPLEMENT",
+      "column": "DELETED",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계 — 상수로 채우면 삭제 행이 되살아난다(N1)"
+    },
+    {
+      "target": "STD_VESSEL_DATA",
+      "column": "HAS_CLUTTER",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2
+      },
+      "note": "묶음 5 F단계"
+    },
+    {
+      "target": "RAW_COLLECT_SIG",
+      "column": "PROCESSING_STATE",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2,
+        "2": 3,
+        "3": 5,
+        "4": 6
+      },
+      "note": "묶음 5 A단계"
+    },
+    {
+      "target": "RAW_SCHANNEL_INFO",
+      "column": "PROCESSING_STATE",
+      "kind": "map",
+      "map": {
+        "0": 2,
+        "2": 3,
+        "3": 5,
+        "4": 6
+      },
+      "forbid": [
+        1
+      ],
+      "note": "묶음 5 A단계 — 종전 1 은 미사용. 있으면 중단한다(조용히 넘기지 않는다)"
+    },
+    {
+      "target": "PREC_SRC_SIG",
+      "column": "OPERATION_STATE",
+      "kind": "map",
+      "map": {
+        "0": 1,
+        "1": 2,
+        "2": 3
+      },
+      "note": "묶음 5 A단계 — PROCESSING_STATE 에서 개명된 열"
+    },
+    {
+      "target": "PREC_SRC_SIG",
+      "column": "PREC_SRC_SIG_TYPE",
+      "kind": "plus1",
+      "note": "묶음 5 B·C단계 — NULL 은 NULL"
+    },
+    {
+      "target": "RAW_COLLECT_SIG",
+      "column": "ACCESS_LEVEL",
+      "kind": "plus1",
+      "note": "묶음 5 B·C단계 — NULL 은 NULL"
+    },
+    {
+      "target": "PREC_SRC_SIG",
+      "column": "ACCESS_LEVEL",
+      "kind": "plus1",
+      "note": "묶음 5 B·C단계 — NULL 은 NULL"
+    },
+    {
+      "target": "PREC_SRC_SS_SIG_EVENT",
+      "column": "MANUAL_AUTO",
+      "kind": "plus1",
+      "note": "묶음 5 B·C단계 — NULL 은 NULL"
+    },
+    {
+      "target": "STD_DIST_LIST",
+      "column": "IAUDIOINCLUDE",
+      "kind": "plus1",
+      "note": "묶음 5 B·C단계 — NULL 은 NULL"
+    },
+    {
+      "target": "STD_HARMONICS",
+      "column": "PREDOMINANCE",
+      "kind": "plus1",
+      "note": "묶음 5 B·C단계 — NULL 은 NULL"
+    },
+    {
+      "target": "PREC_SRC_SS_SIG_SEGMENT",
+      "column": "MODE",
+      "kind": "map",
+      "map": {
+        "0": 128
+      },
+      "passthrough": true,
+      "note": "묶음 5 E20 — 0→128, 그 밖(128/129 등)은 그대로"
+    }
+  ],
+  "generationDefaults": {
+    "DELETED": {
+      "Legacy0": 0,
+      "Final1": 1
+    },
+    "HAS_CLUTTER": {
+      "Legacy0": 0,
+      "Final1": 1
+    },
+    "IS_TRAINING": {
+      "Legacy0": 0,
+      "Final1": 0
+    },
+    "IS_LEGACY": {
+      "Legacy0": 1,
+      "Final1": 1
+    }
+  },
+  "_generationDefaultsNote": "소스에 동명 컬럼이 '없을 때' 만 쓴다. 있으면 valueTransforms 가 값을 옮긴다. IS_TRAINING·IS_LEGACY 는 묶음에서 바뀌지 않았다(0/1 그대로).",
+  "supplement": {
+    "detSonar": 2009,
+    "detSonarNote": "로그시트/.alg 원본 바이트 표식. 클라이언트 LogSheetFileReader 가 이 값일 때만 레거시 레이아웃으로 읽고, ENUM D단계 변환이 2009 행을 두 열 모두 제외한다(실독 확인).",
+    "seaAreaFromName": {
+      "동해": 1,
+      "남해": 2,
+      "서해": 3,
+      "괌근해": 4,
+      "하와이해": 5,
+      "기타": 6
+    },
+    "seaAreaDefault": 0,
+    "seaAreaNote": "클라이언트 SeaAreaCode 와 같은 1기반 값이다 — +1 하지 않는다. 미상은 0."
+  },
+  "newTargetColumns": [
+    {
+      "target": "STD_ACTV_SONAR",
+      "column": "SONAR_KIND",
+      "action": "omit",
+      "note": "묶음 1. nullable(실측) 이라 비워도 INSERT 통과. 레거시에 대응 개념 없음"
+    },
+    {
+      "target": "RAW_COLLECT_SIG",
+      "column": "ASSIGN_PRECISE",
+      "action": "omit",
+      "note": "묶음 7. bit NULL(실측). 이관 시점엔 정밀분석 배정 개념이 없다"
+    },
+    {
+      "target": "PREC_SRC_NB_SIG",
+      "column": "NOISE_FREQ_LIST",
+      "action": "omit",
+      "note": "묶음 7. varchar NULL(실측)"
+    }
+  ],
+  "_timeColumnNote": "A_START/END_MILLISEC·MICROSEC 는 D1-b 가 종결될 때까지 채우지 않는다. 타겟 A_START_MILLISEC 는 '그램 첫 행 기준 상대 ms'(클라이언트 기입부 실측)이고, 레거시 A_START_TIME 은 AAS 코드상 epoch 초(CTime)·실데이터상 자정 이후 초로 엇갈린다. 어느 쪽도 오프셋이 아니므로 ×1000 은 틀렸다. 세 열 모두 nullable/DEFAULT 0 이라 비워도 INSERT 는 통과한다. AI/TR 의 A_START_MICROSEC 는 NAIMS2 클라이언트가 기입하지 않는다(실측: 참조 0건)."
 }

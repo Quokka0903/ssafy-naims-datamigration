@@ -220,16 +220,45 @@ namespace RawCollectMigrator.Features.ExtractRaw
                     rep.Ok.Add($"{t} — 현재 {n:N0}건");
                 }
 
+                // [찾기:세대] 타겟 세대 실측. 발췌 트랙은 개명된 열을 쓰므로 이름부터 갈린다.
+                DbToDb.TargetProfile pfProfile;
+                try
+                {
+                    pfProfile = await DbToDb.TargetProfile.ProbeAsync(connStr, null, ct);
+                    rep.Ok.Add($"타겟 스키마 세대: {pfProfile.Generation} " +
+                               (pfProfile.Generation == DbToDb.SchemaGeneration.Final1
+                                ? "(261103 종합묶음 1~7 적용됨)" : "(묶음 미적용 — 구세대)"));
+                }
+                catch (DbToDb.MixedSchemaGenerationException ex)
+                {
+                    rep.Errors.Add(ex.Message);
+                    return rep;
+                }
+
                 // 쓰기 권한 확인 (롤백)
                 try
                 {
                     using var tx = (SqlTransaction)await conn.BeginTransactionAsync(ct);
+                    // [찾기:세대] 묶음 5 A 로 PREC_SRC_SIG.PROCESSING_STATE 가 OPERATION_STATE 로 개명됐다.
+                    //   컬럼명을 박아 두면 신세대 DB 에서 이 시험 삽입이 '잘못된 열 이름' 으로 실패하고,
+                    //   사전점검은 그것을 "INSERT 권한 없음" 으로 오보한다. 세대에서 이름을 받아 쓴다.
+                    string stateCol = pfProfile.ResolveColumn("PREC_SRC_SIG", "PROCESSING_STATE");
                     using (var cmd = new SqlCommand(
                         "INSERT INTO PREC_SRC_SIG (REF_EXT_SIG_ID,PREC_SRC_SIG_NAME,PREC_SRC_SIG_TYPE,SAMPLING_RATE," +
-                        "EXTRACT_DATETIME,EXTRACT_OPERATOR,PROCESSING_STATE,CHNG_DATETIME,DELETED,IS_TRAINING," +
+                        $"EXTRACT_DATETIME,EXTRACT_OPERATOR,{stateCol},CHNG_DATETIME,DELETED,IS_TRAINING," +
                         "ACCESS_LEVEL,IS_LEGACY) " +
-                        "VALUES (-1,'__preflight__',0,0,SYSDATETIME(),'MIGRATION',0,SYSDATETIME(),0,0,0,1)", conn, tx))
+                        "VALUES (-1,'__preflight__',@type,0,SYSDATETIME(),'MIGRATION',@state,SYSDATETIME()," +
+                        "@deleted,@isTraining,@accLvl,1)", conn, tx))
                     {
+                        cmd.Parameters.AddWithValue("@type",
+                            pfProfile.Transform("PREC_SRC_SIG", "PREC_SRC_SIG_TYPE", 0) ?? 0);
+                        cmd.Parameters.AddWithValue("@state",
+                            pfProfile.Transform("PREC_SRC_SIG", stateCol, 0) ?? 0);
+                        cmd.Parameters.AddWithValue("@deleted",
+                            (short)Convert.ToInt16(pfProfile.Transform("PREC_SRC_SIG", "DELETED", 0) ?? (short)0));
+                        cmd.Parameters.AddWithValue("@isTraining", pfProfile.Default("IS_TRAINING") ?? 0);
+                        cmd.Parameters.AddWithValue("@accLvl",
+                            pfProfile.Transform("PREC_SRC_SIG", "ACCESS_LEVEL", 0) ?? 0);
                         await cmd.ExecuteNonQueryAsync(ct);
                     }
                     await tx.RollbackAsync(ct);
@@ -352,6 +381,10 @@ namespace RawCollectMigrator.Features.ExtractRaw
             await using var conn = new SqlConnection(connStr);
             await conn.OpenAsync(ct);
 
+            // [찾기:세대] 발췌 트랙도 개명된 열(OPERATION_STATE)과 1-based ENUM 을 쓴다.
+            //   섞인 DB 면 여기서 멈춘다 — 적재해 보고 깨지는 것보다 먼저 막는 편이 싸다.
+            var profile = await DbToDb.TargetProfile.ProbeAsync(connStr, null, ct);
+
             var list = items.ToList();
             var prog = new ExtractProgress { Total = list.Count };
 
@@ -393,7 +426,7 @@ namespace RawCollectMigrator.Features.ExtractRaw
 
                     // 1) PREC_SRC_SIG
                     prog.Phase = "PREC_SRC_SIG"; progress?.Report(prog);
-                    int sigId = await InsertSigAsync(conn, tx, it, alg, sampleRate, recTime, ct);
+                    int sigId = await InsertSigAsync(conn, tx, it, alg, sampleRate, recTime, profile, ct);
                     it.MigSigId = sigId;
 
                     // 2) 보조정보
@@ -401,7 +434,7 @@ namespace RawCollectMigrator.Features.ExtractRaw
                     if (it.HasAlg && it.AlgPath != null)
                     {
                         prog.Phase = "PREC_SRC_COLLECT_SUPPLEMENT"; progress?.Report(prog);
-                        suppN = await InsertSupplementAsync(conn, tx, sigId, it.AlgPath, ct);
+                        suppN = await InsertSupplementAsync(conn, tx, sigId, it.AlgPath, alg, profile, ct);
                     }
                     it.MigSupplementCount = suppN;
 
@@ -514,7 +547,7 @@ namespace RawCollectMigrator.Features.ExtractRaw
                                 int storeId = await InsertDataStoreAsync(conn, tx, wavs[k], DataTypeSs, ct); dataN++;
                                 var h = WavHeader.TryRead(wavs[k]);
                                 prog.Phase = "PREC_SRC_SS_SIG_EVENT"; progress?.Report(prog);
-                                await InsertSsEventAsync(conn, tx, sigId, storeId, null, recTime, h, ct, seqForFallback: k);
+                                await InsertSsEventAsync(conn, tx, sigId, storeId, null, recTime, h, profile, ct, seqForFallback: k);
                                 detailN++;
                             }
                         }
@@ -546,7 +579,7 @@ namespace RawCollectMigrator.Features.ExtractRaw
                                 var h = WavHeader.TryRead(wav);
 
                                 prog.Phase = "PREC_SRC_SS_SIG_EVENT"; progress?.Report(prog);
-                                int eventId = await InsertSsEventAsync(conn, tx, sigId, storeId, ev, recTime, h, ct);
+                                int eventId = await InsertSsEventAsync(conn, tx, sigId, storeId, ev, recTime, h, profile, ct);
                                 detailN++;
 
                                 if (ev.Segments.Count > 0)
@@ -556,7 +589,7 @@ namespace RawCollectMigrator.Features.ExtractRaw
                                     foreach (var seg in ev.Segments)
                                     {
                                         if (!seenSegStart.Add(NormalizeDayOffsetMicros(seg.StartTime))) continue; // 세그먼트 시작 중복 제거
-                                        await InsertSsSegmentAsync(conn, tx, eventId, seg, ct);
+                                        await InsertSsSegmentAsync(conn, tx, eventId, seg, profile, ct);
                                     }
                                 }
                             }
@@ -617,23 +650,27 @@ namespace RawCollectMigrator.Features.ExtractRaw
         /// <returns>삽입된 PREC_SRC_SIG 의 RECORD_ID.</returns>
         private static async Task<int> InsertSigAsync(
             SqlConnection conn, SqlTransaction tx, ExtractItem it,
-            AlgInfo? alg, int sampleRate, DateTime recTime, CancellationToken ct)
+            AlgInfo? alg, int sampleRate, DateTime recTime,
+            DbToDb.TargetProfile profile, CancellationToken ct)
         {
             // PREC_SRC_SIG_TYPE : 협대역 0 / 단주기 1 (기존 데이터 관례)
             int sigType = it.Kind == ExtractKind.NarrowBand ? 0 : 1;
 
-            const string sql = @"
+            // [찾기:세대] 묶음 5 A: PROCESSING_STATE -> OPERATION_STATE 개명.
+            //   이름을 박아 두면 신세대 DB 에서 INSERT 자체가 실패한다.
+            string stateCol = profile.ResolveColumn("PREC_SRC_SIG", "PROCESSING_STATE");
+            string sql = $@"
 INSERT INTO PREC_SRC_SIG
 ( REF_EXT_SIG_ID, PREC_SRC_SIG_NAME, PREC_SRC_SIG_TYPE, SAMPLING_RATE,
-  EXTRACT_DATETIME, EXTRACT_OPERATOR, PROCESSING_STATE, CHNG_DATETIME,
+  EXTRACT_DATETIME, EXTRACT_OPERATOR, {stateCol}, CHNG_DATETIME,
   COMMENT, DELETED, IS_TRAINING,
   RECORDING_DATETIME, RECORDING_SYSTEM, RECORDING_VESSEL, ACCESS_LEVEL, IS_LEGACY )
 OUTPUT INSERTED.RECORD_ID
 VALUES
 ( @refExt, @name, @type, @sr,
-  @extDt, @op, 0, @chngDt,
-  @comment, 0, 0,
-  @recDt, @recSys, @recVes, 0, 1 );";
+  @extDt, @op, @state, @chngDt,
+  @comment, @deleted, @isTraining,
+  @recDt, @recSys, @recVes, @accLvl, 1 );";
 
             using var cmd = new SqlCommand(sql, conn, tx);
             var now = DateTime.Now;
@@ -641,7 +678,16 @@ VALUES
             // EXT_SIG 는 클라이언트가 복제 후 삭제하므로 이관 데이터는 -1 로 표시한다.
             cmd.Parameters.AddWithValue("@refExt", -1);
             cmd.Parameters.AddWithValue("@name", Trunc(it.ItemName, 150));
-            cmd.Parameters.AddWithValue("@type", sigType);
+            // 묶음 5 B: PREC_SRC_SIG_TYPE +1 (협대역 0->1 / 단주기 1->2)
+            cmd.Parameters.AddWithValue("@type",
+                profile.Transform("PREC_SRC_SIG", "PREC_SRC_SIG_TYPE", sigType) ?? sigType);
+            cmd.Parameters.AddWithValue("@state",
+                profile.Transform("PREC_SRC_SIG", stateCol, 0) ?? 0);
+            cmd.Parameters.AddWithValue("@deleted",
+                (short)Convert.ToInt16(profile.Transform("PREC_SRC_SIG", "DELETED", 0) ?? (short)0));
+            cmd.Parameters.AddWithValue("@isTraining", profile.Default("IS_TRAINING") ?? 0);
+            cmd.Parameters.AddWithValue("@accLvl",
+                profile.Transform("PREC_SRC_SIG", "ACCESS_LEVEL", 0) ?? 0);
             cmd.Parameters.AddWithValue("@sr", sampleRate);
             cmd.Parameters.AddWithValue("@extDt", recTime);
             cmd.Parameters.AddWithValue("@op", "MIGRATION");
@@ -669,7 +715,8 @@ VALUES
         /// <param name="ct">비동기 취소 토큰.</param>
         /// <returns>삽입한 행 수(성공 1, 파일 읽기 실패 0).</returns>
         private static async Task<int> InsertSupplementAsync(
-            SqlConnection conn, SqlTransaction tx, int sigId, string algPath, CancellationToken ct)
+            SqlConnection conn, SqlTransaction tx, int sigId, string algPath,
+            AlgInfo? alg, DbToDb.TargetProfile profile, CancellationToken ct)
         {
             byte[] data;
             try { data = await File.ReadAllBytesAsync(algPath, ct); }
@@ -679,7 +726,7 @@ VALUES
 INSERT INTO PREC_SRC_COLLECT_SUPPLEMENT
 ( REF_PREC_SRC_SIG_ID, DET_SONAR, MISSION_SEA_AREA, SUPPLEMENT_DATA,
   IS_TRAINING, CHNG_DATETIME, DELETED )
-VALUES ( @sig, 1, 1, @data, 0, @chngDt, 0 );";
+VALUES ( @sig, @detSonar, @seaArea, @data, @isTraining, @chngDt, @deleted );";
 
             using var cmd = new SqlCommand(sql, conn, tx);
             cmd.CommandTimeout = 300;
@@ -687,6 +734,13 @@ VALUES ( @sig, 1, 1, @data, 0, @chngDt, 0 );";
             var p = cmd.Parameters.Add("@data", SqlDbType.VarBinary, -1);
             p.Value = data;
             cmd.Parameters.AddWithValue("@chngDt", DateTime.Now);
+            // [찾기:보조정보코덱] 2009 = 로그시트/.alg 원본 바이트 표식(11번 D2). 1 로 두면
+            //   클라이언트가 UOTUSUB 코덱으로 .alg 를 파싱해 깨진다.
+            cmd.Parameters.AddWithValue("@detSonar", profile.SupplementDetSonar);
+            cmd.Parameters.AddWithValue("@seaArea", profile.SeaAreaCode(alg?.MissionSeaArea));
+            cmd.Parameters.AddWithValue("@isTraining", profile.Default("IS_TRAINING") ?? 0);
+            cmd.Parameters.AddWithValue("@deleted",
+                (short)Convert.ToInt16(profile.Transform("PREC_SRC_COLLECT_SUPPLEMENT", "DELETED", 0) ?? (short)0));
 
             await cmd.ExecuteNonQueryAsync(ct);
             return 1;
@@ -786,7 +840,7 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, 0, @chngDt, 0 );";
         /// <returns>삽입된 이벤트행의 RECORD_ID(세그먼트 부모 키).</returns>
         private static async Task<int> InsertSsEventAsync(
             SqlConnection conn, SqlTransaction tx, int sigId, int storeId,
-            SdEvent? ev, DateTime recTime, WavHeaderInfo wh, CancellationToken ct,
+            SdEvent? ev, DateTime recTime, WavHeaderInfo wh, DbToDb.TargetProfile profile, CancellationToken ct,
             int seqForFallback = 0)
         {
             // START/END_MICROSEC 은 KST 자정 기준 offset μs.
@@ -825,7 +879,7 @@ INSERT INTO PREC_SRC_SS_SIG_EVENT
   DETECTING_TYPE, MANUAL_AUTO, SIG_START_DATETIME, CHNG_DATETIME,
   DELETED, IS_TRAINING, REF_EXTRACT_DATA_STORE_ID, SAMPLING_RATE )
 OUTPUT INSERTED.RECORD_ID
-VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, 0, 0, @store, @sr );";
+VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, @deleted, @isTraining, @store, @sr );";
 
             using var cmd = new SqlCommand(sql, conn, tx);
             cmd.Parameters.AddWithValue("@sig", sigId);
@@ -833,7 +887,12 @@ VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, 0, 0, @store, @sr );"
             cmd.Parameters.AddWithValue("@ed", endUs);
             cmd.Parameters.AddWithValue("@len", lenUs);
             cmd.Parameters.AddWithValue("@dt", detType);
-            cmd.Parameters.AddWithValue("@man", manual);
+            // 묶음 5 C: MANUAL_AUTO +1 (0~1 -> 1~2)
+            cmd.Parameters.AddWithValue("@man",
+                profile.Transform("PREC_SRC_SS_SIG_EVENT", "MANUAL_AUTO", manual) ?? manual);
+            cmd.Parameters.AddWithValue("@deleted",
+                (short)Convert.ToInt16(profile.Transform("PREC_SRC_SS_SIG_EVENT", "DELETED", 0) ?? (short)0));
+            cmd.Parameters.AddWithValue("@isTraining", profile.Default("IS_TRAINING") ?? 0);
             cmd.Parameters.AddWithValue("@sigSt", sigStart);
             cmd.Parameters.AddWithValue("@chngDt", DateTime.Now);
             cmd.Parameters.AddWithValue("@store", storeId);
@@ -853,7 +912,8 @@ VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, 0, 0, @store, @sr );"
         /// <param name="seg">저장할 세그먼트 메타.</param>
         /// <param name="ct">비동기 취소 토큰.</param>
         private static async Task InsertSsSegmentAsync(
-            SqlConnection conn, SqlTransaction tx, int eventId, SdSegment seg, CancellationToken ct)
+            SqlConnection conn, SqlTransaction tx, int eventId, SdSegment seg,
+            DbToDb.TargetProfile profile, CancellationToken ct)
         {
             long st = NormalizeDayOffsetMicros(seg.StartTime);
             long ed = NormalizeDayOffsetMicros(seg.EndTime);
@@ -865,7 +925,7 @@ INSERT INTO PREC_SRC_SS_SIG_SEGMENT
 ( REF_PREC_SRC_SS_SIG_EVENT_ID, START_MICROSEC, END_MICROSEC, SEGMENT_LENGTH_MICROSEC,
   LDA_X, LDA_Y, DETECT_TYPE, FRAME_COUNT, START_FREQ, END_FREQ,
   MODE, CENTER_FREQ, BANDWIDTH, IS_TRAINING )
-VALUES ( @ev, @st, @ed, @len, @x, @y, @dt, @fc, @sf, @ef, @mode, @cf, @bw, 0 );";
+VALUES ( @ev, @st, @ed, @len, @x, @y, @dt, @fc, @sf, @ef, @mode, @cf, @bw, @isTraining );";
 
             using var cmd = new SqlCommand(sql, conn, tx);
             cmd.Parameters.AddWithValue("@ev", eventId);
@@ -878,7 +938,10 @@ VALUES ( @ev, @st, @ed, @len, @x, @y, @dt, @fc, @sf, @ef, @mode, @cf, @bw, 0 );"
             cmd.Parameters.AddWithValue("@fc", seg.FrameCount);
             cmd.Parameters.AddWithValue("@sf", (float)seg.StartFreq);
             cmd.Parameters.AddWithValue("@ef", (float)seg.EndFreq);
-            cmd.Parameters.AddWithValue("@mode", seg.Modulation);
+            // 묶음 5 E20: MODE 0 -> 128. 그 밖(128/129 등)은 그대로 통과한다.
+            cmd.Parameters.AddWithValue("@mode",
+                profile.Transform("PREC_SRC_SS_SIG_SEGMENT", "MODE", seg.Modulation) ?? seg.Modulation);
+            cmd.Parameters.AddWithValue("@isTraining", profile.Default("IS_TRAINING") ?? 0);
             cmd.Parameters.AddWithValue("@cf", (float)seg.CenterFreq);
             cmd.Parameters.AddWithValue("@bw", (float)seg.BandWidth);
 

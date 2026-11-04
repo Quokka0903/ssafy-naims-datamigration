@@ -61,6 +61,70 @@ namespace RawCollectMigrator.Features.DbToDb
         public List<string> Oracle { get; set; } = new();
     }
 
+    /// <summary>세대 판정용 프로브 한 건 (JSON schemaGeneration.probes[]).</summary>
+    public sealed class RuleGenerationProbe
+    {
+        public string Id { get; set; } = "";
+        public string Table { get; set; } = "";
+        public string Column { get; set; } = "";
+        /// <summary>어느 261103 종합묶음에서 들어온 열인지 — 섞인 DB 를 되짚을 때 쓴다.</summary>
+        public string Bundle { get; set; } = "";
+    }
+
+    public sealed class RuleSchemaGeneration
+    {
+        public List<RuleGenerationProbe> Probes { get; set; } = new();
+        /// <summary>프로브가 섞였을 때 행동. "fail" 이면 중단한다.</summary>
+        public string OnMixed { get; set; } = "fail";
+    }
+
+    /// <summary>
+    /// 타겟 컬럼 값 변환 한 건 (JSON valueTransforms[]).
+    /// <para>
+    /// <b>멱등이 아니다</b> — plus1 을 두 번 걸면 +2 가 된다. 그래서 적용 지점은
+    /// 단 한 곳(<c>DbToDbExecutor.TransformMapped</c>)으로 묶어 두고 단위시험으로 보증한다.
+    /// </para>
+    /// </summary>
+    public sealed class RuleValueTransform
+    {
+        public string Target { get; set; } = "";
+        public string Column { get; set; } = "";
+        /// <summary>"scale" · "map" · "plus1".</summary>
+        public string Kind { get; set; } = "";
+        public double Factor { get; set; } = 1.0;
+        /// <summary>종전값(문자열) → 최종값.</summary>
+        public Dictionary<string, long> Map { get; set; } = new();
+        /// <summary>map 에서 나타나면 안 되는 종전값 — 조용히 넘기지 않고 드러낸다.</summary>
+        public List<long> Forbid { get; set; } = new();
+        /// <summary>map 에 없는 값을 그대로 통과시킬지(E20 MODE 처럼).</summary>
+        public bool Passthrough { get; set; }
+        public string Note { get; set; } = "";
+
+        public string Key => $"{Target}.{Column}";
+    }
+
+    /// <summary>보조정보(로그시트) 적재 규약 (JSON supplement).</summary>
+    public sealed class RuleSupplement
+    {
+        /// <summary>blob 코덱 선택자. 2009 = 로그시트/.alg 원본 바이트.</summary>
+        public int DetSonar { get; set; } = 2009;
+        /// <summary>해역 이름 → 코드(이미 1기반 — +1 하지 않는다).</summary>
+        public Dictionary<string, int> SeaAreaFromName { get; set; } = new();
+        public int SeaAreaDefault { get; set; }
+    }
+
+    /// <summary>묶음으로 새로 생긴 타겟 컬럼의 처리 (JSON newTargetColumns[]).</summary>
+    public sealed class RuleNewTargetColumn
+    {
+        public string Target { get; set; } = "";
+        public string Column { get; set; } = "";
+        /// <summary>"fill" 이면 값을 산출해 채우고, "omit" 이면 INSERT 목록에서 뺀다.</summary>
+        public string Action { get; set; } = "omit";
+        public string Note { get; set; } = "";
+
+        public string Key => $"{Target}.{Column}";
+    }
+
     /// <summary>
     /// mapping_rules.json 역직렬화 모델. Python 의 build_mapping / dump_rules_json.py 와
     /// 동일한 스키마다. 이 JSON 이 매핑 규칙의 단일 원본(SSOT)이다.
@@ -81,6 +145,22 @@ namespace RawCollectMigrator.Features.DbToDb
         [JsonPropertyName("encrypted")] public RuleEncrypted Encrypted { get; set; } = new();
         [JsonPropertyName("gramTypeMap")] public Dictionary<string, int> GramTypeMap { get; set; } = new();
         [JsonPropertyName("refTargetTypeCodes")] public Dictionary<string, int> RefTargetTypeCodes { get; set; } = new();
+
+        // ── 261103 종합묶음 1~7 반영분 ────────────────────────────────
+
+        /// <summary>표별 소스→타겟 컬럼 개명. 전역 aliases 로는 같은 소스명의 표별 분기를 못 적는다.</summary>
+        [JsonPropertyName("columnAliasByTable")]
+        public Dictionary<string, Dictionary<string, string>> ColumnAliasByTable { get; set; } = new();
+
+        [JsonPropertyName("schemaGeneration")] public RuleSchemaGeneration SchemaGeneration { get; set; } = new();
+        [JsonPropertyName("valueTransforms")] public List<RuleValueTransform> ValueTransforms { get; set; } = new();
+
+        /// <summary>컬럼명 → 세대별 기본값. 소스에 동명 컬럼이 <b>없을 때만</b> 쓴다.</summary>
+        [JsonPropertyName("generationDefaults")]
+        public Dictionary<string, Dictionary<string, int>> GenerationDefaults { get; set; } = new();
+
+        [JsonPropertyName("supplement")] public RuleSupplement Supplement { get; set; } = new();
+        [JsonPropertyName("newTargetColumns")] public List<RuleNewTargetColumn> NewTargetColumns { get; set; } = new();
 
         /// <summary>COMMENT 계열 컬럼 이관 시 붙일 말머리 (예: "[NAIMS-I]"). 모든 이관 트랙 공통.</summary>
         [JsonPropertyName("commentPrefix")] public string CommentPrefix { get; set; } = "";
@@ -223,6 +303,41 @@ namespace RawCollectMigrator.Features.DbToDb
 
         public static string? FixedDefault(string targetTable, string targetColumn) =>
             FixedDefaults.TryGetValue($"{targetTable}.{targetColumn}", out var v) ? v : null;
+
+        // ── 261103 묶음 반영분 접근자 ─────────────────────────────────
+
+        private static Dictionary<string, RuleValueTransform>? _transforms;
+        public static IReadOnlyDictionary<string, RuleValueTransform> ValueTransforms =>
+            _transforms ??= Model.ValueTransforms
+                .GroupBy(t => t.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        public static RuleValueTransform? ValueTransform(string targetTable, string targetColumn) =>
+            ValueTransforms.TryGetValue($"{targetTable}.{targetColumn}", out var t) ? t : null;
+
+        private static Dictionary<string, RuleNewTargetColumn>? _newCols;
+        public static IReadOnlyDictionary<string, RuleNewTargetColumn> NewTargetColumns =>
+            _newCols ??= Model.NewTargetColumns
+                .GroupBy(c => c.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>묶음 신규 컬럼 중 INSERT 목록에서 빼야 하는 것인지.</summary>
+        public static bool IsOmittedNewColumn(string targetTable, string targetColumn) =>
+            NewTargetColumns.TryGetValue($"{targetTable}.{targetColumn}", out var c)
+            && c.Action.Equals("omit", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>표별 개명을 적용해 소스 컬럼명에 대응하는 타겟 컬럼명을 돌려준다(없으면 null).</summary>
+        public static string? RenamedTarget(string? targetTable, string sourceColumn)
+        {
+            if (string.IsNullOrEmpty(targetTable)) return null;
+            foreach (var (tbl, map) in Model.ColumnAliasByTable)
+            {
+                if (!tbl.Equals(targetTable, StringComparison.OrdinalIgnoreCase)) continue;
+                foreach (var (src, tgt) in map)
+                    if (src.Equals(sourceColumn, StringComparison.OrdinalIgnoreCase)) return tgt;
+            }
+            return null;
+        }
 
         public static bool IsClassesFillColumn(string targetColumn) =>
             !Model.ClassesFillDefault.Except.Contains(targetColumn, StringComparer.OrdinalIgnoreCase);

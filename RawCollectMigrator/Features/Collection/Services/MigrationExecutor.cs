@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using Microsoft.Data.SqlClient;
 using RawCollectMigrator.Infrastructure;
 
@@ -73,6 +73,22 @@ namespace RawCollectMigrator.Features.Collection
                 await conn.OpenAsync(ct);
                 rep.Ok.Add($"DB 연결 성공 ({conn.DataSource} / {conn.Database})");
 
+                // [찾기:세대] 타겟 세대를 먼저 재고 보고한다. 섞여 있으면 여기서 막는다 —
+                //   원음 트랙은 CHECK 가 없어(실측) 틀린 값이 조용히 들어가므로 사전에 드러내야 한다.
+                DbToDb.TargetProfile pfProfile;
+                try
+                {
+                    pfProfile = await DbToDb.TargetProfile.ProbeAsync(connectionString, null, ct);
+                    rep.Ok.Add($"타겟 스키마 세대: {pfProfile.Generation} " +
+                               (pfProfile.Generation == DbToDb.SchemaGeneration.Final1
+                                ? "(261103 종합묶음 1~7 적용됨)" : "(묶음 미적용 — 구세대)"));
+                }
+                catch (DbToDb.MixedSchemaGenerationException ex)
+                {
+                    rep.Errors.Add(ex.Message);
+                    return rep;
+                }
+
                 // 대상 테이블 존재 + 현재 건수
                 foreach (var t in new[] { "RAW_COLLECT_SIG", "RAW_COLLECT_SUPPLEMENT", "RAW_SCHANNEL_INFO" })
                 {
@@ -89,9 +105,20 @@ namespace RawCollectMigrator.Features.Collection
                         "INSERT INTO RAW_COLLECT_SIG (RAW_SIG_NAME,RAW_SIG_TYPE,RECORDING_DATETIME,RECORDING_SYSTEM," +
                         "RECORDING_VESSEL,IMPORT_DATETIME,MISSION_DATETIME,PROCESSING_STATE,ACCESS_LEVEL,FILE_SIZE," +
                         "LINKED_PATH,LINKED_MEDIA,CHNG_DATETIME,DELETED,IS_TRAINING,IS_LEGACY) " +
-                        "VALUES ('__preflight__',1,SYSDATETIME(),'ETC','',SYSDATETIME(),SYSDATETIME(),0,0,'0',0,'Y',SYSDATETIME(),0,0,1)",
+                        "VALUES ('__preflight__',1,SYSDATETIME(),'ETC','',SYSDATETIME(),SYSDATETIME()," +
+                        "@procState,@accLvl,'0',0,'Y',SYSDATETIME(),@deleted,@isTraining,1)",
                         conn, tx))
                     {
+                        // [찾기:세대] 시험 삽입도 그 DB 세대의 값으로 넣는다. 종전 0 리터럴을 쓰면
+                        //   CHECK 가 걸린 열에서는 "쓰기 권한 없음" 으로 오보하고, CHECK 가 없는 열에서는
+                        //   (실측: 이 세 표에는 CHECK 가 없다) 조용히 통과해 점검이 아무것도 보증하지 못한다.
+                        cmd.Parameters.AddWithValue("@procState",
+                            pfProfile.Transform("RAW_COLLECT_SIG", "PROCESSING_STATE", 0) ?? 0);
+                        cmd.Parameters.AddWithValue("@accLvl",
+                            pfProfile.Transform("RAW_COLLECT_SIG", "ACCESS_LEVEL", 0) ?? 0);
+                        cmd.Parameters.AddWithValue("@deleted",
+                            (short)Convert.ToInt16(pfProfile.Transform("RAW_COLLECT_SIG", "DELETED", 0) ?? (short)0));
+                        cmd.Parameters.AddWithValue("@isTraining", pfProfile.Default("IS_TRAINING") ?? 0);
                         await cmd.ExecuteNonQueryAsync(ct);
                     }
                     await tx.RollbackAsync(ct);
@@ -167,6 +194,12 @@ namespace RawCollectMigrator.Features.Collection
             await using var conn = new SqlConnection(connectionString);
             await conn.OpenAsync(ct);
 
+            // [찾기:세대] 261103 종합묶음 1~7 이 적용된 DB 인지 먼저 잰다.
+            //   PROCESSING_STATE·ACCESS_LEVEL·DELETED 의 '정상' 값이 세대마다 다르므로
+            //   리터럴 0 을 그대로 넣으면 신세대에서 CHECK 위반이거나 뜻이 달라진다.
+            //   섞여 있으면 MixedSchemaGenerationException 으로 여기서 멈춘다.
+            var profile = await DbToDb.TargetProfile.ProbeAsync(connectionString, null, ct);
+
             var list = rows.ToList();
             var prog = new MigrationProgress { TotalCollections = list.Count };
 
@@ -206,7 +239,7 @@ namespace RawCollectMigrator.Features.Collection
                     // 1) RAW_COLLECT_SIG INSERT → RECORD_ID 획득
                     prog.Phase = "RAW_COLLECT_SIG";
                     progress?.Report(prog);
-                    int collectSigId = await InsertRawCollectSigAsync(conn, tx, row, alg, ct);
+                    int collectSigId = await InsertRawCollectSigAsync(conn, tx, row, alg, profile, ct);
                     row.InsertedCollectSigId = collectSigId;
 
                     // 2) RAW_COLLECT_SUPPLEMENT INSERT (보조정보.alg 있으면)
@@ -215,7 +248,7 @@ namespace RawCollectMigrator.Features.Collection
                     {
                         prog.Phase = "RAW_COLLECT_SUPPLEMENT";
                         progress?.Report(prog);
-                        suppCount = await InsertSupplementAsync(conn, tx, collectSigId, row.SupplementAlgPath, ct);
+                        suppCount = await InsertSupplementAsync(conn, tx, collectSigId, row.SupplementAlgPath, alg, profile, ct);
                     }
                     row.InsertedSupplementCount = suppCount;
 
@@ -239,7 +272,7 @@ namespace RawCollectMigrator.Features.Collection
 
                         prog.Phase = $"RAW_SCHANNEL_INFO ({schCount + 1}/{row.WavCount})";
                         progress?.Report(prog);
-                        await InsertSchannelInfoAsync(conn, tx, collectSigId, wav, ct);
+                        await InsertSchannelInfoAsync(conn, tx, collectSigId, wav, profile, ct);
                         schCount++;
                     }
                     row.InsertedSchannelCount = schCount;
@@ -302,7 +335,8 @@ namespace RawCollectMigrator.Features.Collection
         }
 
         private static async Task<int> InsertRawCollectSigAsync(
-            SqlConnection conn, SqlTransaction tx, CollectionRow row, AlgInfo? alg, CancellationToken ct)
+            SqlConnection conn, SqlTransaction tx, CollectionRow row, AlgInfo? alg,
+            DbToDb.TargetProfile profile, CancellationToken ct)
         {
             // 매핑 규칙 (사용자 지정):
             //   RAW_SIG_TYPE   = 1 (고정)
@@ -339,15 +373,21 @@ VALUES
             cmd.Parameters.AddWithValue("@impDt", now);
             cmd.Parameters.AddWithValue("@missOp", (object)DBNull.Value);
             cmd.Parameters.AddWithValue("@missDt", missDt);
-            cmd.Parameters.AddWithValue("@procState", 0);
-            cmd.Parameters.AddWithValue("@accLvl", 0);
+            // [찾기:세대] 종전 0-based 리터럴을 세대 규약으로 환산한다.
+            //   묶음 5 A: PROCESSING_STATE 0->1 / B: ACCESS_LEVEL 0->1 (신세대).
+            //   구세대에서는 Transform 이 아무것도 하지 않으므로 0 그대로 들어간다.
+            cmd.Parameters.AddWithValue("@procState",
+                profile.Transform("RAW_COLLECT_SIG", "PROCESSING_STATE", 0) ?? 0);
+            cmd.Parameters.AddWithValue("@accLvl",
+                profile.Transform("RAW_COLLECT_SIG", "ACCESS_LEVEL", 0) ?? 0);
             cmd.Parameters.AddWithValue("@fileSize", TruncateText(FormatBytesShort(row.TotalSizeBytes), 10));
             cmd.Parameters.AddWithValue("@linkPath", 0);         // enum int (기본값 0, 필요 시 조정)
             cmd.Parameters.AddWithValue("@linkMedia", "Y");      // varchar(1) 'Y' 고정
             cmd.Parameters.AddWithValue("@chngDt", now);
             cmd.Parameters.AddWithValue("@comment", (object)TruncateText(row.MissionFolderPath, 1000));
-            cmd.Parameters.AddWithValue("@deleted", (short)0);
-            cmd.Parameters.AddWithValue("@isTraining", 0);
+            cmd.Parameters.AddWithValue("@deleted",
+                (short)Convert.ToInt16(profile.Transform("RAW_COLLECT_SIG", "DELETED", 0) ?? (short)0));
+            cmd.Parameters.AddWithValue("@isTraining", profile.Default("IS_TRAINING") ?? 0);
             cmd.Parameters.AddWithValue("@isLegacy", true);       // bit — 레거시 이관 데이터
 
             var result = await cmd.ExecuteScalarAsync(ct);
@@ -355,7 +395,8 @@ VALUES
         }
 
         private static async Task<int> InsertSupplementAsync(
-            SqlConnection conn, SqlTransaction tx, int refCollectSigId, string algPath, CancellationToken ct)
+            SqlConnection conn, SqlTransaction tx, int refCollectSigId, string algPath,
+            AlgInfo? alg, DbToDb.TargetProfile profile, CancellationToken ct)
         {
             byte[] algBytes;
             try { algBytes = await File.ReadAllBytesAsync(algPath, ct); }
@@ -371,20 +412,29 @@ VALUES
 
             using var cmd = new SqlCommand(sql, conn, tx);
             cmd.Parameters.AddWithValue("@refId", refCollectSigId);
-            cmd.Parameters.AddWithValue("@detSonar", 1);              // 사용자 지정: 1 (매핑 테이블 확정 시 수정)
-            cmd.Parameters.AddWithValue("@seaArea", 1);               // 사용자 지정: 1
+            // [찾기:보조정보코덱] DET_SONAR 는 enum 이 아니라 <b>blob 코덱 선택자</b>다(11번 D2).
+            //   우리가 싣는 SUPPLEMENT_DATA 는 레거시 .alg 원본 바이트다. 클라이언트는
+            //   DET_SONAR=2009 인 행만 LogSheetFileReader(레거시 레이아웃)로 읽고,
+            //   그 밖은 UOTUSUB 코덱으로 읽는다 — 1 로 두면 .alg 를 엉뚱한 코덱으로 파싱해 깨진다.
+            //   ENUM D단계 변환 SQL 도 2009 행을 두 열 모두 제외한다(실독 확인).
+            cmd.Parameters.AddWithValue("@detSonar", profile.SupplementDetSonar);
+            // MISSION_SEA_AREA 는 클라이언트 SeaAreaCode 와 같은 1기반이라 +1 하지 않는다.
+            //   해역 이름을 못 얻으면 0(미상) — 1(동해)로 단정하지 않는다.
+            cmd.Parameters.AddWithValue("@seaArea", profile.SeaAreaCode(alg?.MissionSeaArea));
             var p = cmd.Parameters.Add("@data", System.Data.SqlDbType.VarBinary, -1);
             p.Value = algBytes;
             cmd.Parameters.AddWithValue("@chngDt", DateTime.Now);
-            cmd.Parameters.AddWithValue("@deleted", (short)0);
-            cmd.Parameters.AddWithValue("@isTraining", 0);
+            cmd.Parameters.AddWithValue("@deleted",
+                (short)Convert.ToInt16(profile.Transform("RAW_COLLECT_SUPPLEMENT", "DELETED", 0) ?? (short)0));
+            cmd.Parameters.AddWithValue("@isTraining", profile.Default("IS_TRAINING") ?? 0);
 
             await cmd.ExecuteNonQueryAsync(ct);
             return 1;
         }
 
         private static async Task InsertSchannelInfoAsync(
-            SqlConnection conn, SqlTransaction tx, int refCollectSigId, string wavPath, CancellationToken ct)
+            SqlConnection conn, SqlTransaction tx, int refCollectSigId, string wavPath,
+            DbToDb.TargetProfile profile, CancellationToken ct)
         {
             // WAV 헤더 빠른 읽기 (sample rate, audio length sec)
             var wh = WavHeader.TryRead(wavPath);
@@ -412,8 +462,8 @@ INSERT INTO RAW_SCHANNEL_INFO
   CHNG_DATETIME, F_TARGET_COMMENT, SS_COMMENT, IS_TRAINING, DELETED, ROWGUID )
 VALUES
 ( @refSig, NULL, 0, 0,
-  @wavBytes, @sr, @lenSec, 0,
-  @chngDt, NULL, NULL, 0, 0, NEWID() );";
+  @wavBytes, @sr, @lenSec, @procState,
+  @chngDt, NULL, NULL, @isTraining, @deleted, NEWID() );";
 
             using var cmd = new SqlCommand(sql, conn, tx);
             cmd.CommandTimeout = 600;  // 대용량 WAV 삽입 대비 10분
@@ -423,6 +473,13 @@ VALUES
             cmd.Parameters.AddWithValue("@sr", sampleRate);
             cmd.Parameters.AddWithValue("@lenSec", lengthSec);
             cmd.Parameters.AddWithValue("@chngDt", DateTime.Now);
+            // [찾기:세대] 묶음 5 A: RAW_SCHANNEL_INFO.PROCESSING_STATE 는 0->2 다(1->? 가 아니다 —
+            //   종전 1 은 이 열에서 쓰이지 않아 규칙이 금지값으로 잡는다).
+            cmd.Parameters.AddWithValue("@procState",
+                profile.Transform("RAW_SCHANNEL_INFO", "PROCESSING_STATE", 0) ?? 0);
+            cmd.Parameters.AddWithValue("@isTraining", profile.Default("IS_TRAINING") ?? 0);
+            cmd.Parameters.AddWithValue("@deleted",
+                (short)Convert.ToInt16(profile.Transform("RAW_SCHANNEL_INFO", "DELETED", 0) ?? (short)0));
 
             await cmd.ExecuteNonQueryAsync(ct);
         }

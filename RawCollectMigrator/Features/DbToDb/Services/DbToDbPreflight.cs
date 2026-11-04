@@ -20,10 +20,16 @@ namespace RawCollectMigrator.Features.DbToDb
         public List<(string Root, bool Ok, int Files)> Roots { get; } = new();
         public List<(string Table, int Referenced, int Found)> Snippets { get; } = new();
 
+        /// <summary>타겟 스키마 세대(실측). 섞여 있으면 <see cref="GenerationOk"/> 가 false 다.</summary>
+        public SchemaGeneration? Generation { get; set; }
+        public bool GenerationOk { get; set; }
+        public string GenerationMsg { get; set; } = "";
+        public List<GenerationProbeResult> GenerationProbes { get; } = new();
+
         /// <summary>암호화 이관까지 전부 가능한 상태인지.
         /// Referenced &lt; 0 은 스니펫 참조 조회 자체가 실패한 것(= "참조 0건 통과" 오판 방지) — 준비 미완으로 본다.</summary>
         public bool FullyReady =>
-            SourceOk && TargetOk && CanDecrypt
+            SourceOk && TargetOk && CanDecrypt && GenerationOk
             && Roots.All(r => r.Ok)
             && Snippets.All(s => s.Referenced >= 0 && (s.Referenced == 0 || s.Found > 0));
     }
@@ -62,6 +68,36 @@ namespace RawCollectMigrator.Features.DbToDb
             _log($"[소스] {(rep.SourceOk ? "OK" : "실패")} — {rep.SourceMsg}");
             (rep.TargetOk, rep.TargetMsg) = await TestConnAsync(DbProviderKind.MsSql, DbConnectionMode.Direct, _opt.TargetConnStr, ct);
             _log($"[타겟] {(rep.TargetOk ? "OK" : "실패")} — {rep.TargetMsg}");
+
+            // ── ①-b 타겟 스키마 세대 ──
+            //   261103 종합묶음 1~7 이 환경마다 다르게 적용돼 있다. 어느 한쪽을 가정하면
+            //   다른 환경에서 조용히 틀리므로, 여기서 재어 두고 섞여 있으면 막는다.
+            if (rep.TargetOk)
+            {
+                try
+                {
+                    var profile = await TargetProfile.ProbeAsync(_opt.TargetConnStr, _log, ct);
+                    rep.Generation = profile.Generation;
+                    rep.GenerationProbes.AddRange(profile.Probes);
+                    rep.GenerationOk = true;
+                    rep.GenerationMsg = profile.Generation == SchemaGeneration.Final1
+                        ? "Final1 — 261103 종합묶음 1~7 적용됨"
+                        : "Legacy0 — 묶음 미적용(구세대)";
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (MixedSchemaGenerationException ex)
+                {
+                    rep.GenerationOk = false;
+                    rep.GenerationMsg = ex.Message;
+                    rep.GenerationProbes.AddRange(ex.Probes);
+                }
+                catch (Exception ex)
+                {
+                    rep.GenerationOk = false;
+                    rep.GenerationMsg = "세대 판정 실패 — " + ex.Message;
+                    _log("[세대] 판정 실패 — " + ex.Message);
+                }
+            }
 
             // ── ② 복호화 GRANT ──
             if (rep.SourceOk)
@@ -113,6 +149,9 @@ namespace RawCollectMigrator.Features.DbToDb
             }
 
             _log("═══ 판정 ═══");
+            _log(rep.GenerationOk
+                ? $"⓪ 타겟 세대: {rep.GenerationMsg}"
+                : $"⓪ 타겟 세대: 판정 불가 — 이관 불가. {rep.GenerationMsg}");
             _log(rep.CanDecrypt ? "① 복호화: 준비됨" : "① 복호화: GRANT 필요 (미암호화 테이블만 이관 가능)");
             bool filesOk = rep.Roots.Any(r => r.Ok);
             _log(filesOk ? "② 파일망: 접근 가능" : "② 파일망: 접근 불가 (스니펫 blob 이관 불가)");

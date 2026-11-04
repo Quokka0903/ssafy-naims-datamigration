@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 
 namespace RawCollectMigrator.Features.DbToDb
 {
@@ -82,10 +82,17 @@ namespace RawCollectMigrator.Features.DbToDb
         /// <param name="sourceCols">소스 테이블 컬럼(순서 유지)</param>
         /// <param name="targetCols">타겟 테이블 컬럼</param>
         /// <param name="sourceTable">소스 테이블명 (PK 추론용)</param>
+        /// <param name="targetTable">
+        /// 타겟 테이블명. 261103 묶음의 <b>표별</b> 컬럼 개명(거리 km→m)을 적용하려면 필요하다.
+        /// 전역 <c>aliases</c> 로는 같은 소스명이 표마다 다른 타겟으로 가는 경우를 적을 수 없다
+        /// (AI_SNIPPET.DISTANCE_KM→DET_DISTANCE_M vs NB_SNIPPET.DISTANCE_KM→DISTANCE_M).
+        /// 넘기지 않으면 개명을 적용하지 않는다(종전 동작).
+        /// </param>
         public static List<ColumnMapping> Build(
             IReadOnlyList<ColumnInfo> sourceCols,
             IReadOnlyList<ColumnInfo> targetCols,
-            string sourceTable)
+            string sourceTable,
+            string? targetTable = null)
         {
             var result = new List<ColumnMapping>();
             var targetByName = targetCols.ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
@@ -96,9 +103,27 @@ namespace RawCollectMigrator.Features.DbToDb
             //    선점하는 탐욕 순회 문제 방지 (예: COMMENTS 별칭이 COMMENT 를 선점
             //    → 소스 COMMENT 가 미발견 처리되던 버그).
             var exactReserved = new Dictionary<string, ColumnInfo>(StringComparer.OrdinalIgnoreCase);
+            var renameRule = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            // ── 0패스: 표별 개명(261103 묶음 2·3 거리단위)을 먼저 예약한다.
+            //    DISTANCE_KM 과 DISTANCE_M 은 이름이 달라 1패스의 정확 일치로는 절대 만나지 않는다.
+            //    그 결과가 "미발견" 이면 값이 조용히 빠지고, 그게 지금까지의 동작이었다.
+            foreach (var s in sourceCols)
+            {
+                if (DroppedSourceColumns.Contains(s.Name)) continue;
+                var renamed = MigrationRules.RenamedTarget(targetTable, s.Name);
+                if (renamed == null) continue;
+                if (!targetByName.TryGetValue(renamed, out var rt)) continue;  // 구세대 타겟 — 개명 전
+                if (usedTargets.Contains(rt.Name)) continue;
+                exactReserved[s.Name] = rt;
+                renameRule[s.Name] = "개명(묶음 2·3)";
+                usedTargets.Add(rt.Name);
+            }
+
             foreach (var s in sourceCols)
             {
                 if (DroppedSourceColumns.Contains(s.Name)) continue;   // 폐기 컬럼은 예약 대상 아님
+                if (exactReserved.ContainsKey(s.Name)) continue;       // 개명으로 이미 예약됨
                 if (targetByName.TryGetValue(s.Name, out var t) && !usedTargets.Contains(t.Name))
                 {
                     exactReserved[s.Name] = t;
@@ -127,7 +152,7 @@ namespace RawCollectMigrator.Features.DbToDb
                 string rule;
                 if (exactReserved.TryGetValue(s.Name, out var reserved))
                 {
-                    (target, rule) = (reserved, "동일");
+                    (target, rule) = (reserved, renameRule.GetValueOrDefault(s.Name, "동일"));
                 }
                 else
                 {

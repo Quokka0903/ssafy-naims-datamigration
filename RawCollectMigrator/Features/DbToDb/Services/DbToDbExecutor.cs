@@ -428,6 +428,11 @@ namespace RawCollectMigrator.Features.DbToDb
         private readonly CryptoContext _crypto = new();
         private readonly IdRemapper _ids = new();
         private TargetSchema _tgt = new();
+
+        // [찾기:세대] 타겟 스키마 세대. 261103 종합묶음 1~7 이 환경마다 다르게 적용돼 있어
+        //   값 규약(DELETED 0/1 vs 1/2 · 거리 km vs m · ENUM 0-based vs 1-based)이 갈린다.
+        //   RunAsync 에서 실측해 넣는다. 기본값은 구세대 — 프로브 전에는 아무것도 변환하지 않는다.
+        private TargetProfile _profile = TargetProfile.ForGeneration(SchemaGeneration.Legacy0);
         private SnippetContentProvider? _snips;
         private Dictionary<string, HashSet<long>>? _classScope;   // CLASS 범위 필터(테이블→허용 소스PK). null=전체
         private SqlConnection? _tcn;          // 타겟 연결 (실행 전체에서 공유)
@@ -498,6 +503,10 @@ namespace RawCollectMigrator.Features.DbToDb
                 .Concat(plans.Where(p => p.DerivedChild != null).Select(p => p.DerivedChild!.TargetTable))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
             _tgt = await TargetSchema.LoadAsync(_opt.TargetConnStr, schemaTables, ct);
+
+            // 3-b) 타겟 스키마 세대 실측. 섞여 있으면 MixedSchemaGenerationException 으로 중단한다 —
+            //   한쪽으로 가정해 적재하면 틀린 값이 조용히 들어간다(ENUM 은 범위 검사도 통과한다).
+            _profile = await TargetProfile.ProbeAsync(_opt.TargetConnStr, _log, ct);
 
             // 4) 스니펫 파일 제공자
             _snips = new SnippetContentProvider(_opt.SnippetRoots, _log, _opt.EmptyOnMissingFile,
@@ -790,7 +799,7 @@ namespace RawCollectMigrator.Features.DbToDb
             // 컬럼 매퍼로 소스→타겟 대응 (동일/별칭/정규화 등)
             var tgtAsInfo = tgtCols.Select((c, i) => new ColumnInfo
             { Name = c.Name, DataType = c.DataType, MaxLength = c.MaxLength, Ordinal = i }).ToList();
-            var mappings = ColumnMapper.Build(srcCols, tgtAsInfo, plan.SourceTable);
+            var mappings = ColumnMapper.Build(srcCols, tgtAsInfo, plan.SourceTable, plan.TargetTable);
             // 타겟컬럼 → 소스컬럼 (실매핑된 것만)
             var tgtToSrc = mappings
                 .Where(m => m.Status is MappingStatus.Exact or MappingStatus.Renamed
@@ -1055,6 +1064,9 @@ namespace RawCollectMigrator.Features.DbToDb
         //   NULL 을 넣을 수도 없으므로 0(자정)으로 정규화하고 건수를 남긴다 — 조용히 버리지 않는다.
         private const long LegacyUnsetSeconds = int.MaxValue;
         private readonly HashSet<string> _sentinelWarned = new(StringComparer.Ordinal);
+
+        /// <summary>값 변환 경고를 테이블·컬럼당 1회만 남긴다.</summary>
+        private readonly HashSet<string> _valueXformWarned = new(StringComparer.Ordinal);
 
         /// <summary>레거시 '값 없음' 센티넬을 0 으로 정규화한다.</summary>
         private long NormalizeTimeOfDay(TablePlan plan, string column, long seconds)
@@ -1502,13 +1514,19 @@ namespace RawCollectMigrator.Features.DbToDb
             }
 
             // 6) 타겟 전용 관례값
+            //   [찾기:세대] 상수를 박지 않는다 — DELETED 는 세대마다 '정상' 값이 다르다
+            //   (구세대 0 · 신세대 1). 여기는 <소스에 동명 컬럼이 없을 때>만 닿는 길이고,
+            //   소스에 값이 있으면 위쪽 매핑 경로가 TransformMapped 로 값맵을 적용한다.
+            //   상수 0 으로 덮으면 신세대에서 CHECK 위반이거나, 더 나쁘게는 삭제 행이 되살아난다.
             switch (name.ToUpperInvariant())
             {
-                case "IS_LEGACY":     value = 1; return true;
-                case "IS_TRAINING":   value = 0; return true;
-                case "DELETED":       value = 0; return true;
                 case "CHNG_DATETIME": value = DateTime.Now; return true;
                 case "ROWGUID":       return false;               // DB 기본값 newid()
+            }
+            if (_profile.Default(name) is int genDefault)
+            {
+                value = genDefault;
+                return true;
             }
 
             // [NAIMS-ISSUE:FLAG-FILE] 6.5) 파일에서 오는 blob 은 규칙표 등재 여부와 무관하게 제공자가 맡는다.
@@ -1629,6 +1647,16 @@ namespace RawCollectMigrator.Features.DbToDb
             // COMMENT 계열 말머리
             if (MigrationRules.IsCommentColumn(tgtCol))
                 return MigrationRules.ApplyCommentPrefix(Convert.ToString(raw)) ?? (object)DBNull.Value;
+
+            // [찾기:세대] 261103 묶음 값 변환(거리 ×1000 · ENUM 1-based · DELETED 0/1→1/2).
+            //   <b>이 호출은 한 곳뿐이어야 한다</b> — Transform 은 멱등이 아니라서 두 번 걸면
+            //   plus1 이 +2 가 된다. 여기서만 부르고, TargetProfileTests 가 그 단일성을 지킨다.
+            raw = _profile.Transform(plan.TargetTable, tgtCol, raw, onForbidden: msg =>
+            {
+                if (_currentResult != null) _currentResult.TimeOfDayRangeWarnings++;
+                if (_valueXformWarned.Add($"{plan.TargetTable}.{tgtCol}")) _log("    ! " + msg);
+            });
+            if (raw == null || raw is DBNull) return DBNull.Value;
 
             return ConvertScalar(raw, tc);
         }

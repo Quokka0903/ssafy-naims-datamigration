@@ -126,7 +126,9 @@ namespace RawCollectMigrator.Features.DbToDb
             if (srcCols.Count == 0 || tgtCols.Count == 0)
                 return new Result { Summary = "소스 또는 타겟 스키마를 읽지 못해 매칭표를 만들 수 없습니다." };
 
-            var maps = ColumnMapper.Build(srcCols, tgtCols, r.Source);
+            var maps = ColumnMapper.Build(srcCols, tgtCols, r.Source, r.Target);
+            // [찾기:세대] 비교도 실행기와 같은 세대 규약을 써야 한다. 다르면 표가 거짓말을 한다.
+            var profile = await TargetProfile.ProbeAsync(opt.TargetConnStr, null, ct);
 
             // 타겟 컬럼명 → 소스 컬럼명 (실제 INSERT 에 쓰인 것과 같은 대응)
             var tgtToSrc = maps
@@ -250,7 +252,7 @@ namespace RawCollectMigrator.Features.DbToDb
                     row[$"{tgtToSrc[k]}(소스)"] = Show(sv);
                     row[$"{k}(타겟)"] = Show(tv);
                     if (unknown) continue;
-                    if (!MeansSame(sv, tv, tgtToSrc[k], k))
+                    if (!MeansSame(sv, tv, tgtToSrc[k], k, r.Target, profile))
                     {
                         diffs.Add($"{k}: '{Show(sv)}' → '{Show(tv)}'");
                         badCells.Add($"{tgtToSrc[k]}(소스)");
@@ -319,7 +321,9 @@ namespace RawCollectMigrator.Features.DbToDb
             if (srcCols.Count == 0 || tgtCols.Count == 0)
                 return new Result { Summary = "소스 또는 타겟 스키마를 읽지 못했습니다." };
 
-            var maps = ColumnMapper.Build(srcCols, tgtCols, r.Source);
+            var maps = ColumnMapper.Build(srcCols, tgtCols, r.Source, r.Target);
+            // [찾기:세대] 비교도 실행기와 같은 세대 규약을 써야 한다. 다르면 표가 거짓말을 한다.
+            var profile = await TargetProfile.ProbeAsync(opt.TargetConnStr, null, ct);
             var tgtToSrc = maps
                 .Where(m => m.Status is MappingStatus.Exact or MappingStatus.Renamed)
                 .Where(m => m.SourceName.Length > 0 && m.TargetName.Length > 0)
@@ -429,7 +433,7 @@ namespace RawCollectMigrator.Features.DbToDb
                         var sv = Val(sRow, tgtToSrc[k]);
                         var tv = Val(tRow, k);
                         row[$"{k}(타겟)"] = Show(tv);
-                        if (MeansSame(sv, tv, tgtToSrc[k], k)) continue;
+                        if (MeansSame(sv, tv, tgtToSrc[k], k, r.Target, profile)) continue;
                         diffs.Add($"{k}: '{Show(sv)}' → '{Show(tv)}'");
                         badCells.Add($"{tgtToSrc[k]}(소스)");
                         badCells.Add($"{k}(타겟)");
@@ -611,14 +615,24 @@ namespace RawCollectMigrator.Features.DbToDb
         ///
         /// 반영하는 규칙(실행기와 같은 것):
         ///   · COMMENT 계열   : 말머리 <c>[NAIMS-I]</c> 를 붙여 넣는다 → 붙인 것과 비교
-        ///   · 시각 단위      : A_START_TIME(자정 이후 <b>초</b>) → *_MILLISEC ×1,000 / *_MICROSEC ×1,000,000
-        ///                      "숫자가 같나" 가 아니라 "<b>같은 시각을 가리키나</b>" 를 본다
-        ///   · 거리 단위      : DISTANCE_KM → *_NM  (÷1.852)
-        ///   · 값 없음 센티넬 : 레거시 0 / int.MaxValue 는 "없음" 이다 → 타겟 NULL·0 과 같은 뜻
+        ///   · 값 변환        : <see cref="TargetProfile.Transform"/> — 실행기가 쓰는 <b>그 규칙 그대로</b>
+        ///                      (거리 km→m ×1,000 · ENUM 1-based · DELETED 0/1→1/2)
+        ///   · 값 없음 센티넬 : 레거시 int.MaxValue 는 "없음" 이다 → 타겟 NULL 과 같은 뜻
+        ///
+        /// <para>
+        /// [찾기:세대] 규칙을 여기 다시 적지 않는다 — 2026-11-04 에 실제로 어긋났다.
+        /// 이 함수에는 <c>DISTANCE_KM → *_NM ÷1.852</c> 와 <c>A_START_TIME → *_MILLISEC ×1,000</c> 가
+        /// 박혀 있었는데, 묶음 2·3 으로 <c>_NM</c> 열이 사라지고 시각 규칙도 근거를 잃었다.
+        /// 그대로 두면 <b>정상 이관된 행이 전부 불일치로 찍혀</b> 검증의 눈이 멀어 버린다.
+        /// 그래서 SSOT(<see cref="MigrationRules.ValueTransforms"/>) 에서 받아 쓴다.
+        /// </para>
         /// </summary>
         /// <param name="srcCol">소스 컬럼명(규칙 판정용).</param>
-        /// <param name="tgtCol">타겟 컬럼명(규칙 판정용) — 단위는 이름에 적혀 있다.</param>
-        private static bool MeansSame(object? a, object? b, string srcCol, string tgtCol)
+        /// <param name="tgtCol">타겟 컬럼명(규칙 판정용).</param>
+        /// <param name="tgtTable">타겟 테이블명 — 값 변환 규칙은 표별이다.</param>
+        /// <param name="profile">타겟 세대. 구세대면 변환 없이 원값끼리 맞댄다.</param>
+        private static bool MeansSame(object? a, object? b, string srcCol, string tgtCol,
+                                      string tgtTable, TargetProfile profile)
         {
             // [NAIMS-ISSUE:COMMENT-EMPTY] COMMENT 는 '없음' 판정보다 <먼저> 본다.
             //   이관은 소스가 비어 있어도 말머리를 붙인다(ApplyCommentPrefix: 빈 값 → "[NAIMS-I]").
@@ -633,12 +647,24 @@ namespace RawCollectMigrator.Features.DbToDb
                                      StringComparison.OrdinalIgnoreCase);
             }
 
+            // [찾기:세대] 값 변환이 걸린 컬럼은 '없음' 판정보다 <먼저> 본다.
+            //   신세대에서 DELETED 는 0 이 없음이 아니라 1(정상)·2(삭제) 다. IsNone 이 0 을
+            //   '없음' 으로 먼저 걸러 버리면 소스 0 vs 타겟 1 이 "둘 다 없음" 으로 같다고 찍히거나,
+            //   반대로 멀쩡한 변환이 불일치로 찍힌다 — 어느 쪽이든 표가 사실을 말하지 않는다.
+            var xform = MigrationRules.ValueTransform(tgtTable, tgtCol);
+            if (xform != null)
+            {
+                if (a is null or DBNull || b is null or DBNull)
+                    return (a is null or DBNull) && (b is null or DBNull);
+                object? expect;
+                try { expect = profile.Transform(tgtTable, tgtCol, a, onForbidden: _ => { }); }
+                catch { return false; }          // 규칙에 없는 값 — 불일치로 드러낸다
+                return ValueEquals(expect, b);
+            }
+
             // 값 없음끼리는 같다. 레거시의 0·int.MaxValue 도 "없음" 이다.
             bool na = IsNone(a), nb = IsNone(b);
             if (na || nb) return na && nb;
-
-            if (UnitScale(srcCol, tgtCol) is { } scale && IsNum(a) && IsNum(b))
-                return ValueEquals(Convert.ToDouble(a, CultureInfo.InvariantCulture) * scale, b);
 
             return ValueEquals(a, b);
         }
@@ -651,24 +677,6 @@ namespace RawCollectMigrator.Features.DbToDb
             if (!IsNum(v)) return false;
             double d = Convert.ToDouble(v, CultureInfo.InvariantCulture);
             return d == 0 || d == int.MaxValue;
-        }
-
-        /// <summary>소스→타겟 단위 환산 계수. 없으면 null. 계수는 <b>타겟 컬럼 이름</b>이 정한다.</summary>
-        private static double? UnitScale(string srcCol, string tgtCol)
-        {
-            var t = tgtCol.ToUpperInvariant();
-            var s = srcCol.ToUpperInvariant();
-
-            // 자정 이후 초 → µs / ms. µs 를 먼저 본다(MICROSEC 안에 SEC 가 들어 있다).
-            if (s.EndsWith("_TIME", StringComparison.Ordinal))
-            {
-                if (t.Contains("MICROSEC", StringComparison.Ordinal)) return 1_000_000d;
-                if (t.Contains("MILLISEC", StringComparison.Ordinal)) return 1_000d;
-            }
-            // km → 해리
-            if (s.Contains("DISTANCE_KM", StringComparison.Ordinal) && t.Contains("_NM", StringComparison.Ordinal))
-                return 1d / 1.852d;
-            return null;
         }
 
         /// <summary>소스 값과 타겟 값이 "의미상 같은지" 본다(단위·말머리는 위에서 이미 맞춰 온다).</summary>
