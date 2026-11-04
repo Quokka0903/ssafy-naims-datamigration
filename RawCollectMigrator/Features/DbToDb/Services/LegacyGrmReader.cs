@@ -7,7 +7,7 @@ namespace RawCollectMigrator.Features.DbToDb.Services;
 /// <summary>
 /// 레거시 .grm 파서.
 ///
-/// 원본: DBImplant_N1toN2/Features/ShortPeriod/Parsers/GrmFileReader.cs
+/// 원본: DBImplant_N1toN2/Features/ShortPeriod/Parsers/GrmFileReader.cs (N1toN2 는 2026-11-04 삭제 — git 이력에 남아 있다)
 /// 2026-07-21 CLASSIFICATIONDB\SNIPPET 실측으로 헤더 크기를 교정했다.
 /// 원본은 C++ 구조체 정렬 패딩을 반영하지 않아 NB 1B / AI 3B 만큼 오프셋이 어긋나 있었다.
 ///
