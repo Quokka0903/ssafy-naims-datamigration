@@ -38,6 +38,18 @@ public sealed class ClassScopeResolver
         // 최상위
         allow["CLASSES"] = new HashSet<long>(classes);
 
+        var vessels = await AddVesselScopeAsync(cn, classes, allow, ct);
+        await AddSignatureScopeAsync(cn, vessels, allow, ct);
+        await AddTransientScopeAsync(cn, classes, vessels, allow, ct);
+        await AddWeaponScopeAsync(cn, classes, allow, ct);
+        return allow;
+    }
+
+    /// <summary>VESSEL_DATA(CLASS_ID ∈ 선택)와 그 참조(능동소나 · 국가).</summary>
+    /// <returns>허용 VESSEL_ID.</returns>
+    private async Task<HashSet<long>> AddVesselScopeAsync(
+        DbConnection cn, HashSet<long> classes, Dictionary<string, HashSet<long>> allow, CancellationToken ct)
+    {
         // VESSEL_DATA: CLASS_ID ∈ 선택 → 허용 VESSEL, 참조 COUNTRY
         var vessels = new HashSet<long>();
         var countries = new HashSet<long>();
@@ -51,7 +63,13 @@ public sealed class ClassScopeResolver
             if (classes.Contains(pk)) { if (s1 > 0) sonars.Add(s1); if (s2 > 0) sonars.Add(s2); }
         if (sonars.Count > 0) allow["ACTIVE_SONAR"] = sonars;
         if (countries.Count > 0) allow["COUNTRY_CODES"] = countries;
+        return vessels;
+    }
 
+    /// <summary>SIGNATURES · CHARACTERISTICS · IMAGE_DATA · HARMONICS · SIG_SNIPPET(→ NB_SNIPPET).</summary>
+    private async Task AddSignatureScopeAsync(
+        DbConnection cn, HashSet<long> vessels, Dictionary<string, HashSet<long>> allow, CancellationToken ct)
+    {
         // SIGNATURES: VESSEL_ID ∈ 허용
         var signatures = await ChildByFkAsync(cn, "SIGNATURES", "SIGNATURE_ID", "VESSEL_ID", vessels, ct);
         allow["SIGNATURES"] = signatures;
@@ -70,8 +88,13 @@ public sealed class ClassScopeResolver
             if (signatures.Contains(sig)) { sigSnips.Add(pk); if (nb > 0) nbSnips.Add(nb); }
         allow["SIG_SNIPPET"] = sigSnips;
         if (nbSnips.Count > 0) allow["NB_SNIPPET"] = nbSnips;
+    }
 
-        // TRANSIENT: CLASS_ID ∈ 선택 또는 VESSEL_ID ∈ 허용
+    /// <summary>TRANSIENT(CLASS_ID ∈ 선택 또는 VESSEL_ID ∈ 허용) · TR_FRAME · FRAME_SNIPPET(→ TR_SNIPPET).</summary>
+    private async Task AddTransientScopeAsync(
+        DbConnection cn, HashSet<long> classes, HashSet<long> vessels, Dictionary<string, HashSet<long>> allow,
+        CancellationToken ct)
+    {
         var transients = new HashSet<long>();
         await foreach (var (pk, cls, ves) in ReadTripleAsync(cn, "TRANSIENT", "TR_ID", "CLASS_ID", "VESSEL_ID", ct))
             if (classes.Contains(cls) || vessels.Contains(ves)) transients.Add(pk);
@@ -88,16 +111,18 @@ public sealed class ClassScopeResolver
             if (trFrames.Contains(frm)) { frameSnips.Add(pk); if (trs > 0) trSnips.Add(trs); }
         allow["FRAME_SNIPPET"] = frameSnips;
         if (trSnips.Count > 0) allow["TR_SNIPPET"] = trSnips;
+    }
 
-        // WEAPON_CARRIER: CLASS_ID ∈ 선택 → 허용 링크, 참조 WEAPON
+    /// <summary>WEAPON_CARRIER(CLASS_ID ∈ 선택) → 허용 링크, 참조 WEAPON.</summary>
+    private async Task AddWeaponScopeAsync(
+        DbConnection cn, HashSet<long> classes, Dictionary<string, HashSet<long>> allow, CancellationToken ct)
+    {
         var carriers = new HashSet<long>();
         var weapons = new HashSet<long>();
         await foreach (var (pk, cls, wpn) in ReadTripleAsync(cn, "WEAPON_CARRIER", "WCARRIER_ID", "CLASS_ID", "WEAPON_ID", ct))
             if (classes.Contains(cls)) { carriers.Add(pk); if (wpn > 0) weapons.Add(wpn); }
         allow["WEAPON_CARRIER"] = carriers;
         if (weapons.Count > 0) allow["WEAPON"] = weapons;
-
-        return allow;
     }
 
     /// <summary>CLASS 목록(CLASS_ID + 표시명 후보)을 읽어 UI 선택지로 돌려준다.</summary>

@@ -185,38 +185,9 @@ public static class DumpRestore
         }
         log("── ORACLE_HOME = " + home);
 
-        // 원본 스키마 기본값: classic 은 레거시 관례상 SYSTEM, Data Pump 는 대상과 동일.
         var tgtSchema = opt.TargetSchema.Trim();
-        string srcSchema;
-        if (!string.IsNullOrWhiteSpace(opt.SourceSchema))
-            srcSchema = opt.SourceSchema.Trim();
-        else if (kind == OracleDumpKind.ClassicExp)
-        {
-            srcSchema = LegacyClassicOwner;
-            log($"── 원본 스키마 미지정 → classic 관례상 '{LegacyClassicOwner}' 로 가정(fromuser). 자체 NAIMS 덤프면 화면에 NAIMS 를 넣으세요.");
-        }
-        else
-            srcSchema = tgtSchema;
-
-        // (선택) 재적재 전 대상 스키마 선정리 — recovery.bat 의 dropdb.txt 대응.
-        if (opt.CleanMode != RestoreCleanMode.None)
-        {
-            if (ProtectedSchemas.Contains(tgtSchema))
-            {
-                log($"!! 보호 스키마('{tgtSchema}')는 정리(DROP/TRUNCATE)를 거부합니다. 대상 스키마를 전용 계정(예: LEGACYNAIMS)으로 지정하세요.");
-                return false;
-            }
-            bool cleaned = await CleanTargetSchemaAsync(opt.DbaConnect, tgtSchema, opt.CleanMode, log, ct);
-            if (!cleaned)
-            {
-                log("!! 선정리 실패 — 복구를 중단합니다(중복 적재 방지).");
-                return false;
-            }
-        }
-        else if (kind == OracleDumpKind.ClassicExp)
-        {
-            log("── 선정리 없음(CleanMode=None). classic imp 는 append 전용이라, 기존 데이터가 있으면 중복될 수 있습니다.");
-        }
+        string srcSchema = ResolveSourceSchema(opt, kind, tgtSchema, log);
+        if (!await PrepareTargetSchemaAsync(opt, kind, tgtSchema, log, ct)) return false;
 
         try
         {
@@ -237,6 +208,41 @@ public static class DumpRestore
             log("!! 복구 중 오류: " + ex.Message);
             return false;
         }
+    }
+
+    /// <summary>원본 스키마 기본값: classic 은 레거시 관례상 SYSTEM, Data Pump 는 대상과 동일.</summary>
+    private static string ResolveSourceSchema(DumpRestoreOptions opt, OracleDumpKind kind, string tgtSchema, Action<string> log)
+    {
+        if (!string.IsNullOrWhiteSpace(opt.SourceSchema)) return opt.SourceSchema.Trim();
+        if (kind != OracleDumpKind.ClassicExp) return tgtSchema;
+
+        log($"── 원본 스키마 미지정 → classic 관례상 '{LegacyClassicOwner}' 로 가정(fromuser). 자체 NAIMS 덤프면 화면에 NAIMS 를 넣으세요.");
+        return LegacyClassicOwner;
+    }
+
+    /// <summary>(선택) 재적재 전 대상 스키마 선정리 — recovery.bat 의 dropdb.txt 대응. 진행 불가면 false.</summary>
+    private static async Task<bool> PrepareTargetSchemaAsync(
+        DumpRestoreOptions opt, OracleDumpKind kind, string tgtSchema, Action<string> log, CancellationToken ct)
+    {
+        if (opt.CleanMode == RestoreCleanMode.None)
+        {
+            if (kind == OracleDumpKind.ClassicExp)
+                log("── 선정리 없음(CleanMode=None). classic imp 는 append 전용이라, 기존 데이터가 있으면 중복될 수 있습니다.");
+            return true;
+        }
+
+        if (ProtectedSchemas.Contains(tgtSchema))
+        {
+            log($"!! 보호 스키마('{tgtSchema}')는 정리(DROP/TRUNCATE)를 거부합니다. 대상 스키마를 전용 계정(예: LEGACYNAIMS)으로 지정하세요.");
+            return false;
+        }
+        bool cleaned = await CleanTargetSchemaAsync(opt.DbaConnect, tgtSchema, opt.CleanMode, log, ct);
+        if (!cleaned)
+        {
+            log("!! 선정리 실패 — 복구를 중단합니다(중복 적재 방지).");
+            return false;
+        }
+        return true;
     }
 
     /// <summary>

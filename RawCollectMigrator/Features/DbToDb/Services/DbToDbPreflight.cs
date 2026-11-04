@@ -29,60 +29,80 @@ public sealed class DbToDbPreflight
         var rep = new PreflightReport();
         _log("═══ 환경 점검 시작 ═══");
 
+        await CheckConnectionsAsync(rep, ct);
+        await CheckGenerationAsync(rep, ct);
+        await CheckDecryptionAsync(rep, ct);
+        var indexes = CheckFileRoots(rep, ct);
+        await CheckSnippetFilesAsync(rep, indexes, ct);
+        LogVerdict(rep);
+        return rep;
+    }
+
+    /// <summary>① 소스 · 타겟 연결.</summary>
+    private async Task CheckConnectionsAsync(PreflightReport rep, CancellationToken ct)
+    {
         // ── ① 연결 ──
         (rep.SourceOk, rep.SourceMsg) = await TestConnAsync(_opt.SourceKind, _opt.SourceMode, _opt.SourceConnStr, ct);
         _log($"[소스] {(rep.SourceOk ? "OK" : "실패")} — {rep.SourceMsg}");
         (rep.TargetOk, rep.TargetMsg) = await TestConnAsync(DbProviderKind.MsSql, DbConnectionMode.Direct, _opt.TargetConnStr, ct);
         _log($"[타겟] {(rep.TargetOk ? "OK" : "실패")} — {rep.TargetMsg}");
+    }
 
+    /// <summary>①-b 타겟 스키마 세대(타겟에 붙었을 때만).</summary>
+    private async Task CheckGenerationAsync(PreflightReport rep, CancellationToken ct)
+    {
         // ── ①-b 타겟 스키마 세대 ──
         //   261103 종합묶음 1~7 이 환경마다 다르게 적용돼 있다. 어느 한쪽을 가정하면
         //   다른 환경에서 조용히 틀리므로, 여기서 재어 두고 섞여 있으면 막는다.
-        if (rep.TargetOk)
+        if (!rep.TargetOk) return;
+        try
         {
-            try
-            {
-                var profile = await TargetProfile.ProbeAsync(_opt.TargetConnStr, _log, ct);
-                rep.Generation = profile.Generation;
-                rep.GenerationProbes.AddRange(profile.Probes);
-                rep.GenerationOk = true;
-                rep.GenerationMsg = profile.Generation == SchemaGeneration.Final1
-                    ? "Final1 — 261103 종합묶음 1~7 적용됨"
-                    : "Legacy0 — 묶음 미적용(구세대)";
-            }
-            catch (OperationCanceledException) { throw; }
-            catch (MixedSchemaGenerationException ex)
-            {
-                rep.GenerationOk = false;
-                rep.GenerationMsg = ex.Message;
-                rep.GenerationProbes.AddRange(ex.Probes);
-            }
-            catch (Exception ex)
-            {
-                rep.GenerationOk = false;
-                rep.GenerationMsg = "세대 판정 실패 — " + ex.Message;
-                _log("[세대] 판정 실패 — " + ex.Message);
-            }
+            var profile = await TargetProfile.ProbeAsync(_opt.TargetConnStr, _log, ct);
+            rep.Generation = profile.Generation;
+            rep.GenerationProbes.AddRange(profile.Probes);
+            rep.GenerationOk = true;
+            rep.GenerationMsg = profile.Generation == SchemaGeneration.Final1
+                ? "Final1 — 261103 종합묶음 1~7 적용됨"
+                : "Legacy0 — 묶음 미적용(구세대)";
         }
+        catch (OperationCanceledException) { throw; }
+        catch (MixedSchemaGenerationException ex)
+        {
+            rep.GenerationOk = false;
+            rep.GenerationMsg = ex.Message;
+            rep.GenerationProbes.AddRange(ex.Probes);
+        }
+        catch (Exception ex)
+        {
+            rep.GenerationOk = false;
+            rep.GenerationMsg = "세대 판정 실패 — " + ex.Message;
+            _log("[세대] 판정 실패 — " + ex.Message);
+        }
+    }
 
+    /// <summary>② 복호화 GRANT(소스에 붙었을 때만).</summary>
+    private async Task CheckDecryptionAsync(PreflightReport rep, CancellationToken ct)
+    {
         // ── ② 복호화 GRANT ──
-        if (rep.SourceOk)
+        if (!rep.SourceOk) return;
+        var crypto = new CryptoContext();
+        rep.DecryptMode = await crypto.ProbeAsync(_opt.SourceKind, _opt.SourceMode, _opt.SourceConnStr, ct);
+        rep.CanDecrypt = crypto.CanDecrypt;
+        rep.DecryptMsg = crypto.Diagnosis;
+        _log($"[복호화] {(rep.CanDecrypt ? "가능" : "불가")} ({rep.DecryptMode}) — {rep.DecryptMsg}");
+        if (!rep.CanDecrypt && _opt.SourceKind == DbProviderKind.MsSql)
         {
-            var crypto = new CryptoContext();
-            rep.DecryptMode = await crypto.ProbeAsync(_opt.SourceKind, _opt.SourceMode, _opt.SourceConnStr, ct);
-            rep.CanDecrypt = crypto.CanDecrypt;
-            rep.DecryptMsg = crypto.Diagnosis;
-            _log($"[복호화] {(rep.CanDecrypt ? "가능" : "불가")} ({rep.DecryptMode}) — {rep.DecryptMsg}");
-            if (!rep.CanDecrypt && _opt.SourceKind == DbProviderKind.MsSql)
-            {
-                rep.EncryptedBlocked.AddRange(EncryptedTables);
-                _log("  → 다음 테이블 이관 불가(복호화 필요): " + string.Join(", ", EncryptedTables));
-                _log("  → 소스 서버(sysadmin)에서 아래 GRANT 실행 후 재점검하세요:");
-                foreach (var line in CryptoContext.GrantScript(SourceUser(_opt.SourceConnStr)).Split('\n'))
-                    if (line.Trim().Length > 0) _log("      " + line.TrimEnd());
-            }
+            rep.EncryptedBlocked.AddRange(EncryptedTables);
+            _log("  → 다음 테이블 이관 불가(복호화 필요): " + string.Join(", ", EncryptedTables));
+            _log("  → 소스 서버(sysadmin)에서 아래 GRANT 실행 후 재점검하세요:");
+            foreach (var line in CryptoContext.GrantScript(SourceUser(_opt.SourceConnStr)).Split('\n'))
+                if (line.Trim().Length > 0) _log("      " + line.TrimEnd());
         }
+    }
 
+    /// <summary>③ 파일망 루트 접근.</summary>
+    private List<FileIndex> CheckFileRoots(PreflightReport rep, CancellationToken ct)
+    {
         // ── ③ 파일망 접근 ──
         _log("[파일망] 루트 점검…");
         var indexes = new List<FileIndex>();
@@ -94,26 +114,33 @@ public sealed class DbToDbPreflight
             rep.Roots.Add((root, idx.RootExists, idx.FileCount));
             _log($"  {(idx.RootExists ? "OK" : "접근불가")} — {root}  (파일 {idx.FileCount:N0}개)");
         }
+        return indexes;
+    }
 
+    /// <summary>④ 스니펫 참조 → 실제 파일 존재율(소스에 붙었고 루트가 하나라도 열릴 때만).</summary>
+    private async Task CheckSnippetFilesAsync(PreflightReport rep, List<FileIndex> indexes, CancellationToken ct)
+    {
         // ── ④ 스니펫 참조 → 실제 파일 존재율 ──
-        if (rep.SourceOk && indexes.Any(i => i.RootExists))
+        if (!(rep.SourceOk && indexes.Any(i => i.RootExists))) return;
+        var resolver = new SnippetFileResolver(
+            _opt.SnippetRoots.Select(r => new SnippetFileResolver.RootSpec("CLASSIFICATION", r)));
+        foreach (var table in SnippetTables)
         {
-            var resolver = new SnippetFileResolver(
-                _opt.SnippetRoots.Select(r => new SnippetFileResolver.RootSpec("CLASSIFICATION", r)));
-            foreach (var table in SnippetTables)
-            {
-                ct.ThrowIfCancellationRequested();
-                var (refc, found) = await CheckSnippetAsync(table, resolver, ct);
-                rep.Snippets.Add((table, refc, found));
-                if (refc < 0)
-                    // 조회 실패를 "참조 0건 통과"로 오판하지 않는다 — 이 검사 실패로 FullyReady 는 false.
-                    _log($"  {table}: 참조 조회 실패 — 검사 불통과(전체 이관 준비 미완). 소스 접속/권한/테이블을 확인하세요.");
-                else
-                    _log($"  {table}: 참조 {refc}건 중 {found}건 파일 존재"
-                         + (refc > 0 ? $" ({100.0 * found / refc:F0}%)" : ""));
-            }
+            ct.ThrowIfCancellationRequested();
+            var (refc, found) = await CheckSnippetAsync(table, resolver, ct);
+            rep.Snippets.Add((table, refc, found));
+            if (refc < 0)
+                // 조회 실패를 "참조 0건 통과"로 오판하지 않는다 — 이 검사 실패로 FullyReady 는 false.
+                _log($"  {table}: 참조 조회 실패 — 검사 불통과(전체 이관 준비 미완). 소스 접속/권한/테이블을 확인하세요.");
+            else
+                _log($"  {table}: 참조 {refc}건 중 {found}건 파일 존재"
+                     + (refc > 0 ? $" ({100.0 * found / refc:F0}%)" : ""));
         }
+    }
 
+    /// <summary>판정 요약 로그.</summary>
+    private void LogVerdict(PreflightReport rep)
+    {
         _log("═══ 판정 ═══");
         _log(rep.GenerationOk
             ? $"⓪ 타겟 세대: {rep.GenerationMsg}"
@@ -122,7 +149,6 @@ public sealed class DbToDbPreflight
         bool filesOk = rep.Roots.Any(r => r.Ok);
         _log(filesOk ? "② 파일망: 접근 가능" : "② 파일망: 접근 불가 (스니펫 blob 이관 불가)");
         _log(rep.FullyReady ? "★ 전체 이관 준비 완료" : "△ 부분 이관 가능 — 위 항목 확인");
-        return rep;
     }
 
     private async Task<(bool ok, string msg)> TestConnAsync(
