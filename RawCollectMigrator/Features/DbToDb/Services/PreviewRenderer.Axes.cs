@@ -82,42 +82,9 @@ public static partial class PreviewRenderer
                 dc.DrawLine(axis, new Point(x0, y1 + 2), new Point(x0 + plotWidth, y1 + 2));  // X 축선
                 dc.DrawLine(axis, new Point(x0 - 2, AxTop), new Point(x0 - 2, y1));    // Y 축선
 
-                // ── 가로: 주파수 ──
-                for (int x = 0; x <= plotWidth; x += 5)                                 // 작은 눈금 5px
-                    dc.DrawLine(tick, new Point(x0 + x, y1 + 2), new Point(x0 + x, y1 + 5));
-
-                bool haveFreq = ax?.HasFreq == true;
-                for (int x = 0; x <= plotWidth; x += 50)                                // 큰 눈금 50px + 값
-                {
-                    dc.DrawLine(tick, new Point(x0 + x, y1 + 2), new Point(x0 + x, y1 + 8));
-                    double t = plotWidth > 0 ? (double)x / plotWidth : 0;
-                    string text = haveFreq
-                        ? FormatHz(ax!.FreqStart!.Value + (ax.FreqEnd!.Value - ax.FreqStart.Value) * t)
-                        : ((int)(t * bins)).ToString();
-                    var ft = Text(text, typeface, label);
-                    double tx = Math.Min(totalW - ft.Width - 1, Math.Max(0, x0 + x - ft.Width / 2));
-                    dc.DrawText(ft, new Point(tx, y1 + 9));
-                }
-                dc.DrawText(Text(haveFreq ? "Hz" : "빈", typeface, label, 9),
-                            new Point(totalW - 22, y1 + 9));
-
-                // ── 세로: 시간(아래가 처음) — 시작시각 ~ 끝시각 ──
-                bool haveTime = ax?.HasTime == true;
-                string tfmt = ax?.TimeFormat ?? "HH:mm:ss";
-                int step = NiceStepPx(plotHeight, 40);
-                for (int y = 0; y <= plotHeight; y += step)
-                {
-                    double py = y1 - y;                                          // 아래에서 위로
-                    dc.DrawLine(tick, new Point(x0 - 6, py), new Point(x0 - 2, py));
-                    double t = plotHeight > 0 ? (double)y / plotHeight : 0;
-                    string text = haveTime
-                        ? ax!.TimeStart!.Value.AddSeconds(ax.SpanSec * t).ToString(tfmt)
-                        : ((int)(t * frames)).ToString();
-                    var ft = Text(text, typeface, label, haveTime ? 9.5 : 10);
-                    dc.DrawText(ft, new Point(Math.Max(0, x0 - 8 - ft.Width), py - ft.Height / 2));
-                }
-                var unit = Text(haveTime ? "시각" : "프레임", typeface, label, 9);
-                dc.DrawText(unit, new Point(2, AxTop - 1));
+                var paint = new AxisPaint(typeface, tick, label);
+                DrawFreqAxis(dc, paint, x0, y1, plotWidth, totalW, bins, ax);
+                DrawTimeAxis(dc, paint, x0, y1, plotHeight, frames, ax);
             }
 
             var rtb = new RenderTargetBitmap(totalW, totalH, 96, 96, PixelFormats.Pbgra32);
@@ -129,6 +96,52 @@ public static partial class PreviewRenderer
         {
             return heat;   // 눈금은 곁들이는 것이다 — 실패했다고 그램을 못 보게 만들지 않는다
         }
+    }
+
+    /// <summary>눈금 · 글자 그리기 도구.</summary>
+    private readonly record struct AxisPaint(Typeface Face, Pen Tick, Brush Label);
+
+    /// <summary>가로축: 주파수(없으면 빈 번호). 작은 눈금 5px, 큰 눈금 50px + 값.</summary>
+    private static void DrawFreqAxis(DrawingContext dc, AxisPaint p, double x0, double y1,
+                                     int plotWidth, int totalW, int bins, GramAxes? ax)
+    {
+        for (int x = 0; x <= plotWidth; x += 5)
+            dc.DrawLine(p.Tick, new Point(x0 + x, y1 + 2), new Point(x0 + x, y1 + 5));
+
+        bool haveFreq = ax?.HasFreq == true;
+        for (int x = 0; x <= plotWidth; x += 50)
+        {
+            dc.DrawLine(p.Tick, new Point(x0 + x, y1 + 2), new Point(x0 + x, y1 + 8));
+            double t = plotWidth > 0 ? (double)x / plotWidth : 0;
+            string text = haveFreq
+                ? FormatHz(ax!.FreqStart!.Value + (ax.FreqEnd!.Value - ax.FreqStart.Value) * t)
+                : ((int)(t * bins)).ToString();
+            var ft = Text(text, p.Face, p.Label);
+            double tx = Math.Min(totalW - ft.Width - 1, Math.Max(0, x0 + x - ft.Width / 2));
+            dc.DrawText(ft, new Point(tx, y1 + 9));
+        }
+        dc.DrawText(Text(haveFreq ? "Hz" : "빈", p.Face, p.Label, 9), new Point(totalW - 22, y1 + 9));
+    }
+
+    /// <summary>세로축: 시간(아래가 처음 — 시작시각 ~ 끝시각, 없으면 프레임 번호).</summary>
+    private static void DrawTimeAxis(DrawingContext dc, AxisPaint p, double x0, double y1,
+                                     int plotHeight, int frames, GramAxes? ax)
+    {
+        bool haveTime = ax?.HasTime == true;
+        string tfmt = ax?.TimeFormat ?? "HH:mm:ss";
+        int step = NiceStepPx(plotHeight, 40);
+        for (int y = 0; y <= plotHeight; y += step)
+        {
+            double py = y1 - y;                                          // 아래에서 위로
+            dc.DrawLine(p.Tick, new Point(x0 - 6, py), new Point(x0 - 2, py));
+            double t = plotHeight > 0 ? (double)y / plotHeight : 0;
+            string text = haveTime
+                ? ax!.TimeStart!.Value.AddSeconds(ax.SpanSec * t).ToString(tfmt)
+                : ((int)(t * frames)).ToString();
+            var ft = Text(text, p.Face, p.Label, haveTime ? 9.5 : 10);
+            dc.DrawText(ft, new Point(Math.Max(0, x0 - 8 - ft.Width), py - ft.Height / 2));
+        }
+        dc.DrawText(Text(haveTime ? "시각" : "프레임", p.Face, p.Label, 9), new Point(2, AxTop - 1));
     }
 
     /// <summary>길이 n 을 최소 min 이상으로 키우는 정수 배율(최대 max 를 넘지 않는다). 축소는 하지 않는다.</summary>

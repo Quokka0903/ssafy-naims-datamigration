@@ -147,7 +147,19 @@ public sealed class ManagedStftSpectrogramGenerator : ISpectrogramGenerator
         br.ReadUInt32();
         if (br.ReadUInt32() != 0x45564157) throw new InvalidDataException("WAVE 아님: " + Path.GetFileName(path));
 
+        var (format, channels, bits, rate, data) = ReadWavChunks(fs, br);
+        sampleRate = rate;
+        if (data == null || channels <= 0 || bits <= 0)
+            throw new InvalidDataException("WAV fmt/data 청크를 찾지 못함: " + Path.GetFileName(path));
+        return DecodeMono(data, format, channels, bits, path);
+    }
+
+    /// <summary>fmt · data 청크를 찾는다(그 밖의 청크는 건너뛴다). data 가 없으면 null.</summary>
+    private static (short Format, short Channels, short Bits, int SampleRate, byte[]? Data) ReadWavChunks(
+        FileStream fs, BinaryReader br)
+    {
         short channels = 0, bits = 0, format = 1;
+        int sampleRate = 0;
         byte[]? data = null;
 
         while (fs.Position + 8 <= fs.Length)
@@ -175,10 +187,12 @@ public sealed class ManagedStftSpectrogramGenerator : ISpectrogramGenerator
             }
             else fs.Position += advance;
         }
+        return (format, channels, bits, sampleRate, data);
+    }
 
-        if (data == null || channels <= 0 || bits <= 0)
-            throw new InvalidDataException("WAV fmt/data 청크를 찾지 못함: " + Path.GetFileName(path));
-
+    /// <summary>PCM 8/16/24/32 · IEEE float 32 표본을 채널 평균한 모노 float 로 푼다.</summary>
+    private static float[] DecodeMono(byte[] data, short format, short channels, short bits, string path)
+    {
         int bytesPerSample = bits / 8;
         int frameBytes = bytesPerSample * channels;
         if (frameBytes <= 0) throw new InvalidDataException("WAV 포맷 비정상: " + Path.GetFileName(path));
@@ -190,21 +204,21 @@ public sealed class ManagedStftSpectrogramGenerator : ISpectrogramGenerator
         {
             double acc = 0;
             for (int c = 0; c < channels; c++)
-            {
-                int o = f * frameBytes + c * bytesPerSample;
-                acc += bits switch
-                {
-                    8  => (data[o] - 128) / 128.0,          // PCM 8bit 은 부호 없음(offset binary)
-                    16 => BitConverter.ToInt16(data, o) / 32768.0,
-                    24 => (data[o] | (data[o + 1] << 8) | ((sbyte)data[o + 2] << 16)) / 8388608.0,
-                    32 => format == 3 ? BitConverter.ToSingle(data, o)
-                                      : BitConverter.ToInt32(data, o) / 2147483648.0,
-                    _  => throw new InvalidDataException(
-                              $"지원하지 않는 비트수 {bits}: {Path.GetFileName(path)}")
-                };
-            }
+                acc += Sample(data, f * frameBytes + c * bytesPerSample, format, bits, path);
             outBuf[f] = (float)(acc / channels);
         }
         return outBuf;
     }
+
+    /// <summary>표본 하나를 -1 ~ 1 로.</summary>
+    private static double Sample(byte[] data, int o, short format, short bits, string path) => bits switch
+    {
+        8  => (data[o] - 128) / 128.0,          // PCM 8bit 은 부호 없음(offset binary)
+        16 => BitConverter.ToInt16(data, o) / 32768.0,
+        24 => (data[o] | (data[o + 1] << 8) | ((sbyte)data[o + 2] << 16)) / 8388608.0,
+        32 => format == 3 ? BitConverter.ToSingle(data, o)
+                          : BitConverter.ToInt32(data, o) / 2147483648.0,
+        _  => throw new InvalidDataException(
+                  $"지원하지 않는 비트수 {bits}: {Path.GetFileName(path)}"),
+    };
 }

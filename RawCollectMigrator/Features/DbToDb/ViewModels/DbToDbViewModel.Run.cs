@@ -171,31 +171,16 @@ public sealed partial class DbToDbViewModel
         if (IsBusy) return;   // 이미 실행 중
         if (BuildOptions(mode) is not { } opt) return;   // 행수 입력 오류 — 경고 후 중단
         if (_gate.Begin() is not { } cts) return;
+        var text = RunTexts.Of(mode);
         RunLog.Clear();
-        RunLog.StartFile(mode switch
-        {
-            RunMode.DryRun => "미리보기(DryRun)",
-            RunMode.Trial => "시험 실행(Trial, 롤백)",
-            _ => "실제 이관(Commit)",
-        });
-        RunStatus = mode switch
-        {
-            RunMode.DryRun => "미리보기 실행 중…",
-            RunMode.Trial => "시험 실행 중 (롤백)…",
-            _ => "실제 이관 실행 중…",
-        };
+        RunLog.StartFile(text.LogTitle);
+        RunStatus = text.Running;
 
         var exec = new DbToDbExecutor(opt, RunLog.Line);
         try
         {
             var rep = await Task.Run(() => exec.RunAsync(cts.Token));
-            string tag = mode switch
-            {
-                RunMode.DryRun => "미리보기(계획)",
-                RunMode.Trial => "시험(롤백됨)",
-                _ => "이관 완료(커밋)",
-            };
-            RunStatus = $"{tag} — 적재 {rep.TotalInserted} / 재사용 {rep.TotalReused} / 건너뜀 {rep.TotalSkipped} / 오류 {rep.TotalErrors}";
+            RunStatus = $"{text.Done} — 적재 {rep.TotalInserted} / 재사용 {rep.TotalReused} / 건너뜀 {rep.TotalSkipped} / 오류 {rep.TotalErrors}";
 
             // [찾기:이관결과창] 실제 이관(커밋) 성공 시 테이블별 매핑표 결과 창을 띄운다.
             if (mode == RunMode.Commit) _windows.ShowResult(rep, opt);
@@ -213,12 +198,7 @@ public sealed partial class DbToDbViewModel
         finally
         {
             _gate.End();
-            RunLog.EndFile(mode switch
-            {
-                RunMode.DryRun => "dryrun",
-                RunMode.Trial => "trial",
-                _ => "commit",
-            });
+            RunLog.EndFile(text.FileTag);
         }
     }
 
