@@ -2,11 +2,6 @@
 
 namespace RawCollectMigrator.Infrastructure;
 
-public readonly record struct WavHeaderInfo(int SampleRate, int Channels, int BitsPerSample, float AudioLengthSec)
-{
-    public bool IsValid => SampleRate > 0 && Channels > 0 && BitsPerSample > 0;
-}
-
 /// <summary>
 /// 최소 RIFF/WAVE 헤더 파서. fmt/data 청크만 훑어 샘플레이트·채널·비트·길이(초)를 반환.
 /// </summary>

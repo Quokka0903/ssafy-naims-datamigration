@@ -2,16 +2,6 @@
 
 namespace RawCollectMigrator.Features.DbToDb;
 
-public enum FileState
-{
-    /// <summary>DB가 참조하고 실제 파일도 있음.</summary>
-    Found,
-    /// <summary>DB가 참조하지만 파일이 없음 — 이관 시 해당 스니펫 데이터 유실.</summary>
-    Missing,
-    /// <summary>디스크에 있으나 DB가 참조하지 않음.</summary>
-    Orphan
-}
-
 /// <summary>
 /// 스니펫/영상 테이블이 참조하는 외부 파일 한 건의 대조 결과.
 /// DB에는 파일명만 있으므로(예: nb_CDMU_56812750.grm) 지정 폴더에서 실제 파일을 찾아 확인한다.

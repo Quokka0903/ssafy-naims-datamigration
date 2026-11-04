@@ -1,12 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
+﻿using System.IO;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 
 namespace RawCollectMigrator.Features.DbToDb;
@@ -26,106 +21,6 @@ namespace RawCollectMigrator.Features.DbToDb;
 //  ▶ Trial 과 Commit 사이에 소스가 바뀌면 Trial 결과가 무효다 → 소스 지문(SourceFingerprint)을
 //    Trial 직후 찍어두고 Commit 직전 재확인해 불일치면 커밋을 거부한다. [찾기:소스지문]
 // ════════════════════════════════════════════════════════════════════════════
-
-/// <summary>세션 단계.</summary>
-public enum Stage
-{
-    Connect,
-    Mapping,
-    DryRun,
-    Trial,
-    Gate,
-    Commit,
-    Verify,
-}
-
-/// <summary>단계 진행 보고.</summary>
-/// <param name="Stage">현재 단계.</param>
-/// <param name="Index">단계 번호(1부터).</param>
-/// <param name="Total">전체 단계 수.</param>
-/// <param name="Message">화면에 띄울 문구.</param>
-public sealed record StageProgress(Stage Stage, int Index, int Total, string Message);
-
-/// <summary>게이트 판정 항목 하나.</summary>
-/// <param name="Name">지표 이름.</param>
-/// <param name="Value">관측값(사람이 읽는 형태).</param>
-/// <param name="Expected">합격 기준.</param>
-/// <param name="Pass">통과 여부.</param>
-/// <param name="Blocking">불합격 시 진행을 막는 항목인지(false 면 경고).</param>
-/// <param name="Detail">근거·조치 안내.</param>
-public sealed record GateCheck(
-    string Name, string Value, string Expected, bool Pass, bool Blocking, string Detail = "")
-{
-    public string Icon => Pass ? "✓" : (Blocking ? "✗" : "⚠");
-    public string Level => Pass ? "통과" : (Blocking ? "차단" : "경고");
-}
-
-/// <summary>한 게이트의 채점 결과.</summary>
-public sealed class GateScore
-{
-    public string Name { get; init; } = "";
-    public List<GateCheck> Checks { get; } = new();
-
-    /// <summary>차단 항목이 하나도 불합격하지 않았는지.</summary>
-    public bool Pass => Checks.All(c => c.Pass || !c.Blocking);
-    public int Blocked => Checks.Count(c => !c.Pass && c.Blocking);
-    public int Warnings => Checks.Count(c => !c.Pass && !c.Blocking);
-
-    public void Add(string name, string value, string expected, bool pass, bool blocking, string detail = "")
-        => Checks.Add(new GateCheck(name, value, expected, pass, blocking, detail));
-
-    public string ToText()
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine($"── {Name} ── {(Pass ? "통과" : "차단")} (차단 {Blocked} / 경고 {Warnings})");
-        foreach (var c in Checks)
-            sb.AppendLine($"  {c.Icon} {c.Name}: {c.Value}   (기준 {c.Expected})"
-                        + (c.Detail.Length > 0 ? $"\n      ↳ {c.Detail}" : ""));
-        return sb.ToString();
-    }
-}
-
-/// <summary>소스 상태 지문 — Trial 과 Commit 사이에 소스가 바뀌지 않았음을 확인한다.</summary>
-public sealed class SourceFingerprint
-{
-    /// <summary>테이블 → "행수/최소PK/최대PK".</summary>
-    public Dictionary<string, string> Tables { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public DateTime TakenAt { get; init; } = DateTime.Now;
-
-    /// <summary>다른 지문과 다른 테이블 목록을 돌려준다(같으면 빈 목록).</summary>
-    public List<string> Diff(SourceFingerprint other)
-    {
-        var diff = new List<string>();
-        foreach (var (k, v) in Tables)
-        {
-            if (!other.Tables.TryGetValue(k, out var w))
-                diff.Add($"{k}: 이후 조회 실패");
-            else if (v != w)
-                diff.Add($"{k}: {v} → {w}");
-        }
-        foreach (var k in other.Tables.Keys.Where(k => !Tables.ContainsKey(k)))
-            diff.Add($"{k}: 새로 나타남");
-        return diff;
-    }
-}
-
-/// <summary>세션 실행 옵션(원버튼 동작 조정).</summary>
-public sealed class SessionOptions
-{
-    /// <summary>[3] DryRun 단계를 수행할지. 끄면 Trial 로 바로 간다(읽기 검증은 Trial 이 포함).</summary>
-    public bool RunDryRun { get; init; } = true;
-
-    /// <summary>스킵률 경고 임계(0.01 = 1%).</summary>
-    public double SkipRateWarnThreshold { get; init; } = 0.01;
-
-    // [찾기:멱등재검증]
-    /// <summary>
-    /// Commit 후 Trial 을 한 번 더 돌려 "적재 0 / 재사용 전량"인지 확인할지.
-    /// 멱등이 실제로 걸렸는지 증명하는 가장 확실한 방법이지만, INSERT 후 롤백이라
-    /// 타겟 IDENTITY 시퀀스를 한 번 더 소비한다. 기본은 끔.
-    /// </summary>
-    public bool VerifyIdempotencyByRerun { get; init; }
-}
 
 /// <summary>
 /// 연결 점검 → 매핑 리스트 → DryRun → Trial → (사람 게이트) → Commit → 사후 검증까지

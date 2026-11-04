@@ -17,21 +17,3 @@ public enum SchemaGeneration
     /// <summary>묶음 1~7 적용. 거리 m·ENUM 1-based·DELETED 1/2.</summary>
     Final1,
 }
-
-/// <summary>프로브 한 건의 측정 결과.</summary>
-public sealed record GenerationProbeResult(string Id, string Table, string Column, string Bundle, bool Present)
-{
-    public override string ToString() => $"{Id}({Table}.{Column}) = {(Present ? "있음" : "없음")}";
-}
-
-/// <summary>세대 판정이 섞인 상태로 나왔을 때 던진다 — 조용히 한쪽으로 가정하지 않는다.</summary>
-public sealed class MixedSchemaGenerationException : Exception
-{
-    public IReadOnlyList<GenerationProbeResult> Probes { get; }
-
-    public MixedSchemaGenerationException(string message, IReadOnlyList<GenerationProbeResult> probes)
-        : base(message)
-    {
-        Probes = probes;
-    }
-}

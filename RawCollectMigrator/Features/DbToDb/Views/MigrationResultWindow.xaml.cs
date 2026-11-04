@@ -1,7 +1,5 @@
 ﻿using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Data;
-using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -544,7 +542,6 @@ public partial class MigrationResultWindow : Window
             Paint(peerCell, HoverBrush);
     }
 
-
     /// <summary>컬럼 매핑 사전으로 상대편 그리드의 대응 컬럼을 찾는다(자동 생성 컬럼의 Header=컬럼명).</summary>
     private static DataGridColumn? MapColumn(
         ResultTabItem tab, DataGrid from, DataGrid to, DataGridColumn col)
@@ -1072,148 +1069,4 @@ public partial class MigrationResultWindow : Window
     }
 
     private void OnClose(object sender, RoutedEventArgs e) => Close();
-}
-
-// [찾기:이관결과창] 전체 요약 표의 한 행
-/// <summary>
-/// 테이블 하나가 "몇 건이 어떻게 옮겨졌는지" 한 줄 요약.
-/// 검산식은 <c>소스 = 적재 + 재사용 + 건너뜀</c> 이다 — 멱등 재실행에서는 단순
-/// 소스/타겟 행수 비교보다 이 식이 정확하다(재사용 분이 타겟에 새로 늘지 않기 때문).
-/// </summary>
-public sealed class OverviewRow : INotifyPropertyChanged
-{
-    private readonly TableResult _r;
-
-    public OverviewRow(TableResult r) => _r = r;
-
-    public string Source     => _r.Source;
-    public string Target     => _r.Target;
-    public int    SourceRows => _r.SourceRows;
-    public int    Inserted   => _r.Inserted;
-    public int    Reused     => _r.Reused;
-    public int    Skipped    => _r.Skipped;
-    public int    Derived    => _r.DerivedChildren;
-    public int    Errors     => _r.Errors.Count;
-
-    private long? _targetNow;
-    public string TargetNow => _targetNow?.ToString("N0") ?? "-";
-
-    /// <summary>이관 후 타겟 실제 행수를 채운다(비동기 조회 결과).</summary>
-    public void SetTargetNow(long? n)
-    {
-        _targetNow = n;
-        OnChanged(nameof(TargetNow));
-    }
-
-    private int Handled => _r.Inserted + _r.Reused + _r.Skipped;
-
-    /// <summary>행 색 트리거용 키.</summary>
-    public string StateKey =>
-        _r.Blocked                 ? "Blocked" :
-        _r.Errors.Count > 0        ? "Error"   :
-        _r.SourceRows != Handled   ? "Mismatch" : "Ok";
-
-    public string StateText => StateKey switch
-    {
-        "Blocked"  => "⛔ 차단",
-        "Error"    => "⚠ 오류",
-        "Mismatch" => "△ 불일치",
-        _          => "✅ 일치",
-    };
-
-    public string CheckText => _r.Blocked
-        ? "차단됨 — " + (_r.Errors.FirstOrDefault() ?? "")
-        : _r.SourceRows == Handled
-            ? "소스 = 적재+재사용+건너뜀"
-            : $"소스 {_r.SourceRows:N0} ≠ 처리 {Handled:N0} (차이 {_r.SourceRows - Handled:N0})";
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-    private void OnChanged(string name) =>
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-}
-
-/// <summary>결과 창의 탭 하나 = 이관된 테이블 하나. 좌우 레코드는 탭 선택 시 채워진다.</summary>
-public sealed class ResultTabItem : INotifyPropertyChanged
-{
-    public TableResult Result { get; }
-
-    public ResultTabItem(TableResult result)
-    {
-        Result = result;
-        _statsText = BuildStats(null);
-    }
-
-    public string Header      => $"{Result.Source}  →  {Result.Target}";
-
-    // 콤보 상자가 DisplayMemberPath 를 못 살릴 때가 있어(테마 템플릿) 형식 이름이 그대로 떴다.
-    // 표시 이름은 객체 자신이 알고 있어야 한다 — 화면 설정에 기대지 않는다.
-    public override string ToString() => Header;
-    public string TargetLabel => $"→ {Result.Target}";
-    public string StatusIcon  => Result.Blocked ? "⛔" : Result.Errors.Count > 0 ? "⚠" : "✅";
-    public bool   HasErrors   => Result.Errors.Count > 0;
-
-    public string ErrorsText =>
-        string.Join(Environment.NewLine, Result.Errors.Take(20))
-        + (Result.Errors.Count > 20 ? $"{Environment.NewLine}… 외 {Result.Errors.Count - 20}건" : "");
-
-    /// <summary>레코드를 이미 조회했는지 (탭 최초 선택 시 1회만 로드).</summary>
-    public bool Loaded { get; set; }
-
-    /// <summary>셀 동기화용 컬럼 대응(소스→타겟 / 타겟→소스). 실제 그리드에 있는 컬럼만 담는다.</summary>
-    public Dictionary<string, string> SrcToTgtCol { get; } = new(StringComparer.OrdinalIgnoreCase);
-    public Dictionary<string, string> TgtToSrcCol { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>ColumnMapper 결과에서 좌우 DataTable 에 실존하는 컬럼 짝만 골라 동기화 사전을 만든다.</summary>
-    public void BuildColumnMaps(List<ColumnMapping> maps, DataTable src, DataTable tgt)
-    {
-        SrcToTgtCol.Clear();
-        TgtToSrcCol.Clear();
-        foreach (var m in maps)
-        {
-            if (m.Status is not (MappingStatus.Exact or MappingStatus.Renamed)) continue;
-            if (!src.Columns.Contains(m.SourceName) || !tgt.Columns.Contains(m.TargetName)) continue;
-            if (!SrcToTgtCol.ContainsKey(m.SourceName)) SrcToTgtCol[m.SourceName] = m.TargetName;
-            if (!TgtToSrcCol.ContainsKey(m.TargetName)) TgtToSrcCol[m.TargetName] = m.SourceName;
-        }
-    }
-
-    private DataView? _sourceView;
-    public DataView? SourceView { get => _sourceView; set => Set(ref _sourceView, value); }
-
-    private DataView? _targetView;
-    public DataView? TargetView { get => _targetView; set => Set(ref _targetView, value); }
-
-    private string _mappingSummary = "탭을 선택하면 좌우 레코드를 조회합니다.";
-    public string MappingSummary { get => _mappingSummary; set => Set(ref _mappingSummary, value); }
-
-    private string _statsText;
-    public string StatsText { get => _statsText; set => Set(ref _statsText, value); }
-
-    /// <summary>이관 후 타겟 행수를 반영해 건수 요약(검산 포함)을 갱신한다.</summary>
-    public void RefreshStats(long? targetRowsNow) => StatsText = BuildStats(targetRowsNow);
-
-    private string BuildStats(long? targetRowsNow)
-    {
-        var r = Result;
-        if (r.Blocked) return "⛔ 차단됨 — " + (r.Errors.FirstOrDefault() ?? "");
-
-        int handled = r.Inserted + r.Reused + r.Skipped;
-        string check = r.SourceRows == handled
-            ? "검산 일치 (소스 = 적재+재사용+건너뜀)"
-            : $"검산 불일치 — 소스 {r.SourceRows:N0} ≠ 처리 {handled:N0}";
-
-        var s = $"소스 {r.SourceRows:N0}  ·  적재 {r.Inserted:N0}  ·  재사용 {r.Reused:N0}  ·  건너뜀 {r.Skipped:N0}"
-              + (r.Errors.Count > 0 ? $"  ·  오류 {r.Errors.Count:N0}" : "")
-              + $"   |   {check}";
-        if (targetRowsNow.HasValue) s += $"   |   이관 후 타겟 {targetRowsNow.Value:N0}행";
-        return s;
-    }
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-    private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
-    {
-        if (Equals(field, value)) return;
-        field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-    }
 }

@@ -4,46 +4,6 @@ using RawCollectMigrator.Infrastructure;
 
 namespace RawCollectMigrator.Features.Collection;
 
-public sealed class MigrationProgress
-{
-    public int TotalCollections { get; set; }
-    public int DoneCollections { get; set; }
-    public string CurrentFolder { get; set; } = "";
-    public string Phase { get; set; } = "";
-}
-
-/// <summary>실행 옵션.</summary>
-public sealed class MigrationOptions
-{
-    /// <summary>true 면 실제 INSERT 없이 검증만 수행하고 롤백한다.</summary>
-    public bool DryRun { get; set; }
-
-    /// <summary>RAW_SIG_NAME 이 이미 있는 임무폴더는 건너뛴다.</summary>
-    public bool SkipDuplicates { get; set; } = true;
-
-    // [NAIMS-ISSUE:WAV-SIZE-LIMIT] 대용량 WAV 건너뛰기 임계(512MB)
-    /// <summary>이 크기를 넘는 WAV 는 건너뛴다(0이면 제한 없음). FILESTREAM 전체 로드 방식이라 메모리 보호용.</summary>
-    public long MaxWavBytes { get; set; } = 512L * 1024 * 1024;
-}
-
-/// <summary>사전 점검 결과.</summary>
-public sealed class PreflightReport
-{
-    public bool CanProceed { get; set; }
-    public List<string> Ok { get; } = new();
-    public List<string> Warnings { get; } = new();
-    public List<string> Errors { get; } = new();
-
-    public string ToText()
-    {
-        var sb = new System.Text.StringBuilder();
-        foreach (var s in Ok)       sb.AppendLine("  ✓ " + s);
-        foreach (var s in Warnings) sb.AppendLine("  ⚠ " + s);
-        foreach (var s in Errors)   sb.AppendLine("  ✗ " + s);
-        return sb.ToString();
-    }
-}
-
 /// <summary>
 /// 선택된 CollectionRow들에 대해 RAW_COLLECT_SIG / RAW_COLLECT_SUPPLEMENT / RAW_SCHANNEL_INFO 삽입.
 /// 각 임무폴더 단위로 트랜잭션 처리. 한 폴더 실패 시 해당 폴더만 롤백, 다음 폴더로 진행.

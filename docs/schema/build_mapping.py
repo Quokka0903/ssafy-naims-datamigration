@@ -11,7 +11,7 @@ NAIMS(구) → NAIMS2(신) 전 컬럼 1:1 매핑표 생성기.
   mapping.tsv               전 컬럼 매핑 (문서 생성기의 입력)
   mapping_stats.txt         집계
 
-매칭 규칙은 RawCollectMigrator/Features/DbToDb/ColumnMapping.cs 의 ColumnMapper 와
+매칭 규칙은 RawCollectMigrator/Features/DbToDb/Services/ColumnMapper.cs 의 ColumnMapper 와
 동일하게 유지한다. 여기서 규칙을 바꾸면 C# 쪽도 함께 고쳐야 한다.
 """
 import re, io, os, sys, collections

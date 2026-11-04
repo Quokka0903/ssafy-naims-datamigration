@@ -1,12 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
+﻿using System.IO;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace RawCollectMigrator.Features.DbToDb;
 
@@ -26,58 +21,6 @@ namespace RawCollectMigrator.Features.DbToDb;
 //
 //  ▶ ②는 반드시 Commit 실행 결과로만 만든다. Trial 의 RECORD_ID 는 롤백돼 존재하지 않는다.
 // ════════════════════════════════════════════════════════════════════════════
-
-/// <summary>사전 매핑 리스트의 한 행(컬럼 1개).</summary>
-public sealed class SchemaMapRow
-{
-    public string SourceTable { get; init; } = "";
-    public string SourceColumn { get; init; } = "";
-    public string SourceType { get; init; } = "";
-    public string TargetTable { get; init; } = "";
-    public string TargetColumn { get; init; } = "";
-    public string TargetType { get; init; } = "";
-    /// <summary>일치 / 이름변경 / 소스에만 / 타겟에만.</summary>
-    public string Status { get; init; } = "";
-    /// <summary>mapping_rules.json 의 산출·변환 규칙(없으면 빈 문자열).</summary>
-    public string Rule { get; init; } = "";
-    /// <summary>규칙 판정(확정/미결/제외 등).</summary>
-    public string Verdict { get; init; } = "";
-    public string Note { get; init; } = "";
-    /// <summary>FK·암호화·숨김·고정기본값·dedup키 등 부가 표식(쉼표 구분).</summary>
-    public string Flags { get; init; } = "";
-}
-
-/// <summary>사전 매핑 리스트의 테이블 단위 요약.</summary>
-public sealed class SchemaMapTable
-{
-    public string SourceTable { get; init; } = "";
-    public string TargetTable { get; init; } = "";
-    public string Category { get; init; } = "";
-    public int Level { get; init; }
-    public long? SourceRows { get; set; }
-    public long? TargetRows { get; set; }
-    public int Exact { get; set; }
-    public int Renamed { get; set; }
-    public int SourceOnly { get; set; }
-    public int TargetOnly { get; set; }
-    /// <summary>이 테이블에서 발견된 문제(타겟 미확정, 소스 컬럼 부재 등).</summary>
-    public List<string> Problems { get; } = new();
-}
-
-/// <summary>사전 매핑 리스트 산출 결과.</summary>
-public sealed class SchemaMapResult
-{
-    public List<SchemaMapTable> Tables { get; } = new();
-    public List<SchemaMapRow> Rows { get; } = new();
-    /// <summary>전체 수준 문제(게이트 G2 판정 근거).</summary>
-    public List<string> Problems { get; } = new();
-
-    public int TotalRows => Rows.Count;
-    public int Unmapped => Rows.Count(r => r.Status == "소스에만");
-    public int Pending => Rows.Count(r =>
-        r.Verdict.Contains("미결") || r.Verdict.Contains("확인"));
-    public int UndecidedTargets => Tables.Count(t => t.TargetTable.StartsWith('('));
-}
 
 /// <summary>매핑 리스트(사전 스키마 / 사후 레코드)를 만들어 파일로 남긴다.</summary>
 public static class MappingExporter

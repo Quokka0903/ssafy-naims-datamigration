@@ -1,8 +1,5 @@
-﻿using System.Collections.Generic;
-using System.Data.Common;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Text;
 
 namespace RawCollectMigrator.Features.DbToDb;
@@ -42,59 +39,6 @@ namespace RawCollectMigrator.Features.DbToDb;
 //    PUBLIC SYNONYM/GRANT 는 덤프에 없으므로, 복구 뒤 [Oracle 암호화 추출](CryptIT/03_) 을
 //    따로 심어야 migrator 가 CRYPTO.DECRYPT 로 이름을 읽는다.
 // ════════════════════════════════════════════════════════════════════════════
-
-/// <summary>Oracle 덤프의 산출 도구 종류. imp/impdp 선택을 가른다.</summary>
-public enum OracleDumpKind
-{
-    /// <summary>판별 실패(파일 없음/너무 작음). 사용자가 종류를 골라야 한다.</summary>
-    Unknown,
-    /// <summary>classic exp 산출물 → imp.exe 로 복구.</summary>
-    ClassicExp,
-    /// <summary>Data Pump expdp 산출물 → impdp.exe 로 복구.</summary>
-    DataPump
-}
-
-/// <summary>
-/// 재적재 전 대상 스키마 정리 방식. classic imp 는 append(INSERT) 전용이라 재실행 중복을 막으려면 선정리가 필요하다.
-/// (Data Pump 는 table_exists_action=replace 로 자체 멱등이므로 보통 None 으로 둔다.)
-/// </summary>
-public enum RestoreCleanMode
-{
-    /// <summary>정리 안 함. 빈 스키마에 첫 복구할 때. (classic 재실행 시 중복 위험)</summary>
-    None,
-    /// <summary>대상 스키마의 기존 테이블을 TRUNCATE(구조 유지, 행만 비움). 권한이 약할 때 안전.</summary>
-    TruncateTargetTables,
-    /// <summary>대상 스키마의 기존 테이블을 DROP(구조까지 제거). recovery.bat 의 dropdb.txt 와 동일 — imp 가 DDL 로 재생성.</summary>
-    DropTargetTables
-}
-
-/// <summary>덤프 복구 실행 옵션(화면 입력을 담는 값 객체).</summary>
-public sealed class DumpRestoreOptions
-{
-    /// <summary>
-    /// 복구 대상 경로. **파일 하나** 또는 **.dmp 가 든 폴더**(테이블별 다중 .DMP 일괄 복구) 둘 다 가능.
-    /// 로컬 디스크 권장(서버가 읽을 수 있어야 함).
-    /// </summary>
-    public string DumpPath = "";
-
-    /// <summary>imp/impdp 접속 문자열. 형식: user/pwd@host:port/service (DBA 권한 필요, 예: system/…@localhost:1522/NAIMS12).</summary>
-    public string DbaConnect = "";
-
-    /// <summary>재적재 대상 스키마(우리 도구가 붙는 스키마). 기본 LEGACYNAIMS.</summary>
-    public string TargetSchema = "LEGACYNAIMS";
-
-    /// <summary>
-    /// 원본 스키마(classic imp 의 fromuser / Data Pump 의 remap 원본).
-    /// 비우면: classic 은 레거시 관례상 <see cref="LegacyClassicOwner"/>(SYSTEM), Data Pump 는 대상과 동일로 가정.
-    /// </summary>
-    public string SourceSchema = "";
-
-    /// <summary>사용자가 강제로 지정한 종류. Unknown 이면 파일 헤더로 자동 판별.</summary>
-    public OracleDumpKind ForcedKind = OracleDumpKind.Unknown;
-
-    /// <summary>재적재 전 대상 스키마 정리 방식. 기본 None(빈 스키마 첫 복구 전제).</summary>
-    public RestoreCleanMode CleanMode = RestoreCleanMode.None;
-}
 
 /// <summary>
 /// [찾기:덤프복구] Oracle 덤프(.dmp)를 대상 스키마로 복구한다. imp.exe/impdp.exe 대리 실행.

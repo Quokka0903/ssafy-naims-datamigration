@@ -30,6 +30,8 @@ csharp_style_namespace_declarations = file_scoped:warning
 dotnet_diagnostic.IDE0161.severity = warning
 dotnet_sort_system_directives_first = true
 csharp_using_directive_placement = outside_namespace:suggestion
+# 쓰지 않는 using 제거(IDE 제안). 빌드 경고로 올리려면 문서 XML 생성이 필요해 제안으로 둔다.
+dotnet_diagnostic.IDE0005.severity = suggestion
 
 #### 언어 선택 (제안 수준) ####
 csharp_style_var_for_built_in_types = true:silent
