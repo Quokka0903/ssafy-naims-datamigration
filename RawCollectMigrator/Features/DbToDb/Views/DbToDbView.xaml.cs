@@ -1550,13 +1550,10 @@ public partial class DbToDbView : UserControl
     /// <summary>그램 미리보기 창을 모달로 연다. 파일 목록에서 .grm을 고른 상태면 그 경로를 미리 채워준다.</summary>
     private void OnOpenGramPreview(object sender, RoutedEventArgs e)
     {
-        var w = new GramPreviewWindow { Owner = Window.GetWindow(this) };
         // 파일 목록에서 .grm 을 고른 상태면 그 경로를 미리 채워준다.
-        if (FileGrid.SelectedItem is SnippetFileRow f && f.Exists &&
-            f.FileName.EndsWith(".grm", StringComparison.OrdinalIgnoreCase))
-        {
-            w.PathBox.Text = f.FullPath;
-        }
-        w.ShowDialog();
+        string? path = FileGrid.SelectedItem is SnippetFileRow f && f.Exists &&
+                       f.FileName.EndsWith(".grm", StringComparison.OrdinalIgnoreCase)
+            ? f.FullPath : null;
+        new GramPreviewWindow(path) { Owner = Window.GetWindow(this) }.ShowDialog();
     }
 }

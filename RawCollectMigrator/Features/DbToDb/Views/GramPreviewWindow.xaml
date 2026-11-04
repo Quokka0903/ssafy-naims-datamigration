@@ -26,17 +26,89 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text=".grm 파일:" VerticalAlignment="Center"/>
-                <TextBox Grid.Column="1" x:Name="PathBox" Margin="6,0"/>
-                <Button Grid.Column="2" Content="📁 선택" Click="OnBrowse" Width="80"/>
-                <Button Style="{StaticResource PrimaryButton}" Grid.Column="3" Content="🔎 분석 · R8 변환 시험" Click="OnInspect" Margin="6,0,0,0"
+                <TextBox Grid.Column="1" Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" Margin="6,0"/>
+                <Button Grid.Column="2" Content="📁 선택" Command="{Binding BrowseCommand}" Width="80"/>
+                <Button Style="{StaticResource PrimaryButton}" Grid.Column="3" Content="🔎 분석 · R8 변환 시험" Command="{Binding InspectCommand}" Margin="6,0,0,0"
                        />
             </Grid>
         </Border>
 
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="ResultPanel">
+            <StackPanel>
+                <!-- 결과가 아직 없을 때의 안내 -->
                 <TextBlock Text="파일을 선택하고 [🔎 분석] 을 누르세요."
-                           Foreground="{StaticResource BrushTextHelp}" Margin="4"/>
+                           Foreground="{StaticResource BrushTextHelp}" Margin="4">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Lines.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <!-- [찾기:MVVM] 결과 줄은 종류(Kind)에 따라 다른 모양으로 그린다. -->
+                <ItemsControl ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ContentControl Content="{Binding}">
+                                <ContentControl.Style>
+                                    <Style TargetType="ContentControl">
+                                        <Setter Property="ContentTemplate">
+                                            <Setter.Value>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Text}" Foreground="{Binding Color}"
+                                                               Margin="4,2,4,2" TextWrapping="Wrap"/>
+                                                </DataTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Section">
+                                                <Setter Property="ContentTemplate">
+                                                    <Setter.Value>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Text}" FontWeight="Bold" FontSize="13"
+                                                                       Foreground="#4a9eff" Margin="4,10,4,4"/>
+                                                        </DataTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="KeyValue">
+                                                <Setter Property="ContentTemplate">
+                                                    <Setter.Value>
+                                                        <DataTemplate>
+                                                            <Grid Margin="12,1,4,1">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="140"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="{Binding Key}" Foreground="#888888"/>
+                                                                <TextBlock Grid.Column="1" Text="{Binding Text}" Foreground="#e0e0e0"
+                                                                           TextWrapping="Wrap" FontFamily="Consolas"/>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Mono">
+                                                <Setter Property="ContentTemplate">
+                                                    <Setter.Value>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Text}" FontFamily="Consolas" FontSize="11"
+                                                                       Foreground="#c0c0c0" Margin="12,4,4,4"/>
+                                                        </DataTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ContentControl.Style>
+                            </ContentControl>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
         </ScrollViewer>
 
