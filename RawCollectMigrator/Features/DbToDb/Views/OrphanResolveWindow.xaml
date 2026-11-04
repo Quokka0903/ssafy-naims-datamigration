@@ -12,7 +12,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="HeaderText" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="{Binding Header}" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
 
         <Border Grid.Row="1" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
@@ -25,25 +25,25 @@
                 </TextBlock>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <TextBlock Text="테이블" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <ComboBox x:Name="TableCombo" Width="260" SelectionChanged="OnTableChanged"/>
+                    <ComboBox Width="260" ItemsSource="{Binding Tables}" SelectedItem="{Binding SelectedTable}"/>
                     <TextBlock Text="보기" VerticalAlignment="Center" Margin="16,0,6,0"/>
-                    <ComboBox x:Name="FilterCombo" Width="130" SelectedIndex="0" SelectionChanged="OnFilterChanged">
+                    <ComboBox Width="130" SelectedIndex="{Binding FilterIndex}">
                         <ComboBoxItem Content="전체"/>
                         <ComboBoxItem Content="버림만"/>
                         <ComboBoxItem Content="연결됨만"/>
                     </ComboBox>
                     <TextBlock Text="선택 행 일괄 →" VerticalAlignment="Center" Margin="20,0,6,0"/>
-                    <ComboBox x:Name="BulkParentCombo" Width="240"
+                    <ComboBox Width="240" ItemsSource="{Binding BulkCandidates}" SelectedItem="{Binding BulkParent}"
                               DisplayMemberPath="Label" ToolTip="선택한 행 전부를 이 부모로 연결합니다."/>
-                    <Button Content="일괄 연결" Click="OnBulkAssign" Margin="6,0,0,0" Padding="10,3"/>
-                    <Button Content="일괄 버림" Click="OnBulkDiscard" Margin="6,0,0,0" Padding="10,3"/>
+                    <Button Content="일괄 연결" Command="{Binding BulkAssignCommand}" CommandParameter="{Binding SelectedItems, ElementName=Grid}" Margin="6,0,0,0" Padding="10,3"/>
+                    <Button Content="일괄 버림" Command="{Binding BulkDiscardCommand}" CommandParameter="{Binding SelectedItems, ElementName=Grid}" Margin="6,0,0,0" Padding="10,3"/>
                 </StackPanel>
             </StackPanel>
         </Border>
 
         <!-- 공용 DetailGrid 스타일은 RowHeight=24 라 콤보(기본 22 + 여백)가 잘린다.
              이 창은 셀 안에 편집 컨트롤이 들어가므로 행 높이를 콤보에 맞춰 덮어쓴다. -->
-        <DataGrid Grid.Row="2" x:Name="Grid" Style="{StaticResource DetailGrid}"
+        <DataGrid Grid.Row="2" x:Name="Grid" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Rows}"
                   AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
                   SelectionMode="Extended" HeadersVisibility="Column"
                   RowHeight="34" MinRowHeight="34" VerticalGridLinesBrush="Transparent">
@@ -86,11 +86,11 @@
         </DataGrid>
 
         <Grid Grid.Row="3" Margin="0,10,0,0">
-            <TextBlock x:Name="SummaryText" HorizontalAlignment="Left" VerticalAlignment="Center"
+            <TextBlock Text="{Binding Summary}" HorizontalAlignment="Left" VerticalAlignment="Center"
                        Foreground="#8888a0" FontSize="11" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="저장하고 닫기" Click="OnSave" Width="140" Margin="0,0,8,0"/>
-                <Button Content="취소" Click="OnCancel" Width="100"/>
+                <Button Content="저장하고 닫기" Command="{Binding SaveCommand}" Width="140" Margin="0,0,8,0"/>
+                <Button Content="취소" Command="{Binding CancelCommand}" Width="100"/>
             </StackPanel>
         </Grid>
     </Grid>

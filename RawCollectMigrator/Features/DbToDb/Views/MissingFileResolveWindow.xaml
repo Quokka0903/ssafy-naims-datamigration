@@ -12,7 +12,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="HeaderText" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="{Binding Header}" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
 
         <Border Grid.Row="1" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
@@ -29,22 +29,22 @@
                 </TextBlock>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <TextBlock Text="종류" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <ComboBox x:Name="KindCombo" Width="200" SelectionChanged="OnFilterChanged"/>
+                    <ComboBox Width="200" ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}"/>
                     <TextBlock Text="보기" VerticalAlignment="Center" Margin="16,0,6,0"/>
-                    <ComboBox x:Name="FilterCombo" Width="150" SelectedIndex="0" SelectionChanged="OnFilterChanged">
+                    <ComboBox Width="150" SelectedIndex="{Binding FilterIndex}">
                         <ComboBoxItem Content="전체"/>
                         <ComboBoxItem Content="빈 값만"/>
                         <ComboBoxItem Content="정한 것만"/>
                     </ComboBox>
                     <TextBlock Text="선택 행 일괄 →" VerticalAlignment="Center" Margin="20,0,6,0"/>
-                    <Button Content="빈 값으로 적재" Click="OnBulkEmpty"   Margin="0,0,6,0" Padding="10,3"/>
-                    <Button Content="행 버림"        Click="OnBulkDiscard" Margin="0,0,6,0" Padding="10,3"/>
+                    <Button Content="빈 값으로 적재" Command="{Binding BulkEmptyCommand}" CommandParameter="{Binding SelectedItems, ElementName=Grid}"   Margin="0,0,6,0" Padding="10,3"/>
+                    <Button Content="행 버림"        Command="{Binding BulkDiscardCommand}" CommandParameter="{Binding SelectedItems, ElementName=Grid}" Margin="0,0,6,0" Padding="10,3"/>
                 </StackPanel>
             </StackPanel>
         </Border>
 
         <!-- 셀 안에 콤보가 들어가므로 공용 RowHeight(24)를 덮어쓴다. -->
-        <DataGrid Grid.Row="2" x:Name="Grid" Style="{StaticResource DetailGrid}"
+        <DataGrid Grid.Row="2" x:Name="Grid" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Rows}"
                   AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
                   SelectionMode="Extended" HeadersVisibility="Column"
                   RowHeight="34" MinRowHeight="34" VerticalGridLinesBrush="Transparent">
@@ -87,7 +87,7 @@
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <DockPanel LastChildFill="True">
-                                <Button DockPanel.Dock="Right" Content="찾기…" Click="OnPickFile"
+                                <Button DockPanel.Dock="Right" Content="찾기…" Command="{Binding DataContext.PickFileCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                         Padding="8,1" Margin="4,2,0,2"/>
                                 <TextBlock Text="{Binding SubstitutePath}" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" Foreground="#9999b0"
@@ -100,11 +100,11 @@
         </DataGrid>
 
         <Grid Grid.Row="3" Margin="0,10,0,0">
-            <TextBlock x:Name="SummaryText" HorizontalAlignment="Left" VerticalAlignment="Center"
+            <TextBlock Text="{Binding Summary}" HorizontalAlignment="Left" VerticalAlignment="Center"
                        Foreground="#9999b0" FontSize="11" TextWrapping="Wrap" MaxWidth="700"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="저장" Click="OnSave" Width="110" Margin="0,0,8,0"/>
-                <Button Content="취소" Click="OnCancel" Width="90"/>
+                <Button Content="저장" Command="{Binding SaveCommand}" Width="110" Margin="0,0,8,0"/>
+                <Button Content="취소" Command="{Binding CancelCommand}" Width="90"/>
             </StackPanel>
         </Grid>
     </Grid>
