@@ -354,21 +354,21 @@ public sealed class MigrationSession
         //   통째로 막혔다. 안전장치가 일을 막기만 하면 결국 꺼버리게 된다.
         int Sum(string kind) => r.Tables.Sum(t => t.SkipReasons.TryGetValue(kind, out var n) ? n : 0);
 
-        int codeErrors = Sum(DbToDbExecutor.SkipKind.TypeCast)
-                       + Sum(DbToDbExecutor.SkipKind.FkUndeclared)
-                       + Sum(DbToDbExecutor.SkipKind.NoRule)
-                       + Sum(DbToDbExecutor.SkipKind.RuleNotImplemented)
-                       + Sum(DbToDbExecutor.SkipKind.Exception);
+        int codeErrors = Sum(SkipKind.TypeCast)
+                       + Sum(SkipKind.FkUndeclared)
+                       + Sum(SkipKind.NoRule)
+                       + Sum(SkipKind.RuleNotImplemented)
+                       + Sum(SkipKind.Exception);
         g.Add("코드·매핑 결함", codeErrors.ToString(), "0", codeErrors == 0, true,
               codeErrors == 0 ? "" : "타입 변환·미선언 FK·규칙 없음·정체불명 예외 — 매핑 계획을 고쳐야 합니다.");
 
-        int missing = Sum(DbToDbExecutor.SkipKind.MissingFile);
+        int missing = Sum(SkipKind.MissingFile);
         if (missing > 0)
             g.Add("참조 파일 부재", missing.ToString(), "0", false, false,
                   "스니펫·영상 파일이 없어 해당 행을 건너뜁니다. 자료를 구해 오거나, " +
                   "빠진 채로 진행할지 승인 단계에서 판단하세요.");
 
-        int fkMissing = Sum(DbToDbExecutor.SkipKind.FkParentMissing);
+        int fkMissing = Sum(SkipKind.FkParentMissing);
         if (fkMissing > 0)
             g.Add("FK 부모 미이관", fkMissing.ToString(), "0", false, false,
                   "부모가 없어 자식이 빠집니다. 부모가 파일 부재로 스킵된 연쇄인지, " +
@@ -398,11 +398,11 @@ public sealed class MigrationSession
         //   실측 로그에서 "오류 58 → 차단" 인데 그 58 이 전부 파일부재·FK 스킵의 표본이었다.
         //   안전장치가 자기 경고를 차단 사유로 되먹임하면 사람은 결국 그것을 꺼 버린다.
         //   차단은 '우리가 고쳐야 하는 결함' 에만 건다. 총 오류 표본 수는 참고로만 보여 준다.
-        int codeErrors = Sum(DbToDbExecutor.SkipKind.TypeCast)
-                       + Sum(DbToDbExecutor.SkipKind.FkUndeclared)
-                       + Sum(DbToDbExecutor.SkipKind.NoRule)
-                       + Sum(DbToDbExecutor.SkipKind.RuleNotImplemented)
-                       + Sum(DbToDbExecutor.SkipKind.Exception);
+        int codeErrors = Sum(SkipKind.TypeCast)
+                       + Sum(SkipKind.FkUndeclared)
+                       + Sum(SkipKind.NoRule)
+                       + Sum(SkipKind.RuleNotImplemented)
+                       + Sum(SkipKind.Exception);
         g.Add("코드·매핑 결함", codeErrors.ToString(), "0", codeErrors == 0, true,
               codeErrors == 0 ? "" : "타입변환·미선언FK·규칙없음·정체불명 예외 — 도구를 고쳐야 합니다.");
         g.Add("오류 표본 수", r.TotalErrors.ToString(), "참고", true, false,
@@ -437,32 +437,32 @@ public sealed class MigrationSession
             g.Add("사용자 결정: 덮어쓰기", overwritten.ToString(), "참고", true, false,
                   "해결 창에서 정한 대로 기존 타겟 행을 갱신했습니다.");
 
-        int userDiscard = Sum(DbToDbExecutor.SkipKind.ManualDiscard);
+        int userDiscard = Sum(SkipKind.ManualDiscard);
         if (userDiscard > 0)
             g.Add("사용자 결정: 버림", userDiscard.ToString(), "참고", true, false,
                   "해결 창에서 '버림' 으로 정한 행입니다 — 사고가 아니라 결정이라 차단하지 않습니다.");
 
-        int missing = Sum(DbToDbExecutor.SkipKind.MissingFile);
+        int missing = Sum(SkipKind.MissingFile);
         g.Add("참조 파일 부재 스킵", missing.ToString(), "0", missing == 0, false,
               missing == 0 ? "" : "스니펫·영상 파일이 없어 그 행은 이관되지 않습니다. " +
                                   "지금 진행하면 나중에 파일을 구해 재실행해야 합니다(멱등이라 안전).");
 
-        int fkMissing = Sum(DbToDbExecutor.SkipKind.FkParentMissing);
+        int fkMissing = Sum(SkipKind.FkParentMissing);
         g.Add("FK 부모 미이관 스킵", fkMissing.ToString(), "0", fkMissing == 0, false,
               fkMissing == 0 ? "" : "부모가 없어 자식이 빠집니다. 부모가 파일 부재로 스킵된 연쇄면 " +
                                     "파일 확보 후 재실행으로 채워지고, 소스 자체의 고아 FK 면 채울 수 없습니다.");
 
         // [NAIMS-ISSUE:REUSED-PARENT-NO-ID] 이건 소스 탓이 아니라 도구가 못 푼 것이다 → 차단.
-        int pidUnknown = Sum(DbToDbExecutor.SkipKind.FkParentIdUnknown);
+        int pidUnknown = Sum(SkipKind.FkParentIdUnknown);
         g.Add("FK 부모ID 미상 스킵", pidUnknown.ToString(), "0", pidUnknown == 0, true,
               pidUnknown == 0 ? "" : "부모는 타겟에 있는데 RECORD_ID 를 되찾지 못해 자식이 빠집니다. " +
                                      "해당 부모 테이블에 DedupKeyColumns 를 지정하거나 ForceReimport 로 재구축하세요.");
 
-        int cast = Sum(DbToDbExecutor.SkipKind.TypeCast);
+        int cast = Sum(SkipKind.TypeCast);
         g.Add("타입 변환 실패 스킵", cast.ToString(), "0", cast == 0, true,
               cast == 0 ? "" : "Oracle 소스에서 자주 발생합니다 — 값 형식을 확인하세요.");
 
-        int undecl = Sum(DbToDbExecutor.SkipKind.FkUndeclared);
+        int undecl = Sum(SkipKind.FkUndeclared);
         g.Add("미선언 FK 스킵", undecl.ToString(), "0", undecl == 0, true,
               undecl == 0 ? "" : "MigrationPlan.ForeignKeys 에 FK 선언을 추가해야 합니다.");
 
@@ -478,9 +478,9 @@ public sealed class MigrationSession
         g.Add("dedup 대조 불가", dedupBad.ToString(), "0", dedupBad == 0, false,
               dedupBad == 0 ? "" : "키 값이 비어 대조를 못 한 행이 있습니다 — 재실행 시 중복 가능.");
 
-        int zero = Sum(DbToDbExecutor.SkipKind.FkZeroSentinel);
-        int notnull = Sum(DbToDbExecutor.SkipKind.NotNull);
-        int norule = Sum(DbToDbExecutor.SkipKind.NoRule) + Sum(DbToDbExecutor.SkipKind.RuleNotImplemented);
+        int zero = Sum(SkipKind.FkZeroSentinel);
+        int notnull = Sum(SkipKind.NotNull);
+        int norule = Sum(SkipKind.NoRule) + Sum(SkipKind.RuleNotImplemented);
         if (zero > 0) g.Add("0 센티넬 스킵", zero.ToString(), "0", false, false,
                             "타겟 부모에 RECORD_ID=0 행이 없어 '참조 없음'을 표현할 수 없습니다.");
         if (notnull > 0) g.Add("NOT NULL 값없음 스킵", notnull.ToString(), "0", false, false);
