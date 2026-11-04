@@ -158,29 +158,10 @@ public static class OdbcCatalog
 
         var sb = new System.Text.StringBuilder();
         sb.Append("[진단] 프로세스 ").Append(Bitness);
-        try
-        {
-            using var id = System.Security.Principal.WindowsIdentity.GetCurrent();
-            var pr = new System.Security.Principal.WindowsPrincipal(id);
-            bool admin = pr.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
-            sb.Append(" · 사용자 ").Append(id.Name);
-            if (admin) sb.Append(" · ⚠ 관리자 권한으로 실행 중 — 이 경우 '사용자 DSN'은 보이지 않습니다");
-        }
-        catch { }
+        AppendProcessIdentity(sb);
 
         var all = DataSources();
-        DbProviderKind? wantKind = null;
-
-        if (wanted.Length > 0)
-        {
-            var hit = all.FirstOrDefault(d => d.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase));
-            wantKind = hit?.GuessKind;
-            sb.Append("\n  · 찾는 DSN: '").Append(wanted).Append("' → ");
-            if (hit == null) sb.Append("이 프로세스에서 보이지 않음");
-            else if (!hit.UsableHere)
-                sb.Append($"{hit.Bitness} 로 등록됨 — 이 앱({Bitness})에서는 쓸 수 없음");
-            else sb.Append($"보임 ({hit.Scope}·{hit.Bitness}, {hit.Driver})");
-        }
+        DbProviderKind? wantKind = wanted.Length > 0 ? AppendWantedDsn(sb, all, wanted) : null;
 
         // [찾기:DSN대안] 그냥 전부 나열하면 사람이 고를 수 없다 — 쓸 수 있는 것만, 시스템 DSN 을 앞세워 권한다.
         //   시스템 DSN(HKLM)은 프로세스 권한과 무관하게 보이지만, 사용자 DSN(HKCU)은
@@ -215,6 +196,33 @@ public static class OdbcCatalog
         sb.Append("\n  · 또는 [DSN 없이 접속] 으로 드라이버를 직접 지정하거나, " +
                   "ODBC 데이터 원본 관리자(" + Bitness + ")에서 DSN 을 등록하세요.");
         return sb.ToString();
+    }
+
+    /// <summary>실행 계정과 관리자 여부(관리자로 돌면 사용자 DSN 이 안 보인다).</summary>
+    private static void AppendProcessIdentity(System.Text.StringBuilder sb)
+    {
+        try
+        {
+            using var id = System.Security.Principal.WindowsIdentity.GetCurrent();
+            var pr = new System.Security.Principal.WindowsPrincipal(id);
+            bool admin = pr.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+            sb.Append(" · 사용자 ").Append(id.Name);
+            if (admin) sb.Append(" · ⚠ 관리자 권한으로 실행 중 — 이 경우 '사용자 DSN'은 보이지 않습니다");
+        }
+        catch { }
+    }
+
+    /// <summary>찾는 DSN 이 이 프로세스에서 어떻게 보이는지 적는다.</summary>
+    /// <returns>그 DSN 의 추정 DB 종류(못 찾으면 null).</returns>
+    private static DbProviderKind? AppendWantedDsn(System.Text.StringBuilder sb, IReadOnlyList<OdbcDsn> all, string wanted)
+    {
+        var hit = all.FirstOrDefault(d => d.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase));
+        sb.Append("\n  · 찾는 DSN: '").Append(wanted).Append("' → ");
+        if (hit == null) sb.Append("이 프로세스에서 보이지 않음");
+        else if (!hit.UsableHere)
+            sb.Append($"{hit.Bitness} 로 등록됨 — 이 앱({Bitness})에서는 쓸 수 없음");
+        else sb.Append($"보임 ({hit.Scope}·{hit.Bitness}, {hit.Driver})");
+        return hit?.GuessKind;
     }
 
     // [찾기:다이렉트전환]

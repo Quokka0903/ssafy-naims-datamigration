@@ -41,7 +41,7 @@ namespace RawCollectMigrator.Features.DbToDb;
 public sealed class CryptoContext
 {
     public const string SymmetricKeyName = "symmetric_key_AASManager";
-    public const string CertificateName  = "certificate_manager";
+    public const string CertificateName = "certificate_manager";
 
     /// <summary>암호문 앞 16바이트에서 관측된 키 GUID. 이 값이면 우리 데이터를 풀 수 있는 키다.</summary>
     public const string ExpectedKeyGuid = "e2b93f00-8c4d-4a32-9822-2a27060fa4c8";

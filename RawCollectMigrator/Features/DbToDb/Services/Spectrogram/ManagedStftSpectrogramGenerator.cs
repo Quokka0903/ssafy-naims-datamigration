@@ -50,6 +50,13 @@ public sealed class ManagedStftSpectrogramGenerator : ISpectrogramGenerator
         if (frames <= 0)
             return new SpectrogramResult(Array.Empty<float>(), TargetBins, 0, 0f, endFreq, fps);
 
+        var flat = ComputeMagnitudes(audio, frames, frameSize, hop);
+        return new SpectrogramResult(flat, TargetBins, frames, 0f, endFreq, fps);
+    }
+
+    /// <summary>해밍 창 + FFT 로 프레임마다 앞쪽 TargetBins 개 크기 스펙트럼을 이어 붙인다(프레임 우선).</summary>
+    private static float[] ComputeMagnitudes(float[] audio, int frames, int frameSize, int hop)
+    {
         long total = (long)frames * TargetBins;
         if (total > int.MaxValue)
             throw new InvalidDataException("스펙트로그램이 너무 큽니다(프레임 × 빈 수가 한도 초과).");
@@ -73,8 +80,7 @@ public sealed class ManagedStftSpectrogramGenerator : ISpectrogramGenerator
             for (int j = 0; j < TargetBins; j++)
                 flat[dst + j] = (float)Math.Sqrt(re[j] * re[j] + im[j] * im[j]);
         }
-
-        return new SpectrogramResult(flat, TargetBins, frames, 0f, endFreq, fps);
+        return flat;
     }
 
     private static double[] BuildHammingWindow(int n)

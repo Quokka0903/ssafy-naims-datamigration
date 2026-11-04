@@ -84,43 +84,8 @@ public static class SessionResultLoader
 
             var rep = new MigrationReport { DryRun = GetBool(root, "dryRun") };
 
-            // 표별 집계
-            var byTable = new Dictionary<string, TableResult>(StringComparer.OrdinalIgnoreCase);
-            if (root.TryGetProperty("tables", out var tables) && tables.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var t in tables.EnumerateArray())
-                {
-                    var r = new TableResult
-                    {
-                        Source = GetStr(t, "source"),
-                        Target = GetStr(t, "target"),
-                        SourceRows = GetInt(t, "sourceRows"),
-                    };
-                    r.Inserted = GetInt(t, "inserted");
-                    r.Reused = GetInt(t, "reused");
-                    r.Skipped = GetInt(t, "skipped");
-                    r.DerivedChildren = GetInt(t, "derivedChildren");
-                    if (t.TryGetProperty("skipReasons", out var sr) && sr.ValueKind == JsonValueKind.Object)
-                        foreach (var kv in sr.EnumerateObject())
-                            r.SkipReasons[kv.Name] = kv.Value.TryGetInt32(out var n) ? n : 0;
-                    rep.Tables.Add(r);
-                    byTable[r.Source] = r;
-                }
-            }
-
-            // 레코드 짝 — 소스 PK 컬럼명도 여기서 되살린다(표에는 없다).
-            if (root.TryGetProperty("pairs", out var pairs) && pairs.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var p in pairs.EnumerateArray())
-                {
-                    string src = GetStr(p, "sourceTable");
-                    if (!byTable.TryGetValue(src, out var tr)) continue;
-                    if (tr.SourcePk.Length == 0) tr.SourcePk = GetStr(p, "sourcePkColumn");
-                    long s = GetLong(p, "sourcePk"), g = GetLong(p, "targetRecordId");
-                    if (s > 0) tr.IdPairs.Add((s, g));
-                    if (GetStr(p, "kind") == "재사용" && s > 0) tr.ReusedSourcePks.Add(s);
-                }
-            }
+            var byTable = ReadTables(root, rep);
+            ReadPairs(root, byTable);
 
             if (rep.Tables.Count == 0)
             {
@@ -133,6 +98,53 @@ public static class SessionResultLoader
         {
             error = "읽기 실패: " + ex.Message;
             return null;
+        }
+    }
+
+    /// <summary>표별 집계를 되살린다.</summary>
+    private static Dictionary<string, TableResult> ReadTables(JsonElement root, MigrationReport rep)
+    {
+        // 표별 집계
+        var byTable = new Dictionary<string, TableResult>(StringComparer.OrdinalIgnoreCase);
+        if (root.TryGetProperty("tables", out var tables) && tables.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var t in tables.EnumerateArray())
+            {
+                var r = new TableResult
+                {
+                    Source = GetStr(t, "source"),
+                    Target = GetStr(t, "target"),
+                    SourceRows = GetInt(t, "sourceRows"),
+                };
+                r.Inserted = GetInt(t, "inserted");
+                r.Reused = GetInt(t, "reused");
+                r.Skipped = GetInt(t, "skipped");
+                r.DerivedChildren = GetInt(t, "derivedChildren");
+                if (t.TryGetProperty("skipReasons", out var sr) && sr.ValueKind == JsonValueKind.Object)
+                    foreach (var kv in sr.EnumerateObject())
+                        r.SkipReasons[kv.Name] = kv.Value.TryGetInt32(out var n) ? n : 0;
+                rep.Tables.Add(r);
+                byTable[r.Source] = r;
+            }
+        }
+        return byTable;
+    }
+
+    /// <summary>레코드 짝 — 소스 PK 컬럼명도 여기서 되살린다(표에는 없다).</summary>
+    private static void ReadPairs(JsonElement root, Dictionary<string, TableResult> byTable)
+    {
+        // 레코드 짝 — 소스 PK 컬럼명도 여기서 되살린다(표에는 없다).
+        if (root.TryGetProperty("pairs", out var pairs) && pairs.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var p in pairs.EnumerateArray())
+            {
+                string src = GetStr(p, "sourceTable");
+                if (!byTable.TryGetValue(src, out var tr)) continue;
+                if (tr.SourcePk.Length == 0) tr.SourcePk = GetStr(p, "sourcePkColumn");
+                long s = GetLong(p, "sourcePk"), g = GetLong(p, "targetRecordId");
+                if (s > 0) tr.IdPairs.Add((s, g));
+                if (GetStr(p, "kind") == "재사용" && s > 0) tr.ReusedSourcePks.Add(s);
+            }
         }
     }
 

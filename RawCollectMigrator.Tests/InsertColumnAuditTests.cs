@@ -221,56 +221,72 @@ VALUES ( @ev, @len, @x, @y, @dt, @fc, @sf, @ef, @cf, @bw, @isTraining );";
             }
 
             var colIndex = tcols.ToDictionary(c => c.Column, StringComparer.OrdinalIgnoreCase);
-            var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            for (int i = 0; i < st.Columns.Count; i++)
-            {
-                string name = st.Columns[i];
-                var hole = Regex.Match(name, @"^\{(\w+)\}$");
-                if (hole.Success)
-                {
-                    if (!Holes.TryGetValue(hole.Groups[1].Value, out var h))
-                    {
-                        bad.Add($"{at} {st.Table}: 모르는 보간 {name} — InsertColumnAuditTests.Holes 에 등록하세요.");
-                        continue;
-                    }
-                    name = profile.ResolveColumn(h.Table, h.SourceColumn);
-                }
-                listed.Add(name);
-
-                // (A)
-                if (!colIndex.TryGetValue(name, out var col))
-                {
-                    bad.Add($"{at} {st.Table}.{name}: 타겟에 없는 열입니다(개명·삭제 확인).");
-                    continue;
-                }
-
-                // (C)
-                string val = st.Values[i];
-                bool isLiteral = NumericLiteral.IsMatch(val) || (val.StartsWith('\'') && val.EndsWith('\''));
-                bool hasRule = MigrationRules.ValueTransform(st.Table, name) != null
-                               || MigrationRules.EnumDomain(st.Table, name) != null;
-                if (isLiteral && hasRule)
-                    bad.Add($"{at} {st.Table}.{name}: 규칙이 있는 열에 리터럴 {val} — 세대·규격 값은 TargetProfile 을 거쳐야 합니다.");
-                else if (val == "0" && enumNames.Contains(name) && IntTypes.Contains(col.Type))
-                    bad.Add($"{at} {st.Table}.{name}: enum 열에 리터럴 0 — S1 이후 0 은 결함 표식입니다.");
-            }
-
-            foreach (var c in tcols)
-            {
-                if (c.Identity || c.Computed || listed.Contains(c.Column)) continue;
-
-                // (B)
-                if (c.Default != null && enumNames.Contains(c.Column) && IntTypes.Contains(c.Type))
-                    bad.Add($"{at} {st.Table}.{c.Column}: DEFAULT {c.Default} 인 enum 열이 INSERT 에서 빠졌습니다 — " +
-                            "값을 명시하지 않으면 그 DEFAULT 가 들어갑니다(S1 이후 0 = 결함).");
-                // (D)
-                else if (!c.Nullable && c.Default == null)
-                    bad.Add($"{at} {st.Table}.{c.Column}: NOT NULL · DEFAULT 없음인데 INSERT 에서 빠졌습니다 — 실행 시 실패합니다.");
-            }
+            var listed = AuditListedColumns(st, at, colIndex, enumNames, profile, bad);
+            AuditOmittedColumns(st, at, tcols, listed, enumNames, bad);
         }
         return bad;
     }
+
+    /// <summary>(A) 열 존재 · (C) 규칙 열 리터럴 · enum 리터럴 0. 실제로 적힌 열 이름을 돌려준다(보간 해석 후).</summary>
+    private static HashSet<string> AuditListedColumns(
+        InsertStmt st, string at, Dictionary<string, SchemaCol> colIndex, HashSet<string> enumNames,
+        TargetProfile profile, List<string> bad)
+    {
+        var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < st.Columns.Count; i++)
+        {
+            string name = st.Columns[i];
+            var hole = Regex.Match(name, @"^\{(\w+)\}$");
+            if (hole.Success)
+            {
+                if (!Holes.TryGetValue(hole.Groups[1].Value, out var h))
+                {
+                    bad.Add($"{at} {st.Table}: 모르는 보간 {name} — InsertColumnAuditTests.Holes 에 등록하세요.");
+                    continue;
+                }
+                name = profile.ResolveColumn(h.Table, h.SourceColumn);
+            }
+            listed.Add(name);
+
+            // (A)
+            if (!colIndex.TryGetValue(name, out var col))
+            {
+                bad.Add($"{at} {st.Table}.{name}: 타겟에 없는 열입니다(개명·삭제 확인).");
+                continue;
+            }
+
+            // (C)
+            string val = st.Values[i];
+            bool isLiteral = NumericLiteral.IsMatch(val) || (val.StartsWith('\'') && val.EndsWith('\''));
+            bool hasRule = MigrationRules.ValueTransform(st.Table, name) != null
+                           || MigrationRules.EnumDomain(st.Table, name) != null;
+            if (isLiteral && hasRule)
+                bad.Add($"{at} {st.Table}.{name}: 규칙이 있는 열에 리터럴 {val} — 세대·규격 값은 TargetProfile 을 거쳐야 합니다.");
+            else if (val == "0" && enumNames.Contains(name) && IntTypes.Contains(col.Type))
+                bad.Add($"{at} {st.Table}.{name}: enum 열에 리터럴 0 — S1 이후 0 은 결함 표식입니다.");
+        }
+        return listed;
+    }
+
+    /// <summary>(B) DEFAULT 있는 enum 열 누락 · (D) NOT NULL · DEFAULT 없음 열 누락.</summary>
+    private static void AuditOmittedColumns(
+        InsertStmt st, string at, List<SchemaCol> tcols, HashSet<string> listed, HashSet<string> enumNames,
+        List<string> bad)
+    {
+        foreach (var c in tcols)
+        {
+            if (c.Identity || c.Computed || listed.Contains(c.Column)) continue;
+
+            // (B)
+            if (c.Default != null && enumNames.Contains(c.Column) && IntTypes.Contains(c.Type))
+                bad.Add($"{at} {st.Table}.{c.Column}: DEFAULT {c.Default} 인 enum 열이 INSERT 에서 빠졌습니다 — " +
+                        "값을 명시하지 않으면 그 DEFAULT 가 들어갑니다(S1 이후 0 = 결함).");
+            // (D)
+            else if (!c.Nullable && c.Default == null)
+                bad.Add($"{at} {st.Table}.{c.Column}: NOT NULL · DEFAULT 없음인데 INSERT 에서 빠졌습니다 — 실행 시 실패합니다.");
+        }
+    }
+
 
     // ── 읽기 ──────────────────────────────────────────────────────
 
