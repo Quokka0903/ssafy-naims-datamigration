@@ -74,143 +74,160 @@ public static class MappingExporter
         foreach (var plan in plans)
         {
             ct.ThrowIfCancellationRequested();
-
-            var cat = MigrationRules.Model.Plan
-                .FirstOrDefault(p => p.Source.Equals(plan.SourceTable, StringComparison.OrdinalIgnoreCase))
-                ?.Category ?? "";
-
-            var t = new SchemaMapTable
-            {
-                SourceTable = plan.SourceTable,
-                TargetTable = plan.TargetTable,
-                Category = cat,
-                Level = plan.Level,
-            };
-            result.Tables.Add(t);
-
-            // 타겟 미확정은 그 자체로 게이트 차단 사유다.
-            if (plan.TargetTable.StartsWith('('))
-            {
-                var msg = $"{plan.SourceTable}: 타겟 테이블 미확정 — {plan.TargetTable}";
-                t.Problems.Add(msg);
-                result.Problems.Add(msg);
-                continue;
-            }
-
-            List<ColumnInfo> srcCols;
-            try
-            {
-                srcCols = await TableInspector.GetColumnsAsync(
-                    opt.SourceKind, opt.SourceMode, opt.SourceConnStr, plan.SourceTable, ct);
-            }
-            catch (Exception ex)
-            {
-                var msg = $"{plan.SourceTable}: 소스 컬럼 조회 실패 — {ex.Message}";
-                t.Problems.Add(msg); result.Problems.Add(msg);
-                continue;
-            }
-
-            if (srcCols.Count == 0)
-            {
-                var msg = $"{plan.SourceTable}: 소스 테이블이 없거나 컬럼을 읽지 못함";
-                t.Problems.Add(msg); result.Problems.Add(msg);
-                continue;
-            }
-
-            var tgtCols = tgt.Columns(plan.TargetTable);
-            if (tgtCols.Count == 0)
-            {
-                var msg = $"{plan.TargetTable}: 타겟 스키마 없음";
-                t.Problems.Add(msg); result.Problems.Add(msg);
-                continue;
-            }
-
-            // 플랜의 PK/FK 컬럼이 실제 소스에 있는지 — 실행 중이 아니라 여기서 먼저 잡는다.
-            var srcNames = new HashSet<string>(srcCols.Select(c => c.Name), StringComparer.OrdinalIgnoreCase);
-            if (!srcNames.Contains(plan.SourcePk))
-            {
-                var msg = $"{plan.SourceTable}: 플랜 PK '{plan.SourcePk}' 가 소스에 없음";
-                t.Problems.Add(msg); result.Problems.Add(msg);
-            }
-            foreach (var fk in plan.ForeignKeys)
-            {
-                if (!srcNames.Contains(fk.SourceColumn))
-                {
-                    var msg = $"{plan.SourceTable}: 플랜 FK 컬럼 '{fk.SourceColumn}'(→{fk.ParentSourceTable}) 가 소스에 없음";
-                    t.Problems.Add(msg); result.Problems.Add(msg);
-                }
-            }
-            // dedup 키가 타겟에 없으면 재실행 중복 위험 — 실행기와 같은 판정을 미리 알린다.
-            var tgtNames = new HashSet<string>(tgtCols.Select(c => c.Name), StringComparer.OrdinalIgnoreCase);
-            foreach (var k in plan.DedupKeyColumns.Where(k => !tgtNames.Contains(k)))
-            {
-                var msg = $"{plan.TargetTable}: dedup 키 '{k}' 가 타겟에 없음 — 복합키 멱등 비활성(재실행 중복 위험)";
-                t.Problems.Add(msg); result.Problems.Add(msg);
-            }
-
-            var tgtAsInfo = tgtCols.Select((c, i) => new ColumnInfo
-            {
-                Name = c.Name, DataType = c.DataType, MaxLength = c.MaxLength, Ordinal = i,
-                Nullable = c.IsNullable ? "YES" : "NO",
-            }).ToList();
-
-            var mappings = ColumnMapper.Build(srcCols, tgtAsInfo, plan.SourceTable, plan.TargetTable);
-            var fkByTarget = plan.ForeignKeys.ToDictionary(f => f.TargetColumn, StringComparer.OrdinalIgnoreCase);
-            var dedup = new HashSet<string>(plan.DedupKeyColumns, StringComparer.OrdinalIgnoreCase);
-
-            foreach (var m in mappings)
-            {
-                var cr = m.TargetName.Length > 0
-                    ? MigrationRules.ColumnRule(plan.TargetTable, m.TargetName) : null;
-
-                var flags = new List<string>();
-                if (m.TargetName.Length > 0 && fkByTarget.ContainsKey(m.TargetName)) flags.Add("FK");
-                if (m.TargetName.Length > 0 && MigrationRules.IsHidden(plan.TargetTable, m.TargetName)) flags.Add("숨김");
-                if (m.TargetName.Length > 0 && MigrationRules.FixedDefault(plan.TargetTable, m.TargetName) != null) flags.Add("고정값");
-                if (m.TargetName.Length > 0 && dedup.Contains(m.TargetName)) flags.Add("dedup키");
-                if (m.SourceName.Length > 0 &&
-                    CryptoContext.IsEncrypted(opt.SourceKind, plan.SourceTable, m.SourceName)) flags.Add("암호화");
-                if (m.SourceName.Equals(plan.SourcePk, StringComparison.OrdinalIgnoreCase)) flags.Add("소스PK");
-                if (plan.Reuse == ReusePolicy.ReuseByNaturalKey &&
-                    m.SourceName.Equals(plan.SourceKeyColumn, StringComparison.OrdinalIgnoreCase)) flags.Add("자연키");
-
-                result.Rows.Add(new SchemaMapRow
-                {
-                    SourceTable = plan.SourceTable,
-                    SourceColumn = m.SourceName,
-                    SourceType = m.SourceType,
-                    TargetTable = plan.TargetTable,
-                    TargetColumn = m.TargetName,
-                    TargetType = m.TargetType,
-                    Status = m.StatusText,
-                    Rule = cr?.Rule ?? m.Rule,
-                    Verdict = cr?.Verdict ?? "",
-                    Note = cr?.Note ?? m.Note,
-                    Flags = string.Join("+", flags),
-                });
-
-                switch (m.Status)
-                {
-                    case MappingStatus.Exact: t.Exact++; break;
-                    case MappingStatus.Renamed: t.Renamed++; break;
-                    case MappingStatus.SourceOnly: t.SourceOnly++; break;
-                    case MappingStatus.TargetOnly: t.TargetOnly++; break;
-                }
-            }
-
-            // 행수(대조용). 실패해도 매핑 산출은 계속한다.
-            t.SourceRows = await TableInspector.TryGetRowCountAsync(
-                opt.SourceKind, opt.SourceMode, opt.SourceConnStr, plan.SourceTable, ct);
-            t.TargetRows = await TableInspector.TryGetRowCountAsync(
-                DbProviderKind.MsSql, DbConnectionMode.Direct, opt.TargetConnStr, plan.TargetTable, ct);
-
-            say($"  · {plan.SourceTable} → {plan.TargetTable} : 매핑 {t.Exact + t.Renamed} " +
-                $"(일치 {t.Exact}/이름변경 {t.Renamed}) · 소스에만 {t.SourceOnly} · 타겟에만 {t.TargetOnly}" +
-                $" · 소스 {t.SourceRows?.ToString("N0") ?? "?"}행 / 타겟 {t.TargetRows?.ToString("N0") ?? "?"}행");
+            await BuildTableAsync(opt, plan, tgt, result, say, ct);
         }
 
         say($"매핑 리스트 완료 — 컬럼 {result.TotalRows}행 / 문제 {result.Problems.Count}건");
         return result;
+    }
+
+    /// <summary>테이블 하나의 매핑 행 · 집계 · 문제를 결과에 더한다.</summary>
+    private static async Task BuildTableAsync(
+        DbToDbOptions opt, TablePlan plan, TargetSchema tgt, SchemaMapResult result, Action<string> say,
+        CancellationToken ct)
+    {
+        var cat = MigrationRules.Model.Plan
+            .FirstOrDefault(p => p.Source.Equals(plan.SourceTable, StringComparison.OrdinalIgnoreCase))
+            ?.Category ?? "";
+
+        var t = new SchemaMapTable
+        {
+            SourceTable = plan.SourceTable,
+            TargetTable = plan.TargetTable,
+            Category = cat,
+            Level = plan.Level,
+        };
+        result.Tables.Add(t);
+        void Problem(string msg) { t.Problems.Add(msg); result.Problems.Add(msg); }
+
+        // 타겟 미확정은 그 자체로 게이트 차단 사유다.
+        if (plan.TargetTable.StartsWith('('))
+        {
+            Problem($"{plan.SourceTable}: 타겟 테이블 미확정 — {plan.TargetTable}");
+            return;
+        }
+
+        List<ColumnInfo> srcCols;
+        try
+        {
+            srcCols = await TableInspector.GetColumnsAsync(
+                opt.SourceKind, opt.SourceMode, opt.SourceConnStr, plan.SourceTable, ct);
+        }
+        catch (Exception ex)
+        {
+            Problem($"{plan.SourceTable}: 소스 컬럼 조회 실패 — {ex.Message}");
+            return;
+        }
+
+        if (srcCols.Count == 0)
+        {
+            Problem($"{plan.SourceTable}: 소스 테이블이 없거나 컬럼을 읽지 못함");
+            return;
+        }
+
+        var tgtCols = tgt.Columns(plan.TargetTable);
+        if (tgtCols.Count == 0)
+        {
+            Problem($"{plan.TargetTable}: 타겟 스키마 없음");
+            return;
+        }
+
+        foreach (var msg in PlanColumnProblems(plan, srcCols, tgtCols)) Problem(msg);
+        AddMappingRows(opt, plan, srcCols, tgtCols, t, result);
+
+        // 행수(대조용). 실패해도 매핑 산출은 계속한다.
+        t.SourceRows = await TableInspector.TryGetRowCountAsync(
+            opt.SourceKind, opt.SourceMode, opt.SourceConnStr, plan.SourceTable, ct);
+        t.TargetRows = await TableInspector.TryGetRowCountAsync(
+            DbProviderKind.MsSql, DbConnectionMode.Direct, opt.TargetConnStr, plan.TargetTable, ct);
+
+        say($"  · {plan.SourceTable} → {plan.TargetTable} : 매핑 {t.Exact + t.Renamed} " +
+            $"(일치 {t.Exact}/이름변경 {t.Renamed}) · 소스에만 {t.SourceOnly} · 타겟에만 {t.TargetOnly}" +
+            $" · 소스 {t.SourceRows?.ToString("N0") ?? "?"}행 / 타겟 {t.TargetRows?.ToString("N0") ?? "?"}행");
+    }
+
+    /// <summary>
+    /// 플랜의 PK/FK 컬럼이 실제 소스에 있는지 — 실행 중이 아니라 여기서 먼저 잡는다.
+    /// dedup 키가 타겟에 없으면 재실행 중복 위험 — 실행기와 같은 판정을 미리 알린다.
+    /// </summary>
+    private static IEnumerable<string> PlanColumnProblems(
+        TablePlan plan, List<ColumnInfo> srcCols, IReadOnlyList<TargetColumn> tgtCols)
+    {
+        var srcNames = new HashSet<string>(srcCols.Select(c => c.Name), StringComparer.OrdinalIgnoreCase);
+        if (!srcNames.Contains(plan.SourcePk))
+            yield return $"{plan.SourceTable}: 플랜 PK '{plan.SourcePk}' 가 소스에 없음";
+        foreach (var fk in plan.ForeignKeys.Where(fk => !srcNames.Contains(fk.SourceColumn)))
+            yield return $"{plan.SourceTable}: 플랜 FK 컬럼 '{fk.SourceColumn}'(→{fk.ParentSourceTable}) 가 소스에 없음";
+
+        var tgtNames = new HashSet<string>(tgtCols.Select(c => c.Name), StringComparer.OrdinalIgnoreCase);
+        foreach (var k in plan.DedupKeyColumns.Where(k => !tgtNames.Contains(k)))
+            yield return $"{plan.TargetTable}: dedup 키 '{k}' 가 타겟에 없음 — 복합키 멱등 비활성(재실행 중복 위험)";
+    }
+
+    /// <summary>실행기와 같은 컬럼 대응으로 매핑 행을 만들고 상태별로 센다.</summary>
+    private static void AddMappingRows(
+        DbToDbOptions opt, TablePlan plan, List<ColumnInfo> srcCols, IReadOnlyList<TargetColumn> tgtCols,
+        SchemaMapTable t, SchemaMapResult result)
+    {
+        var tgtAsInfo = tgtCols.Select((c, i) => new ColumnInfo
+        {
+            Name = c.Name, DataType = c.DataType, MaxLength = c.MaxLength, Ordinal = i,
+            Nullable = c.IsNullable ? "YES" : "NO",
+        }).ToList();
+
+        var mappings = ColumnMapper.Build(srcCols, tgtAsInfo, plan.SourceTable, plan.TargetTable);
+        var fkByTarget = plan.ForeignKeys.ToDictionary(f => f.TargetColumn, StringComparer.OrdinalIgnoreCase);
+        var dedup = new HashSet<string>(plan.DedupKeyColumns, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var m in mappings)
+        {
+            var cr = m.TargetName.Length > 0
+                ? MigrationRules.ColumnRule(plan.TargetTable, m.TargetName) : null;
+
+            result.Rows.Add(new SchemaMapRow
+            {
+                SourceTable = plan.SourceTable,
+                SourceColumn = m.SourceName,
+                SourceType = m.SourceType,
+                TargetTable = plan.TargetTable,
+                TargetColumn = m.TargetName,
+                TargetType = m.TargetType,
+                Status = m.StatusText,
+                Rule = cr?.Rule ?? m.Rule,
+                Verdict = cr?.Verdict ?? "",
+                Note = cr?.Note ?? m.Note,
+                Flags = string.Join("+", FlagsFor(opt, plan, m, fkByTarget, dedup)),
+            });
+
+            switch (m.Status)
+            {
+                case MappingStatus.Exact: t.Exact++; break;
+                case MappingStatus.Renamed: t.Renamed++; break;
+                case MappingStatus.SourceOnly: t.SourceOnly++; break;
+                case MappingStatus.TargetOnly: t.TargetOnly++; break;
+            }
+        }
+    }
+
+    /// <summary>매핑 행의 표식(FK · 숨김 · 고정값 · dedup키 · 암호화 · 소스PK · 자연키).</summary>
+    private static List<string> FlagsFor(
+        DbToDbOptions opt, TablePlan plan, ColumnMapping m,
+        Dictionary<string, ForeignKeyLink> fkByTarget, HashSet<string> dedup)
+    {
+        var flags = new List<string>();
+        if (m.TargetName.Length > 0)
+        {
+            if (fkByTarget.ContainsKey(m.TargetName)) flags.Add("FK");
+            if (MigrationRules.IsHidden(plan.TargetTable, m.TargetName)) flags.Add("숨김");
+            if (MigrationRules.FixedDefault(plan.TargetTable, m.TargetName) != null) flags.Add("고정값");
+            if (dedup.Contains(m.TargetName)) flags.Add("dedup키");
+        }
+        if (m.SourceName.Length > 0 &&
+            CryptoContext.IsEncrypted(opt.SourceKind, plan.SourceTable, m.SourceName)) flags.Add("암호화");
+        if (m.SourceName.Equals(plan.SourcePk, StringComparison.OrdinalIgnoreCase)) flags.Add("소스PK");
+        if (plan.Reuse == ReusePolicy.ReuseByNaturalKey &&
+            m.SourceName.Equals(plan.SourceKeyColumn, StringComparison.OrdinalIgnoreCase)) flags.Add("자연키");
+        return flags;
     }
 
     /// <summary>사전 매핑 리스트를 TSV + JSON 두 형식으로 쓴다.</summary>

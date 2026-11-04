@@ -26,7 +26,7 @@ namespace RawCollectMigrator.Features.DbToDb;
 /// 연결 점검 → 매핑 리스트 → DryRun → Trial → (사람 게이트) → Commit → 사후 검증까지
 /// 한 세션으로 묶어 실행하고, 모든 산출물을 하나의 세션 폴더에 남긴다.
 /// </summary>
-public sealed class MigrationSession
+public sealed partial class MigrationSession
 {
     private readonly DbToDbOptions _base;
     private readonly SessionOptions _sopt;
@@ -189,18 +189,7 @@ public sealed class MigrationSession
 
         // ── 소스 지문 재확인 ──
         progress?.Report(new StageProgress(Stage.Commit, 6, TotalStages, "소스 변경 여부 재확인"));
-        _log("═══ [5/7] Commit 전 소스 지문 대조 ═══");
-        var now = await TakeFingerprintAsync(ct);
-        var diff = Fingerprint?.Diff(now) ?? new List<string>();
-        if (diff.Count > 0)
-        {
-            _log("‼ 소스가 Trial 이후 변경되었습니다 — 커밋을 중단합니다:");
-            foreach (var d in diff.Take(20)) _log("    · " + d);
-            WriteText("05_aborted_fingerprint.txt",
-                "Trial 이후 소스 변경으로 커밋 중단\n\n" + string.Join("\n", diff));
-            return false;
-        }
-        _log($"  ✓ 소스 지문 일치 ({Fingerprint?.Tables.Count ?? 0}개 테이블)");
+        if (!await SourceUnchangedSinceTrialAsync(ct)) return false;
 
         // ── [5] Commit ──
         progress?.Report(new StageProgress(Stage.Commit, 6, TotalStages, "실제 이관 (커밋)"));
@@ -208,19 +197,7 @@ public sealed class MigrationSession
         _log($"  승인자: {approver}");
         CommitReport = await new DbToDbExecutor(_base.CloneWith(RunMode.Commit), _log).RunAsync(ct);
         WriteJson("05_commit.json", Summarize(CommitReport, null));
-
-        // 승인 기록 — 감사 추적
-        WriteJson("04_gate_approval.json", new
-        {
-            approver,
-            approvedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-            gatePassed = G4?.Pass ?? false,
-            blockedChecks = G4?.Checks.Where(c => !c.Pass && c.Blocking).Select(c => c.Name).ToList()
-                            ?? new List<string>(),
-            warnedChecks = G4?.Checks.Where(c => !c.Pass && !c.Blocking).Select(c => c.Name).ToList()
-                           ?? new List<string>(),
-            target = MaskConn(_base.TargetConnStr),
-        });
+        WriteApproval(approver);
 
         // ── [6] 검증 + 레코드 매핑 ──
         progress?.Report(new StageProgress(Stage.Verify, 7, TotalStages, "사후 검증 + 레코드 매핑 리스트"));
@@ -239,270 +216,38 @@ public sealed class MigrationSession
         return true;
     }
 
-    // ════════════════════════════════════════════════════════════
-    //  게이트 채점
-    // ════════════════════════════════════════════════════════════
-
-    /// <summary>G1 — 연결·복호화·파일망. 하나라도 막히면 이후 단계가 무의미하다.</summary>
-    private static GateScore ScoreG1(PreflightReport p)
+    /// <summary>Commit 직전 소스 지문을 다시 찍어 Trial 시점과 대조한다. 다르면 중단 사유를 남기고 false.</summary>
+    private async Task<bool> SourceUnchangedSinceTrialAsync(CancellationToken ct)
     {
-        var g = new GateScore { Name = "G1 연결 점검" };
-        g.Add("소스 연결", p.SourceOk ? "성공" : "실패", "성공", p.SourceOk, true, p.SourceMsg);
-        g.Add("타겟 연결", p.TargetOk ? "성공" : "실패", "성공", p.TargetOk, true, p.TargetMsg);
-        g.Add("이름 복호화", p.CanDecrypt ? $"가능({p.DecryptMode})" : $"불가({p.DecryptMode})", "가능",
-              p.CanDecrypt, true,
-              p.CanDecrypt ? p.DecryptMsg
-                           : "복호화 불가 시 암호화 테이블이 전량 차단됩니다. " +
-                             "이미 평문으로 dump 된 소스라면 [복호화 불러오기]를 꺼서 원문 그대로 이관하세요.");
-
-        int badRoots = p.Roots.Count(r => !r.Ok);
-        g.Add("파일 루트 접근", badRoots == 0 ? $"{p.Roots.Count}곳 정상" : $"{badRoots}곳 실패", "전부 정상",
-              badRoots == 0, true,
-              badRoots == 0 ? "" : "스니펫·영상 파일을 읽을 수 없으면 blob 컬럼이 비어 이관됩니다.");
-
-        int failedProbe = p.Snippets.Count(s => s.Referenced < 0);
-        g.Add("스니펫 참조 조회", failedProbe == 0 ? "정상" : $"{failedProbe}개 테이블 조회 실패", "정상",
-              failedProbe == 0, true,
-              failedProbe == 0 ? "" : "조회 실패를 '참조 0건 통과'로 오판하지 않도록 차단합니다.");
-
-        foreach (var s in p.Snippets.Where(s => s.Referenced > 0))
+        _log("═══ [5/7] Commit 전 소스 지문 대조 ═══");
+        var now = await TakeFingerprintAsync(ct);
+        var diff = Fingerprint?.Diff(now) ?? new List<string>();
+        if (diff.Count > 0)
         {
-            double rate = (double)s.Found / s.Referenced;
-            g.Add($"파일 확보율 {s.Table}", $"{s.Found}/{s.Referenced} ({rate:P0})", "> 0",
-                  s.Found > 0, false,
-                  s.Found == 0 ? "참조 파일을 하나도 못 찾았습니다 — 루트 경로를 확인하세요." : "");
+            _log("‼ 소스가 Trial 이후 변경되었습니다 — 커밋을 중단합니다:");
+            foreach (var d in diff.Take(20)) _log("    · " + d);
+            WriteText("05_aborted_fingerprint.txt",
+                "Trial 이후 소스 변경으로 커밋 중단\n\n" + string.Join("\n", diff));
+            return false;
         }
-        return g;
+        _log($"  ✓ 소스 지문 일치 ({Fingerprint?.Tables.Count ?? 0}개 테이블)");
+        return true;
     }
 
-    /// <summary>dedup 키 검사 결과를 표로 남긴다(검증 산출물).</summary>
-    private static string BuildKeyAuditTsv(List<DedupKeyAudit.KeyAudit> keys)
+    /// <summary>승인 기록 — 감사 추적.</summary>
+    private void WriteApproval(string approver)
     {
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine(string.Join("\t", "소스테이블", "방식", "대조행", "고유조합", "유실예상", "제외행", "판정", "키컬럼", "비고"));
-        foreach (var k in keys)
-            sb.AppendLine(string.Join("\t", k.SourceTable, k.Kind, k.Rows, k.Combos, k.Collapse,
-                                      k.Skipped, k.Verdict, string.Join(", ", k.Columns), k.Error ?? ""));
-        return sb.ToString();
-    }
-
-    /// <summary>G2 — 매핑. 타겟 미확정·플랜 오류·dedup 키 붕괴는 차단, 미결 규칙은 경고.</summary>
-    private static GateScore ScoreG2(SchemaMapResult m, List<DedupKeyAudit.KeyAudit> keys)
-    {
-        var g = new GateScore { Name = "G2 매핑 리스트" };
-
-        // [NAIMS-ISSUE:DEDUP-KEY-VERIFY] 키가 고유하지 않으면 그 차이만큼 행이 사라진다.
-        //   실측 TR_FRAME 495행 → 3행(492 유실)이 "재사용 492건" 으로 위장됐다.
-        //   이건 자료 문제가 아니라 계획 오류라 반드시 막는다.
-        var collapsing = keys.Where(k => k.Collapse > 0).ToList();
-        long lost = collapsing.Sum(k => k.Collapse);
-        g.Add("dedup 키 붕괴", collapsing.Count == 0 ? "0" : $"{collapsing.Count}개 표 / {lost:N0}행",
-              "0", collapsing.Count == 0, true,
-              collapsing.Count == 0 ? ""
-              : "키가 고유하지 않아 그만큼 행이 사라집니다(스킵이 아니라 '재사용' 으로 집계돼 뒤 게이트가 못 잡습니다). "
-                + string.Join(" / ", collapsing.Take(4).Select(k =>
-                    $"{k.SourceTable} {k.Rows:N0}→{k.Combos:N0} [{string.Join(",", k.Columns)}]"))
-                + " — MigrationPlan 의 DedupKeyColumns 를 고치거나 비우세요.");
-
-        var keyErrors = keys.Where(k => k.Error != null).ToList();
-        if (keyErrors.Count > 0)
-            g.Add("dedup 키 검사 실패", keyErrors.Count.ToString(), "0", false, true,
-                  string.Join(" / ", keyErrors.Take(3).Select(k => $"{k.SourceTable}: {k.Error}")));
-
-        g.Add("dedup 키 대조 제외행", keys.Sum(k => k.Skipped).ToString("N0"), "참고", true, false,
-              "키 값이 비어 대조에서 빠지는 행 수입니다 — 이 행들은 항상 INSERT 됩니다(재실행 시 중복 가능).");
-
-        g.Add("타겟 미확정 테이블", m.UndecidedTargets.ToString(), "0",
-              m.UndecidedTargets == 0, true, "타겟이 정해지지 않은 테이블은 이관할 수 없습니다.");
-
-        // dedup 키 부재는 재실행 중복 위험이라 사람이 반드시 봐야 한다.
-        int dedupProblems = m.Problems.Count(s => s.Contains("dedup 키"));
-        g.Add("dedup 키 부재", dedupProblems.ToString(), "0",
-              dedupProblems == 0, true,
-              dedupProblems == 0 ? "" : "복합키 멱등이 꺼져 재실행 시 중복 INSERT 가 발생합니다.");
-
-        int planProblems = m.Problems.Count(s => s.Contains("플랜"));
-        g.Add("플랜 컬럼 오류", planProblems.ToString(), "0",
-              planProblems == 0, true,
-              planProblems == 0 ? "" : "PK/FK 컬럼명이 실제 소스 스키마와 다릅니다 — MigrationPlan 을 교정하세요.");
-
-        int other = m.Problems.Count - dedupProblems - planProblems;
-        g.Add("기타 매핑 문제", other.ToString(), "0", other == 0, false);
-        g.Add("미결 판정 컬럼", m.Pending.ToString(), "0", m.Pending == 0, false,
-              "규칙이 '미결'인 컬럼은 NULL 이거나 행 스킵으로 처리됩니다.");
-        g.Add("소스에만 있는 컬럼", m.Unmapped.ToString(), "참고", true, false,
-              "타겟 대응이 없어 버려지는 컬럼 수입니다(정상일 수 있음).");
-        g.Add("매핑 컬럼 총수", m.TotalRows.ToString("N0"), "> 0", m.TotalRows > 0, true);
-        return g;
-    }
-
-    /// <summary>
-    /// G3 — DryRun. <b>집계(적재/재사용/건너뜀)는 보지 않는다</b>: DryRun 은 멱등 대조가 꺼져 있어
-    /// 실전과 다르다. 오류와 차단만 판정한다.
-    /// </summary>
-    private static GateScore ScoreG3(MigrationReport r)
-    {
-        var g = new GateScore { Name = "G3 DryRun" };
-        int blocked = r.Tables.Count(t => t.Blocked);
-        g.Add("차단 테이블", blocked.ToString(), "0", blocked == 0, true,
-              blocked == 0 ? "" : string.Join(", ", r.Tables.Where(t => t.Blocked).Select(t => t.Source)));
-
-        // [NAIMS-ISSUE:GATE-SEVERITY] 오류를 성격으로 나눈다.
-        //   · 코드·매핑 결함(타입변환·미선언FK·규칙없음·정체불명 예외) → 우리가 고쳐야 한다. 차단.
-        //   · 자료 문제(참조 파일 부재·소스 고아 FK) → 우리가 고칠 수 없다. 사람이 판단할 경고.
-        //   예전에는 둘을 합쳐 "오류 0" 을 차단 기준으로 썼는데, 파일 몇 건 없다고 700행 이관이
-        //   통째로 막혔다. 안전장치가 일을 막기만 하면 결국 꺼버리게 된다.
-        int Sum(string kind) => r.Tables.Sum(t => t.SkipReasons.TryGetValue(kind, out var n) ? n : 0);
-
-        int codeErrors = Sum(SkipKind.TypeCast)
-                       + Sum(SkipKind.FkUndeclared)
-                       + Sum(SkipKind.NoRule)
-                       + Sum(SkipKind.RuleNotImplemented)
-                       + Sum(SkipKind.Exception);
-        g.Add("코드·매핑 결함", codeErrors.ToString(), "0", codeErrors == 0, true,
-              codeErrors == 0 ? "" : "타입 변환·미선언 FK·규칙 없음·정체불명 예외 — 매핑 계획을 고쳐야 합니다.");
-
-        int missing = Sum(SkipKind.MissingFile);
-        if (missing > 0)
-            g.Add("참조 파일 부재", missing.ToString(), "0", false, false,
-                  "스니펫·영상 파일이 없어 해당 행을 건너뜁니다. 자료를 구해 오거나, " +
-                  "빠진 채로 진행할지 승인 단계에서 판단하세요.");
-
-        int fkMissing = Sum(SkipKind.FkParentMissing);
-        if (fkMissing > 0)
-            g.Add("FK 부모 미이관", fkMissing.ToString(), "0", false, false,
-                  "부모가 없어 자식이 빠집니다. 부모가 파일 부재로 스킵된 연쇄인지, " +
-                  "소스 자체의 고아 FK 인지 구분해 판단하세요(후자는 소스 데이터 문제).");
-
-        g.Add("소스 읽기", $"{r.Tables.Sum(t => t.SourceRows):N0}행", "> 0",
-              r.Tables.Sum(t => t.SourceRows) > 0, true);
-        g.Add("주의", "집계는 실전과 다름", "참고", true, false,
-              "DryRun 은 멱등 대조가 꺼져 있어 적재/재사용/건너뜀 수치를 신뢰하면 안 됩니다.");
-        return g;
-    }
-
-    /// <summary>G4 — Trial. 실제 INSERT 경로를 통과한 결과라 이것이 진짜 판정이다.</summary>
-    private GateScore ScoreG4(MigrationReport r)
-    {
-        var g = new GateScore { Name = "G4 Trial (실제 이관 승인 판정)" };
-
-        int blocked = r.Tables.Count(t => t.Blocked);
-        g.Add("차단 테이블", blocked.ToString(), "0", blocked == 0, true,
-              blocked == 0 ? "" : string.Join(", ", r.Tables.Where(t => t.Blocked).Select(t => t.Source)));
-
-        int Sum(string kind) => r.Tables.Sum(t => t.SkipReasons.TryGetValue(kind, out var n) ? n : 0);
-
-        // [NAIMS-ISSUE:GATE-ERROR-DOUBLECOUNT] r.TotalErrors 는 '독립된 오류 수'가 아니다.
-        //   행이 스킵될 때마다 그 사유가 Errors 에 표본으로도 쌓인다(테이블당 20건 상한).
-        //   그래서 예전에는 같은 사건을 아래에서 '경고'로 세고 여기서 다시 '차단'으로 셌다 —
-        //   실측 로그에서 "오류 58 → 차단" 인데 그 58 이 전부 파일부재·FK 스킵의 표본이었다.
-        //   안전장치가 자기 경고를 차단 사유로 되먹임하면 사람은 결국 그것을 꺼 버린다.
-        //   차단은 '우리가 고쳐야 하는 결함' 에만 건다. 총 오류 표본 수는 참고로만 보여 준다.
-        int codeErrors = Sum(SkipKind.TypeCast)
-                       + Sum(SkipKind.FkUndeclared)
-                       + Sum(SkipKind.NoRule)
-                       + Sum(SkipKind.RuleNotImplemented)
-                       + Sum(SkipKind.Exception);
-        g.Add("코드·매핑 결함", codeErrors.ToString(), "0", codeErrors == 0, true,
-              codeErrors == 0 ? "" : "타입변환·미선언FK·규칙없음·정체불명 예외 — 도구를 고쳐야 합니다.");
-        g.Add("오류 표본 수", r.TotalErrors.ToString(), "참고", true, false,
-              r.TotalErrors == 0 ? "" : "스킵 사유 표본을 포함한 수치입니다(테이블당 20건 상한) — 아래 사유별 건수를 보세요.");
-
-        // [NAIMS-ISSUE:GATE-SEVERITY] 자료 문제는 경고 — 우리가 코드로 고칠 수 없고,
-        //   "빠진 채로 갈지" 는 사람이 정할 문제다. 대신 건수를 정확히 보여 준다.
-        // [찾기:파일부재해결] 건수만 통보하지 않는다 — 어떻게 할지 <여기서 정할 수 있다> 고 말해 준다.
-        //   "파일이 없다" 는 아직 못 받아온 것일 수도, 폐기된 것일 수도 있는데 도구는 구별하지 못한다.
-        //   그래서 기본값(빈 값 적재)만 알리고 끝내면, 사람은 정할 수 있다는 사실조차 모른 채 넘어간다.
-        int emptyFilled = r.Tables.Sum(t => t.MissingFileRefs.Count);
-        int emptyFiles = r.Tables.SelectMany(t => t.MissingFileRefs)
-                                 .Select(m => m.FileName)
-                                 .Where(f => !string.IsNullOrWhiteSpace(f))
-                                 .Distinct(StringComparer.OrdinalIgnoreCase).Count();
-        if (emptyFilled > 0)
-            g.Add("파일 부재 → 빈 값 적재", emptyFilled.ToString(), "참고", true, false,
-                  $"파일 {emptyFiles}종이 없어 그램·원음·영상 blob 이 빈 채로 들어갑니다(행은 적재). " +
-                  "아직 못 받아온 파일이면 그대로 두고 나중에 전량 재구축하면 채워집니다. " +
-                  "폐기된 자료라 행째로 빼야 한다면 아래 [📁 파일 부재 해결] 에서 지금 정하세요.");
-
-        // 사람이 이미 판단한 것은 '고칠 것' 과 같은 칸에 세지 않는다.
-        // [찾기:충돌해결] 정할 것이 남아 있으면 알린다 — 차단은 아니다(기본 '유지' 도 유효한 선택이다).
-        int conflicts = r.Tables.Sum(t => t.Conflicts.Count);
-        if (conflicts > 0)
-            g.Add("멱등 충돌(값 다름)", conflicts.ToString(), "참고", true, false,
-                  "타겟에 이미 있고 값이 다른 행입니다. 그대로 두면 <유지>(종전 동작)이고, " +
-                  "소스에서 값을 바로잡았다면 아래 [♻ 멱등 충돌 해결] 에서 덮어쓰기를 고르세요.");
-
-        int overwritten = r.Tables.Sum(t => t.Overwritten);
-        if (overwritten > 0)
-            g.Add("사용자 결정: 덮어쓰기", overwritten.ToString(), "참고", true, false,
-                  "해결 창에서 정한 대로 기존 타겟 행을 갱신했습니다.");
-
-        int userDiscard = Sum(SkipKind.ManualDiscard);
-        if (userDiscard > 0)
-            g.Add("사용자 결정: 버림", userDiscard.ToString(), "참고", true, false,
-                  "해결 창에서 '버림' 으로 정한 행입니다 — 사고가 아니라 결정이라 차단하지 않습니다.");
-
-        int missing = Sum(SkipKind.MissingFile);
-        g.Add("참조 파일 부재 스킵", missing.ToString(), "0", missing == 0, false,
-              missing == 0 ? "" : "스니펫·영상 파일이 없어 그 행은 이관되지 않습니다. " +
-                                  "지금 진행하면 나중에 파일을 구해 재실행해야 합니다(멱등이라 안전).");
-
-        int fkMissing = Sum(SkipKind.FkParentMissing);
-        g.Add("FK 부모 미이관 스킵", fkMissing.ToString(), "0", fkMissing == 0, false,
-              fkMissing == 0 ? "" : "부모가 없어 자식이 빠집니다. 부모가 파일 부재로 스킵된 연쇄면 " +
-                                    "파일 확보 후 재실행으로 채워지고, 소스 자체의 고아 FK 면 채울 수 없습니다.");
-
-        // [NAIMS-ISSUE:REUSED-PARENT-NO-ID] 이건 소스 탓이 아니라 도구가 못 푼 것이다 → 차단.
-        int pidUnknown = Sum(SkipKind.FkParentIdUnknown);
-        g.Add("FK 부모ID 미상 스킵", pidUnknown.ToString(), "0", pidUnknown == 0, true,
-              pidUnknown == 0 ? "" : "부모는 타겟에 있는데 RECORD_ID 를 되찾지 못해 자식이 빠집니다. " +
-                                     "해당 부모 테이블에 DedupKeyColumns 를 지정하거나 ForceReimport 로 재구축하세요.");
-
-        int cast = Sum(SkipKind.TypeCast);
-        g.Add("타입 변환 실패 스킵", cast.ToString(), "0", cast == 0, true,
-              cast == 0 ? "" : "Oracle 소스에서 자주 발생합니다 — 값 형식을 확인하세요.");
-
-        int undecl = Sum(SkipKind.FkUndeclared);
-        g.Add("미선언 FK 스킵", undecl.ToString(), "0", undecl == 0, true,
-              undecl == 0 ? "" : "MigrationPlan.ForeignKeys 에 FK 선언을 추가해야 합니다.");
-
-        int partial = r.Tables.Sum(t => t.PartialSkipWarnings);
-        g.Add("부분 누락 의심", partial.ToString(), "0", partial == 0, true,
-              partial == 0 ? "" : "부모단위 스킵이 자식 일부를 영구 누락시킬 수 있습니다 — ForceReimport 재구축을 검토하세요.");
-
-        int dedupOff = r.Tables.Sum(t => t.DedupDisabledColumns);
-        g.Add("dedup 비활성 컬럼", dedupOff.ToString(), "0", dedupOff == 0, true,
-              dedupOff == 0 ? "" : "재실행 시 중복 INSERT 위험이 있습니다.");
-
-        int dedupBad = r.Tables.Sum(t => t.DedupUnusableWarnings);
-        g.Add("dedup 대조 불가", dedupBad.ToString(), "0", dedupBad == 0, false,
-              dedupBad == 0 ? "" : "키 값이 비어 대조를 못 한 행이 있습니다 — 재실행 시 중복 가능.");
-
-        int zero = Sum(SkipKind.FkZeroSentinel);
-        int notnull = Sum(SkipKind.NotNull);
-        int norule = Sum(SkipKind.NoRule) + Sum(SkipKind.RuleNotImplemented);
-        if (zero > 0) g.Add("0 센티넬 스킵", zero.ToString(), "0", false, false,
-                            "타겟 부모에 RECORD_ID=0 행이 없어 '참조 없음'을 표현할 수 없습니다.");
-        if (notnull > 0) g.Add("NOT NULL 값없음 스킵", notnull.ToString(), "0", false, false);
-        if (norule > 0) g.Add("규칙 없음/미구현 스킵", norule.ToString(), "0", false, false);
-
-        long srcTotal = r.Tables.Sum(t => (long)t.SourceRows);
-        double skipRate = srcTotal > 0 ? (double)r.TotalSkipped / srcTotal : 0;
-        g.Add("스킵률", $"{r.TotalSkipped:N0}/{srcTotal:N0} ({skipRate:P2})",
-              $"≤ {_sopt.SkipRateWarnThreshold:P0}",
-              skipRate <= _sopt.SkipRateWarnThreshold, false,
-              "임계를 넘으면 사유별 내역을 확인한 뒤 승인하세요.");
-
-        g.Add("적재 예정", $"{r.TotalInserted:N0}건", "> 0", r.TotalInserted > 0, false,
-              r.TotalInserted == 0 ? "새로 넣을 것이 없습니다(이미 전부 이관됐거나 범위가 비어 있음)." : "");
-        g.Add("재사용", $"{r.TotalReused:N0}건", "참고", true, false);
-
-        var breakdown = r.Tables.Where(t => t.SkipReasons.Count > 0)
-            .Select(t => $"{t.Source}[{t.SkipBreakdown}]");
-        if (breakdown.Any())
-            g.Add("스킵 내역", string.Join(" ", breakdown.Take(8)), "참고", true, false);
-
-        return g;
+        WriteJson("04_gate_approval.json", new
+        {
+            approver,
+            approvedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+            gatePassed = G4?.Pass ?? false,
+            blockedChecks = G4?.Checks.Where(c => !c.Pass && c.Blocking).Select(c => c.Name).ToList()
+                            ?? new List<string>(),
+            warnedChecks = G4?.Checks.Where(c => !c.Pass && !c.Blocking).Select(c => c.Name).ToList()
+                           ?? new List<string>(),
+            target = MaskConn(_base.TargetConnStr),
+        });
     }
 
     // ════════════════════════════════════════════════════════════
@@ -553,170 +298,6 @@ public sealed class MigrationSession
             _log("  ! 소스 지문 채취 실패 — " + ex.Message);
         }
         return fp;
-    }
-
-    // ════════════════════════════════════════════════════════════
-    //  사후 검증
-    // ════════════════════════════════════════════════════════════
-
-    /// <summary>사후 검증 결과.</summary>
-    public sealed class VerifyResult
-    {
-        public List<string> Lines { get; } = new();
-        public List<string> Problems { get; } = new();
-        public bool Ok => Problems.Count == 0;
-    }
-
-    /// <summary>
-    /// 커밋 결과가 실제로 성립하는지 타겟에서 확인한다.
-    ///   ① 행수 항등식   : 소스행 = 적재 + 재사용 + 스킵
-    ///   ② ID 짝 완전성  : IdPairs 수 vs 적재+재사용
-    ///   ③ FK 무결성     : 자식의 REF_*_ID 가 부모에 실재하는가
-    ///   ④ 이름 복호     : 타겟 이름 컬럼이 읽을 수 있는 문자열인가(값은 기록하지 않는다)
-    ///   ⑤ 파생 자식     : STD_AI_SNIPPET 대비 STD_AI_SPECTROGRAM 수
-    /// </summary>
-    private async Task<VerifyResult> VerifyAsync(MigrationReport rep, CancellationToken ct)
-    {
-        var v = new VerifyResult();
-        var plans = MigrationPlan.BuildOrder(MigrationPlan.Defaults());
-        var tgtBySrc = plans.ToDictionary(p => p.SourceTable, p => p.TargetTable, StringComparer.OrdinalIgnoreCase);
-
-        // ① 행수 항등식
-        foreach (var t in rep.Tables.Where(t => !t.Blocked))
-        {
-            int accounted = t.Inserted + t.Reused + t.Skipped;
-            if (t.SourceRows != accounted)
-            {
-                var msg = $"행수 불일치 {t.Source}: 소스 {t.SourceRows} ≠ 적재{t.Inserted}+재사용{t.Reused}+스킵{t.Skipped}={accounted}";
-                v.Problems.Add(msg); v.Lines.Add("✗ " + msg);
-            }
-        }
-        if (v.Problems.Count == 0) v.Lines.Add($"✓ 행수 항등식 — {rep.Tables.Count}개 테이블 전부 일치");
-
-        // ② ID 짝 완전성 (부모단위 스킵은 RECORD_ID 를 모르므로 부족할 수 있다 — 정보로만)
-        foreach (var t in rep.Tables.Where(t => !t.Blocked))
-        {
-            int expect = t.Inserted + t.Reused;
-            if (t.IdPairs.Count < expect)
-                v.Lines.Add($"· ID 짝 {t.Source}: {t.IdPairs.Count}/{expect} " +
-                            "(부모단위 스킵·링크 재사용은 타겟 RECORD_ID 를 모릅니다 — 정상)");
-        }
-
-        // ③ FK 무결성
-        try
-        {
-            await using var cn = new SqlConnection(_base.TargetConnStr);
-            await cn.OpenAsync(ct);
-
-            int fkChecked = 0, fkBad = 0;
-            foreach (var p in plans)
-            {
-                if (p.TargetTable.StartsWith('(')) continue;
-                foreach (var fk in p.ForeignKeys)
-                {
-                    if (!tgtBySrc.TryGetValue(fk.ParentSourceTable, out var parentTgt)) continue;
-                    if (parentTgt.StartsWith('(')) continue;
-                    try
-                    {
-                        await using var cmd = cn.CreateCommand();
-                        cmd.CommandText =
-                            $"SELECT COUNT(*) FROM [{p.TargetTable}] c " +
-                            $"WHERE c.[{fk.TargetColumn}] IS NOT NULL AND c.[{fk.TargetColumn}] <> 0 " +
-                            $"AND NOT EXISTS (SELECT 1 FROM [{parentTgt}] pp WHERE pp.RECORD_ID = c.[{fk.TargetColumn}])";
-                        cmd.CommandTimeout = 120;
-                        var n = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
-                        fkChecked++;
-                        if (n > 0)
-                        {
-                            fkBad++;
-                            var msg = $"FK 고아 {p.TargetTable}.{fk.TargetColumn} → {parentTgt}: {n}건";
-                            v.Problems.Add(msg); v.Lines.Add("✗ " + msg);
-                        }
-                    }
-                    catch { /* 컬럼/테이블이 없는 조합은 건너뛴다 */ }
-                }
-            }
-            if (fkBad == 0) v.Lines.Add($"✓ FK 무결성 — {fkChecked}개 관계 검사, 고아 0건");
-
-            // ④ 이름 복호 판독 (값은 기록하지 않는다 — 보고서 파일에 실명이 남지 않게)
-            foreach (var (tbl, col) in new[]
-            {
-                ("STD_CLASSES", "CLASS_NAME"),
-                ("STD_VESSEL_DATA", "VESSEL_NAME"),
-                ("STD_ACTV_SONAR", "SONAR_NAME"),
-                ("STD_TRANSIENT", "TR_NAME"),
-            })
-            {
-                try
-                {
-                    await using var cmd = cn.CreateCommand();
-                    cmd.CommandText = $"SELECT TOP 50 [{col}] FROM [{tbl}] WHERE [{col}] IS NOT NULL ORDER BY RECORD_ID DESC";
-                    cmd.CommandTimeout = 60;
-                    await using var r = await cmd.ExecuteReaderAsync(ct);
-                    int total = 0, readable = 0;
-                    while (await r.ReadAsync(ct))
-                    {
-                        total++;
-                        if (IsReadable(Convert.ToString(r.GetValue(0)))) readable++;
-                    }
-                    if (total == 0) { v.Lines.Add($"· 이름 판독 {tbl}.{col}: 표본 없음"); continue; }
-                    double rate = (double)readable / total;
-                    if (rate < 0.9)
-                    {
-                        var msg = $"이름 판독 {tbl}.{col}: {readable}/{total} ({rate:P0}) — 복호 실패 의심";
-                        v.Problems.Add(msg); v.Lines.Add("✗ " + msg);
-                    }
-                    else v.Lines.Add($"✓ 이름 판독 {tbl}.{col}: {readable}/{total} ({rate:P0})");
-                }
-                catch { /* 테이블·컬럼이 없으면 건너뛴다 */ }
-            }
-
-            // ⑤ 파생 자식 (AI 스니펫 : 스펙트로그램)
-            try
-            {
-                await using var c1 = cn.CreateCommand();
-                c1.CommandText = "SELECT (SELECT COUNT(*) FROM STD_AI_SNIPPET), (SELECT COUNT(*) FROM STD_AI_SPECTROGRAM)";
-                await using var r1 = await c1.ExecuteReaderAsync(ct);
-                if (await r1.ReadAsync(ct))
-                {
-                    long snip = Convert.ToInt64(r1.GetValue(0)), spec = Convert.ToInt64(r1.GetValue(1));
-                    if (spec < snip)
-                        v.Lines.Add($"⚠ 파생 자식 — AI 스니펫 {snip} / 스펙트로그램 {spec} " +
-                                    "(기준식별은 스펙트로그램이 있어야 스니펫을 전시합니다)");
-                    else v.Lines.Add($"✓ 파생 자식 — AI 스니펫 {snip} / 스펙트로그램 {spec}");
-                }
-            }
-            catch { /* 테이블 없으면 건너뛴다 */ }
-        }
-        catch (Exception ex)
-        {
-            var msg = "타겟 검증 조회 실패 — " + ExtractRaw.ExceptionText.Describe(ex);
-            v.Problems.Add(msg); v.Lines.Add("✗ " + msg);
-        }
-
-        // ⑥ 멱등 재검증 (옵션) — Trial 을 한 번 더 돌려 "적재 0 / 재사용 전량" 인지 본다.
-        if (_sopt.VerifyIdempotencyByRerun)
-        {
-            _log("  · 멱등 재검증 — Trial 재실행(INSERT 후 롤백)");
-            var again = await new DbToDbExecutor(_base.CloneWith(RunMode.Trial), _ => { }).RunAsync(ct);
-            if (again.TotalInserted > 0)
-            {
-                var msg = $"멱등 재검증 실패 — 재실행에서 {again.TotalInserted}건이 다시 적재 대상으로 잡힙니다(중복 위험)";
-                v.Problems.Add(msg); v.Lines.Add("✗ " + msg);
-            }
-            else v.Lines.Add($"✓ 멱등 재검증 — 재실행 적재 0 / 재사용 {again.TotalReused:N0}");
-        }
-
-        v.Lines.Add(v.Ok ? "★ 사후 검증 통과" : $"‼ 사후 검증 문제 {v.Problems.Count}건 — 위 항목을 확인하세요.");
-        return v;
-    }
-
-    /// <summary>문자열이 사람이 읽을 수 있는 형태인지(제어문자·치환문자 비율로 판정).</summary>
-    private static bool IsReadable(string? s)
-    {
-        if (string.IsNullOrWhiteSpace(s)) return false;
-        int bad = s.Count(ch => char.IsControl(ch) || ch == '�');
-        return bad == 0 && s.Trim().Length > 0;
     }
 
     // ════════════════════════════════════════════════════════════
