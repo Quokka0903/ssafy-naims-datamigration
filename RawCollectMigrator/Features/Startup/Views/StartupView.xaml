@@ -46,12 +46,11 @@
 
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="접속:" VerticalAlignment="Center"
                                    Margin="0,0,8,0"/>
-                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="TargetBox"
-                                 TextChanged="OnTargetChanged"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding TargetConn, UpdateSourceTrigger=PropertyChanged}"/>
                         <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
-                            <Button Content="🔎 탐색" Click="OnDiscover" Width="86"/>
+                            <Button Content="🔎 탐색" Command="{Binding DiscoverCommand}" Width="86"/>
                             <Button Style="{StaticResource PrimaryButton}" Content="🔌 연결 확인"
-                                    Click="OnVerifyTarget" Width="120" Margin="6,0,0,0"/>
+                                    Command="{Binding VerifyTargetCommand}" Width="120" Margin="6,0,0,0"/>
                         </StackPanel>
 
                         <!-- [찾기:접속기억] 한 번 붙어 본 대상은 여기서 고르면 비밀번호까지 완성된다 -->
@@ -59,17 +58,15 @@
                                     Orientation="Horizontal" Margin="0,6,0,0">
                             <TextBlock Text="최근 접속:" VerticalAlignment="Center" Margin="0,0,6,0"
                                        FontSize="11" Foreground="{StaticResource BrushTextHelp}"/>
-                            <ComboBox x:Name="TargetRecent" Width="430"
-                                      SelectionChanged="OnPickTargetRecent"
+                            <ComboBox ItemsSource="{Binding TargetRecents}" SelectedItem="{Binding SelectedTargetRecent}" Width="430"
                                       ToolTip="고르면 접속문자열이 그대로 채워지고 곧바로 연결을 확인합니다."/>
-                            <Button Content="🗑 잊기" Click="OnForgetTarget" Width="80" Margin="6,0,0,0"
+                            <Button Content="🗑 잊기" Command="{Binding ForgetTargetCommand}" Width="80" Margin="6,0,0,0"
                                     ToolTip="이 대상을 목록에서 지웁니다(저장해 둔 비밀번호도 함께 지워집니다)."/>
                         </StackPanel>
 
-                        <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" x:Name="TargetStatus"
+                        <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding TargetStatus}"
                                    Margin="0,8,0,0" TextWrapping="Wrap" FontSize="11"
-                                   Foreground="{StaticResource BrushTextHelp}"
-                                   Text="연결을 확인해야 작업을 시작할 수 있습니다."/>
+                                   Foreground="{StaticResource BrushTextHelp}"/>
                     </Grid>
                 </Border>
 
@@ -99,35 +96,31 @@
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="종류:" VerticalAlignment="Center"
                                    Margin="0,0,8,0"/>
                         <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
-                            <RadioButton x:Name="SrcOracle" Content=" Oracle" GroupName="Kind"
-                                         IsChecked="True" VerticalAlignment="Center"
-                                         Checked="OnSourceShapeChanged"/>
-                            <RadioButton x:Name="SrcMsSql" Content=" MsSQL" GroupName="Kind"
-                                         Margin="16,0,0,0" VerticalAlignment="Center"
-                                         Checked="OnSourceShapeChanged"/>
+                            <RadioButton Content=" Oracle" GroupName="Kind"
+                                         IsChecked="{Binding IsOracle}" VerticalAlignment="Center"/>
+                            <RadioButton Content=" MsSQL" GroupName="Kind" IsChecked="{Binding IsMsSql}"
+                                         Margin="16,0,0,0" VerticalAlignment="Center"/>
                             <Border Width="1" Background="{StaticResource BorderBrush}" Margin="16,2,16,2"/>
                             <TextBlock Text="접속 방식:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <ComboBox x:Name="ModeCombo" Width="160" SelectedIndex="0"
-                                      SelectionChanged="OnSourceModeChanged"
+                            <ComboBox Width="160" SelectedIndex="{Binding ModeIndex}"
                                       ToolTip="폐쇄망 현행은 ODBC. 12c 소스는 관리형 드라이버로 다이렉트 접속이 되지 않으므로 ODBC 를 써야 합니다.">
                                 <ComboBoxItem Content="ODBC (기본)"/>
                                 <ComboBoxItem Content="다이렉트 (라이브러리)"/>
                             </ComboBox>
-                            <Button Content="↩ 기본값" Click="OnResetSource" Width="90" Margin="16,0,0,0"/>
+                            <Button Content="↩ 기본값" Command="{Binding ResetSourceCommand}" Width="90" Margin="16,0,0,0"/>
                             <Button Style="{StaticResource PrimaryButton}" Content="다이렉트로 전환"
-                                    Click="OnToDirect" Width="130" Margin="6,0,0,0"
+                                    Command="{Binding ToDirectCommand}" Width="130" Margin="6,0,0,0"
                                     ToolTip="Oracle 관리형 드라이버로 바꿉니다. DSN 등록·클라이언트 설치·비트수 일치가 전혀 필요 없어 ODBC 문제(IM002)를 원천 회피합니다."/>
-                            <Button Content="DSN 없이 접속" Click="OnDsnLess" Width="120" Margin="6,0,0,0"
+                            <Button Content="DSN 없이 접속" Command="{Binding DsnLessCommand}" Width="120" Margin="6,0,0,0"
                                     ToolTip="ODBC 를 유지하되 DSN 대신 드라이버를 직접 지정하는 형태로 바꿉니다."/>
                         </StackPanel>
 
                         <TextBlock Grid.Row="2" Grid.Column="0" Text="접속:" VerticalAlignment="Center"
                                    Margin="0,8,8,0"/>
-                        <TextBox Grid.Row="2" Grid.Column="1" x:Name="SourceBox" Margin="0,8,0,0"
-                                 TextChanged="OnSourceChanged"/>
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding SourceConn, UpdateSourceTrigger=PropertyChanged}" Margin="0,8,0,0"/>
                         <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal" Margin="8,8,0,0">
-                            <Button Content="🔎 탐색" Click="OnDiscover" Width="86"/>
-                            <Button Style="{StaticResource PrimaryButton}" Content="🔌 연결 확인" Click="OnVerifySource" Width="120" Margin="6,0,0,0"/>
+                            <Button Content="🔎 탐색" Command="{Binding DiscoverCommand}" Width="86"/>
+                            <Button Style="{StaticResource PrimaryButton}" Content="🔌 연결 확인" Command="{Binding VerifySourceCommand}" Width="120" Margin="6,0,0,0"/>
                         </StackPanel>
 
                         <!-- [찾기:접속기억] 종류·접속방식까지 함께 되살린다 -->
@@ -135,17 +128,15 @@
                                     Orientation="Horizontal" Margin="0,6,0,0">
                             <TextBlock Text="최근 접속:" VerticalAlignment="Center" Margin="0,0,6,0"
                                        FontSize="11" Foreground="{StaticResource BrushTextHelp}"/>
-                            <ComboBox x:Name="SourceRecent" Width="430"
-                                      SelectionChanged="OnPickSourceRecent"
+                            <ComboBox ItemsSource="{Binding SourceRecents}" SelectedItem="{Binding SelectedSourceRecent}" Width="430"
                                       ToolTip="고르면 종류·접속방식·접속문자열이 한꺼번에 채워지고 곧바로 연결을 확인합니다."/>
-                            <Button Content="🗑 잊기" Click="OnForgetSource" Width="80" Margin="6,0,0,0"
+                            <Button Content="🗑 잊기" Command="{Binding ForgetSourceCommand}" Width="80" Margin="6,0,0,0"
                                     ToolTip="이 대상을 목록에서 지웁니다(저장해 둔 비밀번호도 함께 지워집니다)."/>
                         </StackPanel>
 
-                        <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" x:Name="SourceStatus"
+                        <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding SourceStatus}"
                                    Margin="0,8,0,0" TextWrapping="Wrap" FontSize="11"
-                                   Foreground="{StaticResource BrushTextHelp}"
-                                   Text="파일 이관(수집·발췌)만 할 경우에는 비워 두어도 됩니다."/>
+                                   Foreground="{StaticResource BrushTextHelp}"/>
                     </Grid>
                 </Border>
 
@@ -175,35 +166,31 @@
                         </TextBlock>
 
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="MSU 루트:" VerticalAlignment="Center"/>
-                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="MsuBox"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MsuRoot, UpdateSourceTrigger=PropertyChanged}"/>
                         <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
-                            <Button Content="📁" Click="OnPickMsu" Width="46"/>
-                            <Button Content="하위 폴더 채우기" Click="OnDeriveFromMsu" Width="130" Margin="6,0,0,0"
+                            <Button Content="📁" Command="{Binding PickFolderCommand}" CommandParameter="Msu" Width="46"/>
+                            <Button Content="하위 폴더 채우기" Command="{Binding DeriveFromMsuCommand}" Width="130" Margin="6,0,0,0"
                                     ToolTip="MSU 루트 아래 CLASSIFICATIONDB · 수집원음자료 · 협대역원음자료 · 단주기원음자료 를 자동으로 채웁니다."/>
                         </StackPanel>
 
                         <TextBlock Grid.Row="2" Grid.Column="0" Text="CLASSIFICATION:" VerticalAlignment="Center" Margin="0,6,0,0"
                                    ToolTip="DB→DB 이관의 스니펫·영상 파일은 이 폴더에서만 찾습니다."/>
-                        <TextBox Grid.Row="2" Grid.Column="1" x:Name="ClassBox" Margin="0,6,0,0"
-                                 TextChanged="OnPathChanged"/>
-                        <Button Grid.Row="2" Grid.Column="2" Content="📁 변경" Click="OnPickClass" Width="100" Margin="8,6,0,0"/>
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ClassRoot, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0"/>
+                        <Button Grid.Row="2" Grid.Column="2" Content="📁 변경" Command="{Binding PickFolderCommand}" CommandParameter="Class" Width="100" Margin="8,6,0,0"/>
 
                         <TextBlock Grid.Row="3" Grid.Column="0" Text="수집원음자료:" VerticalAlignment="Center" Margin="0,6,0,0"/>
-                        <TextBox Grid.Row="3" Grid.Column="1" x:Name="CollectBox" Margin="0,6,0,0"
-                                 TextChanged="OnPathChanged"/>
-                        <Button Grid.Row="3" Grid.Column="2" Content="📁 변경" Click="OnPickCollect" Width="100" Margin="8,6,0,0"/>
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding CollectRoot, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0"/>
+                        <Button Grid.Row="3" Grid.Column="2" Content="📁 변경" Command="{Binding PickFolderCommand}" CommandParameter="Collect" Width="100" Margin="8,6,0,0"/>
 
                         <TextBlock Grid.Row="4" Grid.Column="0" Text="협대역원음자료:" VerticalAlignment="Center" Margin="0,6,0,0"/>
-                        <TextBox Grid.Row="4" Grid.Column="1" x:Name="NbBox" Margin="0,6,0,0"
-                                 TextChanged="OnPathChanged"/>
-                        <Button Grid.Row="4" Grid.Column="2" Content="📁 변경" Click="OnPickNb" Width="100" Margin="8,6,0,0"/>
+                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding NbRoot, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0"/>
+                        <Button Grid.Row="4" Grid.Column="2" Content="📁 변경" Command="{Binding PickFolderCommand}" CommandParameter="Nb" Width="100" Margin="8,6,0,0"/>
 
                         <TextBlock Grid.Row="5" Grid.Column="0" Text="단주기원음자료:" VerticalAlignment="Center" Margin="0,6,0,0"/>
-                        <TextBox Grid.Row="5" Grid.Column="1" x:Name="SdBox" Margin="0,6,0,0"
-                                 TextChanged="OnPathChanged"/>
-                        <Button Grid.Row="5" Grid.Column="2" Content="📁 변경" Click="OnPickSd" Width="100" Margin="8,6,0,0"/>
+                        <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding SdRoot, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0"/>
+                        <Button Grid.Row="5" Grid.Column="2" Content="📁 변경" Command="{Binding PickFolderCommand}" CommandParameter="Sd" Width="100" Margin="8,6,0,0"/>
 
-                        <TextBlock Grid.Row="6" Grid.ColumnSpan="3" x:Name="PathStatus" Margin="0,10,0,0"
+                        <TextBlock Grid.Row="6" Grid.ColumnSpan="3" Text="{Binding PathStatus}" Margin="0,10,0,0"
                                    TextWrapping="Wrap" FontSize="11"
                                    Foreground="{StaticResource BrushTextHelp}"/>
                     </Grid>
@@ -214,8 +201,8 @@
                         BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                         CornerRadius="3" Padding="16,12" Margin="0,0,0,16">
                     <StackPanel Orientation="Horizontal">
-                        <CheckBox x:Name="SaveCredChk" Content=" 비밀번호까지 저장 (권장)" VerticalAlignment="Center"
-                                  Click="OnSaveCredChanged"
+                        <CheckBox Content=" 비밀번호까지 저장 (권장)" VerticalAlignment="Center"
+                                  IsChecked="{Binding SaveCredentials}"
                                   ToolTip="Windows DPAPI(현재 사용자 키)로 암호화해 저장합니다. 평문으로 남는 경로는 없고, 파일을 다른 계정·다른 PC 로 옮겨도 풀리지 않습니다. 끄면 저장해 둔 비밀번호까지 지웁니다."/>
                         <TextBlock VerticalAlignment="Center" Margin="14,0,0,0" FontSize="11"
                                    TextWrapping="Wrap" MaxWidth="820"
@@ -226,11 +213,11 @@
 
                 <!-- 시작 -->
                 <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <TextBlock x:Name="ReadyText" VerticalAlignment="Center" Margin="0,0,16,0"
+                    <TextBlock Text="{Binding ReadyText}" VerticalAlignment="Center" Margin="0,0,16,0"
                                Foreground="{StaticResource BrushTextHelp}" FontSize="12"/>
-                    <Button Content="설정만 저장" Click="OnSaveOnly" Width="120" Margin="0,0,8,0"/>
-                    <Button Style="{StaticResource SuccessButton}" x:Name="BtnStart"
-                            Content="▶ 작업 시작" Click="OnStart" Width="160" IsEnabled="False"/>
+                    <Button Content="설정만 저장" Command="{Binding SaveOnlyCommand}" Width="120" Margin="0,0,8,0"/>
+                    <Button Style="{StaticResource SuccessButton}"
+                            Content="▶ 작업 시작" Command="{Binding StartCommand}" Width="160"/>
                 </StackPanel>
             </Grid>
         </ScrollViewer>
