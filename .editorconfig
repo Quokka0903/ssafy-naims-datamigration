@@ -1,0 +1,140 @@
+# 저장소 공통 코드 규칙 (2026-11-04)
+#
+# 근거: Microsoft .NET 코딩 규칙(C# 식별자 명명 규칙 · 코딩 스타일)과
+#       .NET SDK 내장 분석기(Microsoft.CodeAnalysis.NetAnalyzers).
+# 원칙: 이 파일의 모든 규칙은 "경고" 이하다. 빌드를 멈추는 "오류" 는 두지 않는다.
+#       (경고를 오류로 올리는 것은 공식 빌드 전용 스위치로만 한다 — 전역 규칙)
+# 복잡도·유지보수 지수 문턱값은 CodeMetricsConfig.txt 에 있다.
+
+root = true
+
+[*]
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{cs,xaml}]
+indent_size = 4
+# 한글 주석이 많다. BOM 없는 UTF-8 은 한국어 Windows 의 일부 도구(PowerShell 5.1 등)가 CP949 로 읽는다.
+charset = utf-8-bom
+
+[*.{csproj,props,targets,json,xml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+#### 네임스페이스 · using ####
+csharp_style_namespace_declarations = file_scoped:warning
+dotnet_diagnostic.IDE0161.severity = warning
+dotnet_sort_system_directives_first = true
+csharp_using_directive_placement = outside_namespace:suggestion
+
+#### 언어 선택 (제안 수준) ####
+csharp_style_var_for_built_in_types = true:silent
+csharp_style_var_when_type_is_apparent = true:silent
+csharp_style_var_elsewhere = true:silent
+csharp_prefer_braces = when_multiline:suggestion
+csharp_style_expression_bodied_methods = when_on_single_line:silent
+csharp_style_expression_bodied_properties = true:silent
+csharp_style_pattern_matching_over_is_with_cast_check = true:suggestion
+csharp_style_prefer_switch_expression = true:suggestion
+dotnet_style_prefer_conditional_expression_over_return = true:silent
+dotnet_style_readonly_field = true:suggestion
+dotnet_style_predefined_type_for_locals_parameters_members = true:suggestion
+dotnet_style_require_accessibility_modifiers = for_non_interface_members:suggestion
+
+#### 서식 ####
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+csharp_indent_case_contents = true
+csharp_indent_switch_labels = true
+
+#### 명명 규칙 (IDE1006, 경고) ####
+dotnet_diagnostic.IDE1006.severity = warning
+
+# 기호 그룹
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.type_params.applicable_kinds = type_parameter
+dotnet_naming_symbols.types.applicable_kinds = class, struct, enum, delegate
+dotnet_naming_symbols.members.applicable_kinds = method, property, event, local_function
+dotnet_naming_symbols.public_fields.applicable_kinds = field
+dotnet_naming_symbols.public_fields.applicable_accessibilities = public, internal, protected, protected_internal
+dotnet_naming_symbols.constants.applicable_kinds = field, local
+dotnet_naming_symbols.constants.required_modifiers = const
+dotnet_naming_symbols.static_readonly_fields.applicable_kinds = field
+dotnet_naming_symbols.static_readonly_fields.required_modifiers = static, readonly
+dotnet_naming_symbols.private_static_fields.applicable_kinds = field
+dotnet_naming_symbols.private_static_fields.applicable_accessibilities = private, private_protected
+dotnet_naming_symbols.private_static_fields.required_modifiers = static
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private, private_protected
+dotnet_naming_symbols.locals_params.applicable_kinds = parameter, local
+
+# 스타일
+dotnet_naming_style.pascal.capitalization = pascal_case
+dotnet_naming_style.camel.capitalization = camel_case
+dotnet_naming_style.i_pascal.capitalization = pascal_case
+dotnet_naming_style.i_pascal.required_prefix = I
+dotnet_naming_style.t_pascal.capitalization = pascal_case
+dotnet_naming_style.t_pascal.required_prefix = T
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+dotnet_naming_style.underscore_camel.required_prefix = _
+dotnet_naming_style.s_camel.capitalization = camel_case
+dotnet_naming_style.s_camel.required_prefix = s_
+
+# 규칙 (위에서부터 먼저 맞는 것이 적용된다)
+dotnet_naming_rule.interfaces_rule.symbols = interfaces
+dotnet_naming_rule.interfaces_rule.style = i_pascal
+dotnet_naming_rule.interfaces_rule.severity = warning
+dotnet_naming_rule.type_params_rule.symbols = type_params
+dotnet_naming_rule.type_params_rule.style = t_pascal
+dotnet_naming_rule.type_params_rule.severity = warning
+dotnet_naming_rule.types_rule.symbols = types
+dotnet_naming_rule.types_rule.style = pascal
+dotnet_naming_rule.types_rule.severity = warning
+dotnet_naming_rule.members_rule.symbols = members
+dotnet_naming_rule.members_rule.style = pascal
+dotnet_naming_rule.members_rule.severity = warning
+dotnet_naming_rule.constants_rule.symbols = constants
+dotnet_naming_rule.constants_rule.style = pascal
+dotnet_naming_rule.constants_rule.severity = warning
+dotnet_naming_rule.static_readonly_rule.symbols = static_readonly_fields
+dotnet_naming_rule.static_readonly_rule.style = pascal
+dotnet_naming_rule.static_readonly_rule.severity = warning
+dotnet_naming_rule.public_fields_rule.symbols = public_fields
+dotnet_naming_rule.public_fields_rule.style = pascal
+dotnet_naming_rule.public_fields_rule.severity = warning
+dotnet_naming_rule.private_static_rule.symbols = private_static_fields
+dotnet_naming_rule.private_static_rule.style = s_camel
+dotnet_naming_rule.private_static_rule.severity = warning
+dotnet_naming_rule.private_fields_rule.symbols = private_fields
+dotnet_naming_rule.private_fields_rule.style = underscore_camel
+dotnet_naming_rule.private_fields_rule.severity = warning
+dotnet_naming_rule.locals_params_rule.symbols = locals_params
+dotnet_naming_rule.locals_params_rule.style = camel
+dotnet_naming_rule.locals_params_rule.severity = warning
+
+#### 코드 메트릭 분석기 (경고) — 문턱값은 CodeMetricsConfig.txt ####
+dotnet_diagnostic.CA1501.severity = warning
+dotnet_diagnostic.CA1502.severity = warning
+dotnet_diagnostic.CA1505.severity = warning
+dotnet_diagnostic.CA1506.severity = warning
+
+#### 지역화 규칙 ####
+# 화면 문구가 한국어 상수다. 다국어 리소스화는 이 도구의 범위가 아니다.
+dotnet_diagnostic.CA1303.severity = none
+# CA1305(IFormatProvider 명시)는 제안으로 낮춘다. 문화권 선택(Invariant / Current)은
+# 호출 지점마다 동작을 바꾸는 결정이라 일괄 수정 대상이 아니다. 파일 형식·DB 값을 다루는
+# 새 코드는 CultureInfo.InvariantCulture 를 명시한다.
+dotnet_diagnostic.CA1305.severity = suggestion
+
+[RawCollectMigrator.Tests/**.cs]
+# xUnit 시험 이름은 Method_Condition_Expected 처럼 밑줄을 쓴다.
+dotnet_naming_rule.members_rule.severity = none
+# 시험 데이터 클래스는 결합도가 높아도 된다.
+dotnet_diagnostic.CA1506.severity = none
+dotnet_diagnostic.CA1707.severity = none

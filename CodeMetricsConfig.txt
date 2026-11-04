@@ -1,0 +1,5 @@
+CA1502(Method): 15
+CA1502(Type): 200
+CA1505: 20
+CA1506(Method): 40
+CA1506(Type): 95

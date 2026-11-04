@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    저장소 공통 빌드 설정 (2026-11-04).
+
+    .NET SDK 에 들어 있는 분석기만 켠다. 패키지 참조 · 외부 도구 · 버전관리 밖 경로는 없다.
+    모든 진단은 "경고" 다. 이 파일이 빌드를 멈추게 하지 않는다.
+      - AnalysisLevel 은 대상 런타임(net8)에 고정한다. "latest" 로 두면 SDK 버전마다 경고 집합이 달라진다.
+      - EnforceCodeStyleInBuild: .editorconfig 의 IDE 규칙(명명 · 네임스페이스)을 빌드 경고로도 보인다.
+      - CodeMetricsConfig.txt: CA1502(순환 복잡도) · CA1505(유지보수 지수) · CA1506(결합도) 문턱값.
+        이 파일이 없어도 분석기는 기본 문턱값으로 동작한다(빌드는 그대로 통과).
+  -->
+  <PropertyGroup>
+    <AnalysisLevel>8.0-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt"
+                     Condition="Exists('$(MSBuildThisFileDirectory)CodeMetricsConfig.txt')" />
+  </ItemGroup>
+</Project>
