@@ -185,7 +185,7 @@ public partial class DbToDbView : UserControl
             // [찾기:파일부재해결] 저장된 것이 없으면 빈 표 — 종전과 똑같이 동작한다.
             MissingFileActions = ManualFileDecisionStore.Load(),
             // [찾기:충돌해결] 저장된 것이 없으면 빈 표 — 전부 '유지'(종전 동작).
-            ConflictDecisions = ConflictResolveWindow.LoadSaved(),
+            ConflictDecisions = ManualConflictStore.Load(),
         };
     }
 

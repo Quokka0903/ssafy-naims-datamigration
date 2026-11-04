@@ -13,7 +13,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="HeaderText" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="{Binding Header}" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
 
         <Border Grid.Row="1" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
@@ -28,16 +28,16 @@
                 </TextBlock>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                     <TextBlock Text="테이블" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <ComboBox x:Name="TableCombo" Width="260" SelectionChanged="OnFilterChanged"/>
+                    <ComboBox Width="260" ItemsSource="{Binding Tables}" SelectedItem="{Binding SelectedTable}"/>
                     <TextBlock Text="보기" VerticalAlignment="Center" Margin="16,0,6,0"/>
-                    <ComboBox x:Name="FilterCombo" Width="150" SelectedIndex="0" SelectionChanged="OnFilterChanged">
+                    <ComboBox Width="150" SelectedIndex="{Binding FilterIndex}">
                         <ComboBoxItem Content="전체"/>
                         <ComboBoxItem Content="유지만"/>
                         <ComboBoxItem Content="정한 것만"/>
                     </ComboBox>
                     <TextBlock Text="선택 행 일괄 →" VerticalAlignment="Center" Margin="20,0,6,0"/>
-                    <Button Content="유지"     Click="OnBulkKeep"      Margin="0,0,6,0" Padding="12,3"/>
-                    <Button Content="덮어쓰기" Click="OnBulkOverwrite" Margin="0,0,6,0" Padding="12,3"/>
+                    <Button Content="유지"     Command="{Binding BulkKeepCommand}" CommandParameter="{Binding SelectedItems, ElementName=Grid}"      Margin="0,0,6,0" Padding="12,3"/>
+                    <Button Content="덮어쓰기" Command="{Binding BulkOverwriteCommand}" CommandParameter="{Binding SelectedItems, ElementName=Grid}" Margin="0,0,6,0" Padding="12,3"/>
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -49,10 +49,9 @@
                 <ColumnDefinition Width="1.1*"/>
             </Grid.ColumnDefinitions>
 
-            <DataGrid Grid.Column="0" x:Name="Grid" Style="{StaticResource DetailGrid}"
+            <DataGrid Grid.Column="0" x:Name="Grid" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
                       AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
                       SelectionMode="Extended" HeadersVisibility="Column"
-                      SelectionChanged="OnRowSelected"
                       RowHeight="34" MinRowHeight="34" VerticalGridLinesBrush="Transparent">
                 <DataGrid.CellStyle>
                     <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
@@ -97,9 +96,9 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
-                <TextBlock Grid.Row="0" x:Name="DetailHead" Margin="2,0,0,4" FontSize="12" FontWeight="SemiBold"
-                           Foreground="#ffcc88" Text="선택한 행의 달라지는 값"/>
-                <DataGrid Grid.Row="1" x:Name="DiffGrid" Style="{StaticResource DetailGrid}"
+                <TextBlock Grid.Row="0" Text="{Binding DetailHead}" Margin="2,0,0,4" FontSize="12" FontWeight="SemiBold"
+                           Foreground="#ffcc88"/>
+                <DataGrid Grid.Row="1" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Diffs}"
                           AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
                           HeadersVisibility="Column" RowHeight="28" MinRowHeight="28">
                     <DataGrid.Columns>
@@ -117,11 +116,11 @@
                    Text="'새 값' 을 한 칸이라도 적으면 그 행의 결정이 '새 값 입력' 으로 바뀝니다. 비워 두면 그 컬럼은 소스 값으로 갱신됩니다."/>
 
         <Grid Grid.Row="4" Margin="0,10,0,0">
-            <TextBlock x:Name="SummaryText" HorizontalAlignment="Left" VerticalAlignment="Center"
+            <TextBlock Text="{Binding Summary}" HorizontalAlignment="Left" VerticalAlignment="Center"
                        Foreground="#9999b0" FontSize="11" TextWrapping="Wrap" MaxWidth="800"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="저장" Click="OnSave" Width="110" Margin="0,0,8,0"/>
-                <Button Content="취소" Click="OnCancel" Width="90"/>
+                <Button Content="저장" Command="{Binding SaveCommand}" Width="110" Margin="0,0,8,0"/>
+                <Button Content="취소" Command="{Binding CancelCommand}" Width="90"/>
             </StackPanel>
         </Grid>
     </Grid>
