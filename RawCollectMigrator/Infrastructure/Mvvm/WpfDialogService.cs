@@ -37,12 +37,13 @@ public sealed class WpfDialogService : IDialogService
     }
 
     /// <inheritdoc />
-    public bool ConfirmOkCancel(string message, string title)
+    public bool ConfirmOkCancel(string message, string title, bool warning = true)
     {
+        var icon = warning ? MessageBoxImage.Warning : MessageBoxImage.Question;
         var owner = _owner();
         var r = owner != null
-            ? MessageBox.Show(owner, message, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning)
-            : MessageBox.Show(message, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+            ? MessageBox.Show(owner, message, title, MessageBoxButton.OKCancel, icon)
+            : MessageBox.Show(message, title, MessageBoxButton.OKCancel, icon);
         return r == MessageBoxResult.OK;
     }
 

@@ -19,7 +19,7 @@ public interface IDialogService
     bool Confirm(string message, string title, bool warning = false);
 
     /// <summary>확인/취소(경고 아이콘). 확인이면 true — 되돌리기 어려운 작업 직전에 쓴다.</summary>
-    bool ConfirmOkCancel(string message, string title);
+    bool ConfirmOkCancel(string message, string title, bool warning = true);
 
     /// <summary>탐색기로 폴더를 연다. 실패하면 경고를 띄운다.</summary>
     void OpenFolder(string path, string title);

@@ -29,7 +29,7 @@
              AppSession(시작 화면)의 값을 쓰며, 상단 접속 바에서 확인·변경한다. -->
         <Border Grid.Row="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="1" Padding="12,8" Margin="0,0,0,8">
-            <TextBlock x:Name="TargetInfoText" FontSize="11"
+            <TextBlock Text="{Binding TargetInfo}" FontSize="11"
                        FontFamily="{StaticResource FontFamily_Mono}"
                        Foreground="{StaticResource BrushTextHelp}" TextWrapping="Wrap"/>
         </Border>
@@ -46,22 +46,22 @@
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal">
                     <TextBlock Text="이관 대상:" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="MigTargetInfo" Text="현재 탭에서 선택된 항목" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding MigTargetInfo}" VerticalAlignment="Center"
                                Foreground="{StaticResource BrushTextHelp}" FontSize="11" Margin="8,0,0,0"/>
-                    <CheckBox x:Name="MigSkipDup" Content=" 중복 건너뛰기" IsChecked="True"
+                    <CheckBox Content=" 중복 건너뛰기" IsChecked="{Binding SkipDuplicates}"
                               Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" Margin="16,0,0,0"
                               ToolTip="PREC_SRC_SIG_NAME 이 이미 존재하면 이관하지 않습니다."/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button Style="{StaticResource PrimaryButton}" x:Name="BtnMigPreflight" Content="🩺 사전 점검" Click="OnMigPreflight"
+                    <Button Style="{StaticResource PrimaryButton}" Content="🩺 사전 점검" Command="{Binding PreflightCommand}"
                             Padding="12,5"/>
-                    <Button Style="{StaticResource WarningButton}" x:Name="BtnMigTrial" Content="🧪 시험 실행" Click="OnMigDryRun" Margin="6,0,0,0"
+                    <Button Style="{StaticResource WarningButton}" Content="🧪 시험 실행" Command="{Binding DryRunCommand}" Margin="6,0,0,0"
                             Padding="12,5"/>
-                    <Button Style="{StaticResource SuccessButton}" x:Name="BtnMigrate" Content="▶ 이관 실행" Click="OnMigRun" Margin="6,0,0,0"
+                    <Button Style="{StaticResource SuccessButton}" Content="▶ 이관 실행" Command="{Binding RunCommand}" Margin="6,0,0,0"
                             Padding="14,5"/>
-                    <Button Style="{StaticResource DangerButton}" x:Name="BtnMigCancel" Content="■ 취소" Click="OnMigCancel" Margin="6,0,0,0"
-                            Padding="10,5" IsEnabled="False"/>
+                    <Button Style="{StaticResource DangerButton}" Content="■ 취소" Command="{Binding CancelCommand}" Margin="6,0,0,0"
+                            Padding="10,5"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -75,10 +75,10 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" x:Name="MigProgressText" Text="대기" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                <ProgressBar Grid.Column="1" x:Name="MigProgressBar" Minimum="0" Maximum="100" Height="18"
+                <TextBlock Grid.Column="0" Text="{Binding ProgressText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <ProgressBar Grid.Column="1" Value="{Binding ProgressValue, Mode=OneWay}" Minimum="0" Maximum="100" Height="18"
                              Background="{StaticResource BrushBGDeep}" Foreground="{StaticResource BrushPrimary}"/>
-                <TextBlock Grid.Column="2" x:Name="MigProgressPct" Text="0 %" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <TextBlock Grid.Column="2" Text="{Binding ProgressPercent}" VerticalAlignment="Center" Margin="12,0,0,0"/>
             </Grid>
         </Border>
 
@@ -106,29 +106,28 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="협대역 경로:" VerticalAlignment="Center"/>
-                            <TextBox Grid.Column="1" x:Name="NbPathBox" Margin="6,0"/>
-                            <Button Grid.Column="2" Content="📁 변경" Click="OnSelectNbFolder" Width="80"/>
-                            <Button Style="{StaticResource PrimaryButton}" Grid.Column="3" Content="🔍 스캔" Click="OnScanNb" Margin="6,0,0,0"
+                            <TextBox Grid.Column="1" Text="{Binding Nb.Path, UpdateSourceTrigger=PropertyChanged}" Margin="6,0"/>
+                            <Button Grid.Column="2" Content="📁 변경" Command="{Binding Nb.PickFolderCommand}" Width="80"/>
+                            <Button Style="{StaticResource PrimaryButton}" Grid.Column="3" Content="🔍 스캔" Command="{Binding Nb.ScanCommand}" Margin="6,0,0,0"
                                    />
                             <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                <CheckBox x:Name="NbIncludeEmpty" Content=" 빈 폴더 포함"
-                                          Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"
-                                          Checked="OnNbIncludeEmptyChanged" Unchecked="OnNbIncludeEmptyChanged"/>
-                                <Button Content="✅ 전체 선택" Click="OnNbSelectAll" Margin="12,0,0,0" Padding="10,4"
+                                <CheckBox IsChecked="{Binding Nb.IncludeEmpty}" Content=" 빈 폴더 포함"
+                                          Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"/>
+                                <Button Content="✅ 전체 선택" Command="{Binding Nb.SelectAllCommand}" Margin="12,0,0,0" Padding="10,4"
                                         ToolTip="현재 목록에서 이관 가능한 항목을 모두 선택합니다."/>
-                                <Button Content="❌ 전체 해제" Click="OnNbSelectNone" Margin="4,0,0,0" Padding="10,4"/>
+                                <Button Content="❌ 전체 해제" Command="{Binding Nb.SelectNoneCommand}" Margin="4,0,0,0" Padding="10,4"/>
                             </StackPanel>
                         </Grid>
                     </Border>
 
                     <Border Grid.Row="1" Background="{StaticResource PanelBrush}" Padding="8,4" Margin="0,0,0,4">
-                        <TextBlock x:Name="NbSummary" Text="대기" FontSize="12"/>
+                        <TextBlock Text="{Binding Nb.Summary}" FontSize="12"/>
                     </Border>
 
-                    <DataGrid Grid.Row="2" x:Name="NbGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                    <DataGrid Grid.Row="2" ItemsSource="{Binding Nb.View}" AutoGenerateColumns="False" CanUserAddRows="False"
                               IsReadOnly="True" SelectionMode="Single"
                               RowDetailsVisibilityMode="Collapsed"
-                              PreviewMouseDoubleClick="OnRowDoubleClickNb">
+                              PreviewMouseDoubleClick="OnRowDoubleClick">
                         <DataGrid.Columns>
                             <!-- IsReadOnly 그리드에서도 조작되도록 TemplateColumn 사용 -->
                             <DataGridTemplateColumn Header="대상" Width="Auto">
@@ -196,29 +195,28 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="단주기 경로:" VerticalAlignment="Center"/>
-                            <TextBox Grid.Column="1" x:Name="SdPathBox" Margin="6,0"/>
-                            <Button Grid.Column="2" Content="📁 변경" Click="OnSelectSdFolder" Width="80"/>
-                            <Button Style="{StaticResource PrimaryButton}" Grid.Column="3" Content="🔍 *.sd 스캔" Click="OnScanSd" Margin="6,0,0,0"
+                            <TextBox Grid.Column="1" Text="{Binding Sd.Path, UpdateSourceTrigger=PropertyChanged}" Margin="6,0"/>
+                            <Button Grid.Column="2" Content="📁 변경" Command="{Binding Sd.PickFolderCommand}" Width="80"/>
+                            <Button Style="{StaticResource PrimaryButton}" Grid.Column="3" Content="🔍 *.sd 스캔" Command="{Binding Sd.ScanCommand}" Margin="6,0,0,0"
                                    />
                             <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                <CheckBox x:Name="SdIncludeEmpty" Content=" 빈 폴더 포함"
-                                          Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"
-                                          Checked="OnSdIncludeEmptyChanged" Unchecked="OnSdIncludeEmptyChanged"/>
-                                <Button Content="✅ 전체 선택" Click="OnSdSelectAll" Margin="12,0,0,0" Padding="10,4"
+                                <CheckBox IsChecked="{Binding Sd.IncludeEmpty}" Content=" 빈 폴더 포함"
+                                          Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"/>
+                                <Button Content="✅ 전체 선택" Command="{Binding Sd.SelectAllCommand}" Margin="12,0,0,0" Padding="10,4"
                                         ToolTip="현재 목록에서 이관 가능한 항목을 모두 선택합니다."/>
-                                <Button Content="❌ 전체 해제" Click="OnSdSelectNone" Margin="4,0,0,0" Padding="10,4"/>
+                                <Button Content="❌ 전체 해제" Command="{Binding Sd.SelectNoneCommand}" Margin="4,0,0,0" Padding="10,4"/>
                             </StackPanel>
                         </Grid>
                     </Border>
 
                     <Border Grid.Row="1" Background="{StaticResource PanelBrush}" Padding="8,4" Margin="0,0,0,4">
-                        <TextBlock x:Name="SdSummary" Text="대기" FontSize="12"/>
+                        <TextBlock Text="{Binding Sd.Summary}" FontSize="12"/>
                     </Border>
 
-                    <DataGrid Grid.Row="2" x:Name="SdGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                    <DataGrid Grid.Row="2" ItemsSource="{Binding Sd.View}" AutoGenerateColumns="False" CanUserAddRows="False"
                               IsReadOnly="True" SelectionMode="Single"
                               RowDetailsVisibilityMode="Collapsed"
-                              PreviewMouseDoubleClick="OnRowDoubleClickSd">
+                              PreviewMouseDoubleClick="OnRowDoubleClick">
                         <DataGrid.Columns>
                             <!-- IsReadOnly 그리드에서도 조작되도록 TemplateColumn 사용 -->
                             <DataGridTemplateColumn Header="대상" Width="Auto">
