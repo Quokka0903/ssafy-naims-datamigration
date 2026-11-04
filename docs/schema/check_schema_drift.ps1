@@ -11,6 +11,12 @@
 
   이 스크립트는 빌드 경로에 들어가지 않는다 — 손으로, 또는 공식 이관 절차에서만 돌린다.
 
+  DEFAULT 는 보고만 한다(2026-11-04 추가, docs/13 M2).
+    2026-11-03 enum DEFAULT 0 규칙(S1)으로 DEFAULT 가 환경마다 달라졌다. 그러나 마이그레이터는
+    enum 값을 늘 명시해서 쓰므로 DEFAULT 차이는 이관 동작을 바꾸지 않는다 — 바뀌는 것은 "0 을
+    어떻게 읽나" 뿐이다. 그래서 DEFAULT 차이는 -Required 판정(종료코드)에 넣지 않는다.
+    이관을 막을 이유가 없는 것으로 공식 이관을 막지 않는다.
+
   예)
     .\check_schema_drift.ps1 -Database NAIMS2_OfflineSim -Server localhost
     .\check_schema_drift.ps1 -Required                      # 공식 이관 전 판정
@@ -37,7 +43,8 @@ if (-not (Test-Path $Baseline)) {
 }
 
 # ── 베이스라인 ────────────────────────────────────────────────────────
-$base = Get-Content -Raw -Path $Baseline | ConvertFrom-Json
+# -Encoding UTF8: Windows PowerShell 5.1 은 BOM 없는 UTF-8 을 ANSI(CP949)로 읽는다 — 베이스라인 default 에 한글이 있다.
+$base = Get-Content -Raw -Encoding UTF8 -Path $Baseline | ConvertFrom-Json
 $baseMap = @{}
 foreach ($c in $base.columns) { $baseMap["$($c.table).$($c.column)"] = $c }
 
@@ -62,7 +69,7 @@ try {
   $cn.Open()
 } catch {
   Write-Warning "DB 접속 실패($Server / $Database): $($_.Exception.Message)"
-  if ($Required) { Write-Error "공식 이관 판정인데 타겟 DB 에 붙지 못했습니다."; exit 2 }
+  if ($Required) { Write-Error "공식 이관 판정인데 타겟 DB 에 붙지 못했습니다." -ErrorAction Continue; exit 2 }
   Write-Warning "  점검을 건너뜁니다(기본은 통과)."
   exit 0
 }
@@ -71,10 +78,12 @@ $cmd = $cn.CreateCommand()
 $cmd.CommandText = @'
 SELECT t.name AS tbl, c.name AS col, ty.name AS typ,
        c.max_length AS ml, c.precision AS pr, c.scale AS sc,
-       c.is_nullable AS nb, c.is_identity AS idt, c.is_computed AS cmp
+       c.is_nullable AS nb, c.is_identity AS idt, c.is_computed AS cmp,
+       dc.definition AS dflt
 FROM sys.tables t
 JOIN sys.columns c ON c.object_id = t.object_id
 JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
 ORDER BY t.name, c.column_id
 '@
 $r = $cmd.ExecuteReader()
@@ -88,12 +97,20 @@ while ($r.Read()) {
     if ($ml -eq -1) { $t2 = "$typ(max)" } else { $t2 = "$typ($($ml/2))" }
   } elseif ($typ -match '^(decimal|numeric)$') { $t2 = "$typ($pr,$sc)" }
   $k = "$([string]$r['tbl']).$([string]$r['col'])"
+  $dflt = if ($r["dflt"] -is [DBNull]) { $null } else { [string]$r["dflt"] }
   $nowMap[$k] = [pscustomobject]@{
     table = [string]$r["tbl"]; column = [string]$r["col"]; type = $t2
     nullable = [bool]$r["nb"]; identity = [bool]$r["idt"]; computed = [bool]$r["cmp"]
+    default = $dflt
   }
 }
-$r.Close(); $cn.Close()
+$r.Close()
+
+# S1 확정 흔적: U_20_DefaultZero.sql 이 확정(@Commit=1)되면 이 백업표가 남는다.
+$cmdM = $cn.CreateCommand()
+$cmdM.CommandText = "SELECT COUNT(*) FROM sys.tables WHERE name = N'MIG_DEFZERO_BACKUP'"
+$hasDefZeroBackup = ([int]$cmdM.ExecuteScalar()) -gt 0
+$cn.Close()
 
 # ── 대조 ─────────────────────────────────────────────────────────────
 $added   = New-Object System.Collections.Generic.List[string]
@@ -146,6 +163,57 @@ foreach ($x in ($added   | Sort-Object)) { Write-Host "    + $x" }
 foreach ($x in ($removed | Sort-Object)) { Write-Host "    - $x" }
 foreach ($x in ($changed | Sort-Object)) { Write-Host "    ~ $x" }
 
+# ── DEFAULT 대조 (보고 전용 — 종료코드에 넣지 않는다) ─────────────────
+Write-Host ""
+Write-Host "== DEFAULT 대조 (보고 전용) =="
+$baseHasDefault = ($base.columns.Count -gt 0) -and ($null -ne ($base.columns[0].PSObject.Properties['default']))
+$defChanged = New-Object System.Collections.Generic.List[string]
+if (-not $baseHasDefault) {
+  Write-Host "  베이스라인에 default 가 없습니다 — dump_naims2.ps1 -Json 으로 다시 뜨면 비교합니다."
+} else {
+  foreach ($k in $nowMap.Keys) {
+    if (-not $baseMap.ContainsKey($k)) { continue }
+    $a = [string]$baseMap[$k].default; $b = [string]$nowMap[$k].default
+    if ($a -ne $b) {
+      $al = if ($a) { $a } else { '(없음)' }; $bl = if ($b) { $b } else { '(없음)' }
+      $defChanged.Add("$k : DEFAULT $al -> $bl")
+    }
+  }
+  Write-Host ("  DEFAULT 변경 {0}" -f $defChanged.Count)
+  foreach ($x in ($defChanged | Sort-Object)) { Write-Host "    ~ $x" }
+}
+
+# ── S1 enum DEFAULT 0 규칙 적용 상태 (보고 전용) ─────────────────────
+#   기준 열 이름은 mapping_rules.json 의 zeroRowAudit.columns (NAIMS2 D_Check_ZeroRows.sql 에서 옮긴 것).
+#   "DEFAULT 가 있는데 0 이 아닌 enum 열" 이 0 개면 S1 이 적용된 상태다(D_Check 의 위반 열 점검과 같다).
+Write-Host ""
+Write-Host "== S1 enum DEFAULT 0 규칙 (보고 전용) =="
+$rulesPath = Join-Path $PSScriptRoot '..\..\RawCollectMigrator\Features\DbToDb\mapping_rules.json'
+if (-not (Test-Path $rulesPath)) {
+  Write-Host "  mapping_rules.json 을 찾지 못해 건너뜁니다: $rulesPath"
+} else {
+  $enumNames = @{}
+  foreach ($n in (Get-Content -Raw -Encoding UTF8 -Path $rulesPath | ConvertFrom-Json).zeroRowAudit.columns) { $enumNames[[string]$n] = $true }
+  $viol = New-Object System.Collections.Generic.List[string]
+  foreach ($c in $nowMap.Values) {
+    if (-not $enumNames.ContainsKey($c.column)) { continue }
+    if ($c.type -notin @('int','smallint','tinyint')) { continue }
+    if ($c.table -like 'MIG_*' -or $c.table -like 'ZZ_*') { continue }
+    if ($c.default -and $c.default -notin @('((0))','(0)')) { $viol.Add("$($c.table).$($c.column) DEFAULT $($c.default)") }
+  }
+  $bkLabel = if ($hasDefZeroBackup) { '있음' } else { '없음' }
+  Write-Host ("  0 이 아닌 DEFAULT 를 가진 enum 열 {0}개 · U_20 백업표(MIG_DEFZERO_BACKUP) {1}" -f $viol.Count, $bkLabel)
+  foreach ($x in ($viol | Sort-Object)) { Write-Host "    ! $x" }
+  #   S1 은 신세대(1-based) 규약이다. 구세대에서 0 은 정상값(DELETED=0 = 삭제 아님)이므로
+  #   "위반 0개" 가 나와도 그것은 우연이다 — 구세대에 "결함 표식" 해석을 붙이면 거꾸로 읽힌다.
+  $s1 = if ($present -ne $probes.Count)              { '해당 없음 — 신세대가 아니다. 이 DB 에서 enum 0 은 0-based 정상값이다' }
+        elseif ($viol.Count -eq 0 -and $hasDefZeroBackup) { '적용 — 이 DB 에서 enum 0 은 "결함 표식" 이다' }
+        elseif ($viol.Count -eq 0)                   { '규칙과 일치(백업표 없음 — U_20 없이 처음부터 0 이었거나 수동 적용)' }
+        else                                         { '미적용 — 신세대지만 enum 0 은 아직 "기본값" 일 수 있다' }
+  Write-Host ("  => S1: {0}" -f $s1)
+  Write-Host  "     이관 동작은 같다(마이그레이터는 enum 값을 명시해 쓴다). check_zero_rows.ps1 결과를 읽는 기준만 달라진다."
+}
+
 $total = $added.Count + $removed.Count + $changed.Count
 
 if ($total -eq 0) {
@@ -156,7 +224,7 @@ if ($total -eq 0) {
 
 Write-Host ""
 if ($Required) {
-  Write-Error "스키마가 베이스라인과 다릅니다($total 건). 공식 이관을 중단합니다."
+  Write-Error "스키마가 베이스라인과 다릅니다($total 건). 공식 이관을 중단합니다." -ErrorAction Continue
   exit 2
 }
 

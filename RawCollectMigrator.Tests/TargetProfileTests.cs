@@ -274,5 +274,99 @@ namespace RawCollectMigrator.Tests
             Assert.False(MigrationRules.Aliases.ContainsKey("A_START_TIME"));
             Assert.False(MigrationRules.Aliases.ContainsKey("A_END_TIME"));
         }
+
+        // ── 12) 탐지종류 값 영역 (M1) ───────────────────────────────
+        //
+        //   규격 E22/E23 = 1 AI · 2 TR · 4 Unknown. 0 은 정의돼 있지 않고,
+        //   클라이언트가 「결함(0)」으로 전시한다. DB 에 CHECK 가 없어
+        //   0 을 넣어도 INSERT 는 성공한다 — 그래서 여기서만 보증된다.
+
+        public static TheoryData<string, string> DetTypeColumns => new()
+        {
+            { "PREC_SRC_SS_SIG_EVENT", "DETECTING_TYPE" },
+            { "PREC_SRC_SS_SIG_SEGMENT", "DETECT_TYPE" },
+        };
+
+        [Theory]
+        [MemberData(nameof(DetTypeColumns))]
+        public void Det_type_zero_becomes_unknown_four(string table, string column)
+        {
+            Assert.Equal(4, Final.Coerce(table, column, 0));
+            Assert.Equal(4, Final.Coerce(table, column, null));       // 값 없음 = 미상
+        }
+
+        [Theory]
+        [MemberData(nameof(DetTypeColumns))]
+        public void Det_type_allowed_values_pass_through(string table, string column)
+        {
+            Assert.Equal(1, Final.Coerce(table, column, 1));
+            Assert.Equal(2, Final.Coerce(table, column, 2));
+            Assert.Equal(4, Final.Coerce(table, column, 4));
+        }
+
+        /// <summary>
+        /// 이 열들은 261103 묶음 SQL 이 건드린 적이 없다(실측: enum_final·enum_plus1 어느 SQL 에도 없다).
+        /// 0 은 구세대에서도 규격 밖이었다 — 세대로 가르면 구세대 DB 에 계속 0 이 들어간다.
+        /// </summary>
+        [Theory]
+        [MemberData(nameof(DetTypeColumns))]
+        public void Det_type_coercion_is_generation_independent(string table, string column)
+        {
+            Assert.Equal(Final.Coerce(table, column, 0), Legacy.Coerce(table, column, 0));
+            Assert.Equal(4, Legacy.Coerce(table, column, 0));
+            Assert.Equal(1, Legacy.Coerce(table, column, 1));
+        }
+
+        /// <summary>영역 밖 값은 조용히 넘어가지 않는다 — 처리자가 없으면 예외다.</summary>
+        [Theory]
+        [MemberData(nameof(DetTypeColumns))]
+        public void Det_type_out_of_domain_value_is_surfaced(string table, string column)
+        {
+            var ex = Assert.Throws<InvalidDataException>(() => Final.Coerce(table, column, 3));
+            Assert.Contains(column, ex.Message);
+            Assert.Contains("3", ex.Message);
+        }
+
+        /// <summary>처리자가 있으면 알리고 미상으로 적재한다 — 행을 잃지 않되 조용하지도 않다.</summary>
+        [Fact]
+        public void Det_type_out_of_domain_warns_and_falls_back_to_unknown()
+        {
+            var warned = new List<string>();
+            int v = Final.Coerce("PREC_SRC_SS_SIG_EVENT", "DETECTING_TYPE", 7, warned.Add);
+            Assert.Equal(4, v);
+            Assert.Single(warned);
+            Assert.Contains("E22", warned[0]);
+        }
+
+        [Theory]
+        [InlineData("AI", 1)]
+        [InlineData("TR", 2)]
+        [InlineData("ai", 1)]          // 고정폭 라인의 대소문자를 믿지 않는다
+        [InlineData(" TR ", 2)]        // 고정폭 3칸이라 공백이 섞인다
+        [InlineData("", 4)]            // 칸이 빈 행이 실재한다 → 미상
+        [InlineData(null, 4)]
+        [InlineData("XX", 4)]          // 모르는 코드도 미상(규격에 그 값이 있다)
+        public void Det_type_text_codes_map_to_spec_values(string? text, int expected)
+        {
+            Assert.Equal(expected,
+                Final.CoerceFromText("PREC_SRC_SS_SIG_EVENT", "DETECTING_TYPE", text));
+        }
+
+        /// <summary>SSOT 에 영역이 없는 컬럼은 조용히 통과시키지 않는다(설계 누락 방지).</summary>
+        [Fact]
+        public void Coerce_without_ssot_domain_throws()
+        {
+            Assert.Throws<InvalidDataException>(
+                () => Final.Coerce("STD_NB_SNIPPET", "DISTANCE_M", 0));
+        }
+
+        /// <summary>값 영역은 세대 전환(valueTransforms)과 섞이지 않는다 — 두 벌로 적지 않는다.</summary>
+        [Theory]
+        [MemberData(nameof(DetTypeColumns))]
+        public void Det_type_has_no_value_transform_rule(string table, string column)
+        {
+            Assert.Null(MigrationRules.ValueTransform(table, column));
+            Assert.NotNull(MigrationRules.EnumDomain(table, column));
+        }
     }
 }

@@ -191,6 +191,79 @@ namespace RawCollectMigrator.Features.DbToDb
             }
         }
 
+        // ── 값 영역(규격 enum) ───────────────────────────────────────
+        //   [찾기:세대] Transform 과 달리 <b>세대를 보지 않는다.</b> 아래 두 열은 261103 묶음 SQL 이
+        //   건드린 적이 없고(실측 2026-11-04: enum_final·enum_plus1 어느 SQL 에도 없다),
+        //   0 은 구세대에서도 규격 밖이었다. 세대로 가르면 구세대 DB 에 계속 0 을 넣게 된다.
+
+        /// <summary>
+        /// 값을 규격 enum 영역으로 정규화한다. 값이 없으면 그 열의 "미상" 값을 돌려준다.
+        ///
+        /// <para>
+        /// 영역 밖 값은 <b>조용히 넘기지 않는다</b> — <paramref name="onForbidden"/> 이 있으면 알리고
+        /// 미상으로 대체하고, 없으면 예외를 던진다. 0 을 그대로 적재하면 DB 는 받아 주지만
+        /// 클라이언트가 「결함(0)」으로 전시한다(2026-11-03 enum DEFAULT 0 규칙).
+        /// </para>
+        /// </summary>
+        /// <param name="targetTable">타겟 표 이름.</param>
+        /// <param name="targetColumn">타겟 컬럼 이름.</param>
+        /// <param name="raw">소스에서 온 값(null 이면 미상).</param>
+        /// <param name="onForbidden">영역 밖 값을 만났을 때 알림(없으면 예외).</param>
+        /// <returns>그 열에 적법한 값.</returns>
+        public int Coerce(string targetTable, string targetColumn, object? raw,
+                          Action<string>? onForbidden = null)
+        {
+            var dom = Domain(targetTable, targetColumn);
+            if (raw is null or DBNull) return (int)dom.Unknown;
+
+            if (ToLong(raw) is not long v)
+            {
+                var bad = $"{targetTable}.{targetColumn}: 값 '{raw}' 을 정수로 읽을 수 없습니다 " +
+                          $"(규격 {dom.Spec}). 소스를 확인하세요.";
+                if (onForbidden != null) { onForbidden(bad); return (int)dom.Unknown; }
+                throw new InvalidDataException(bad);
+            }
+
+            if (dom.Allowed.Contains(v)) return (int)v;
+            if (dom.Map.TryGetValue(v.ToString(), out var mapped)) return (int)mapped;
+
+            var msg = $"{targetTable}.{targetColumn}: 값 {v} 는 규격 {dom.Spec} 의 영역 " +
+                      $"({string.Join("·", dom.Allowed)}) 밖입니다 ({dom.Note}). " +
+                      $"mapping_rules.json 의 enumDomains 를 확인하세요.";
+            if (onForbidden != null) { onForbidden(msg); return (int)dom.Unknown; }
+            throw new InvalidDataException(msg);
+        }
+
+        /// <summary>
+        /// 레거시 텍스트 코드("AI"·"TR")를 규격 값으로 바꾼다. 빈 값이나 모르는 텍스트는 미상이다.
+        ///
+        /// <para>
+        /// 레거시 이벤트 리스트는 고정폭 3칸에 코드를 담는데, 그 칸이 비어 있는 행이 실재한다.
+        /// 그래서 모르는 텍스트는 예외가 아니라 <b>미상</b> 으로 적재한다 — 규격에 그 값이 있다.
+        /// </para>
+        /// </summary>
+        /// <param name="targetTable">타겟 표 이름.</param>
+        /// <param name="targetColumn">타겟 컬럼 이름.</param>
+        /// <param name="text">레거시 텍스트 코드(null·공백 허용).</param>
+        /// <returns>그 열에 적법한 값.</returns>
+        public int CoerceFromText(string targetTable, string targetColumn, string? text)
+        {
+            var dom = Domain(targetTable, targetColumn);
+            if (string.IsNullOrWhiteSpace(text)) return (int)dom.Unknown;
+
+            var key = text.Trim();
+            foreach (var (k, v) in dom.FromText)
+                if (k.Equals(key, StringComparison.OrdinalIgnoreCase)) return (int)v;
+
+            return (int)dom.Unknown;
+        }
+
+        /// <summary>영역 정의를 꺼낸다. 없으면 SSOT 누락이므로 조용히 넘기지 않는다.</summary>
+        private static RuleEnumDomain Domain(string targetTable, string targetColumn) =>
+            MigrationRules.EnumDomain(targetTable, targetColumn)
+            ?? throw new InvalidDataException(
+                $"{targetTable}.{targetColumn}: mapping_rules.json 의 enumDomains 에 값 영역이 없습니다.");
+
         private static double? ToDouble(object v) =>
             v is null || v is DBNull ? null
             : double.TryParse(Convert.ToString(v), System.Globalization.NumberStyles.Any,

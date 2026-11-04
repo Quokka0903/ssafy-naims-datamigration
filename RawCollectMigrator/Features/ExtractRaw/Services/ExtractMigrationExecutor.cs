@@ -457,7 +457,7 @@ namespace RawCollectMigrator.Features.ExtractRaw
                             var end = h.AudioLengthSec > 0 ? recTime.AddSeconds(h.AudioLengthSec) : recTime;
 
                             prog.Phase = "PREC_SRC_NB_SIG"; progress?.Report(prog);
-                            await InsertNbSigAsync(conn, tx, sigId, storeId, start, end, h.SampleRate, ct);
+                            await InsertNbSigAsync(conn, tx, sigId, storeId, start, end, h.SampleRate, profile, ct);
                             detailN++;
                         }
                     }
@@ -794,10 +794,11 @@ VALUES ( @type, @data, @len );";
         /// <param name="start">추출 시작 시각(KST wall-clock).</param>
         /// <param name="end">추출 종료 시각(WAV 길이가 없으면 start 와 동일).</param>
         /// <param name="sampleRate">샘플레이트(나이퀴스트 산출용, 0 이면 주파수 0).</param>
+        /// <param name="profile">타겟 세대 — DELETED·IS_TRAINING 의 '정상' 값이 세대마다 다르다.</param>
         /// <param name="ct">비동기 취소 토큰.</param>
         private static async Task InsertNbSigAsync(
             SqlConnection conn, SqlTransaction tx, int sigId, int storeId,
-            DateTime start, DateTime end, int sampleRate, CancellationToken ct)
+            DateTime start, DateTime end, int sampleRate, DbToDb.TargetProfile profile, CancellationToken ct)
         {
             // 주파수는 참고용 — 나이퀴스트(fs/2) 로 채운다(기존 데이터 관례).
             float nyquist = sampleRate > 0 ? sampleRate / 2f : 0f;
@@ -808,7 +809,7 @@ INSERT INTO PREC_SRC_NB_SIG
   EXTRACT_START_DATETIME, EXTRACT_END_DATETIME,
   LOFAR_START_FREQ, LOFAR_END_FREQ, DEMON_START_FREQ, DEMON_END_FREQ,
   IS_TRAINING, CHNG_DATETIME, DELETED )
-VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, 0, @chngDt, 0 );";
+VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, @isTraining, @chngDt, @deleted );";
 
             using var cmd = new SqlCommand(sql, conn, tx);
             cmd.Parameters.AddWithValue("@sig", sigId);
@@ -817,6 +818,13 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, 0, @chngDt, 0 );";
             cmd.Parameters.AddWithValue("@ed", end);
             cmd.Parameters.AddWithValue("@nyq", nyquist);
             cmd.Parameters.AddWithValue("@chngDt", DateTime.Now);
+            // [찾기:세대] 1차 반영(32cf14e)이 SSOT 에 PREC_SRC_NB_SIG.DELETED 규칙({0:1,1:2})을 적고도
+            //   여기 SQL 의 리터럴 0 을 그대로 두었다 — 신세대에서 협대역 발췌 행이 전부 DELETED=0
+            //   (결함 표식)으로 들어갔다. 형제 표(PREC_SRC_SIG·SS_SIG_EVENT·SUPPLEMENT)와 같은 길로 낸다.
+            //   InsertColumnAuditTests 가 "규칙 있는 열에 리터럴 금지" 로 이 자리를 지킨다.
+            cmd.Parameters.AddWithValue("@deleted",
+                (short)Convert.ToInt16(profile.Transform("PREC_SRC_NB_SIG", "DELETED", 0) ?? (short)0));
+            cmd.Parameters.AddWithValue("@isTraining", profile.Default("IS_TRAINING") ?? 0);
 
             await cmd.ExecuteNonQueryAsync(ct);
         }
@@ -855,7 +863,9 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, 0, @chngDt, 0 );";
                 endUs   = NormalizeDayOffsetMicros(ev.EndTime);
                 if (endUs < startUs) endUs = startUs;
                 lenUs   = ev.EventLength > 0 ? ev.EventLength : (endUs - startUs);
-                detType = ParseDetType(ev.DetectingType);
+                // [찾기:세대] 규격 E22 = 1 AI · 2 TR · 4 Unknown. 0 은 규격 밖이고
+                //   클라이언트가 「결함(0)」으로 전시한다 — 값표는 enumDomains(SSOT)에 있다.
+                detType = profile.CoerceFromText("PREC_SRC_SS_SIG_EVENT", "DETECTING_TYPE", ev.DetectingType);
                 manual  = ev.ManualOrAuto ? 1 : 0;
                 sigStart = recTime.Date.AddTicks(startUs * 10);   // μs → tick(100ns)
             }
@@ -868,7 +878,9 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, 0, @chngDt, 0 );";
                 long durUs = (long)Math.Round(Math.Max(0, wh.AudioLengthSec) * 1_000_000.0);
                 endUs = startUs + durUs;
                 lenUs = durUs;
-                detType = 0;
+                // 이벤트 정보가 없으면 탐지종류를 알 수 없다 → 규격의 미상(E22 = 4).
+                //   0 은 "코드가 값을 안 넣었다" 는 결함 표식이라 쓰면 안 된다.
+                detType = profile.Coerce("PREC_SRC_SS_SIG_EVENT", "DETECTING_TYPE", null);
                 manual = 0;
                 sigStart = recTime;
             }
@@ -934,7 +946,10 @@ VALUES ( @ev, @st, @ed, @len, @x, @y, @dt, @fc, @sf, @ef, @mode, @cf, @bw, @isTr
             cmd.Parameters.AddWithValue("@len", len);
             cmd.Parameters.AddWithValue("@x", (float)seg.LDAx);
             cmd.Parameters.AddWithValue("@y", (float)seg.LDAy);
-            cmd.Parameters.AddWithValue("@dt", seg.DetectingType);
+            // [찾기:세대] 규격 E23 영역으로 정규화 — 리더가 모른 0 은 미상(4)으로.
+            //   영역 밖 값은 예외로 드러낸다(조용히 적재하면 「결함(값)」으로 전시된다).
+            cmd.Parameters.AddWithValue("@dt",
+                profile.Coerce("PREC_SRC_SS_SIG_SEGMENT", "DETECT_TYPE", seg.DetectingType));
             cmd.Parameters.AddWithValue("@fc", seg.FrameCount);
             cmd.Parameters.AddWithValue("@sf", (float)seg.StartFreq);
             cmd.Parameters.AddWithValue("@ef", (float)seg.EndFreq);
@@ -987,14 +1002,6 @@ VALUES ( @ev, @st, @ed, @len, @x, @y, @dt, @fc, @sf, @ef, @mode, @cf, @bw, @isTr
             if (us < 0 || us + 1 >= name.Length) return -1;
             return long.TryParse(name.AsSpan(us + 1), out var n) ? n : -1;
         }
-
-        /// <summary>검출타입 문자열("AI"→1, "TR"→2, 그 외/공백→0)을 DB 코드값으로 변환한다.</summary>
-        private static int ParseDetType(string s) => s?.Trim().ToUpperInvariant() switch
-        {
-            "AI" => 1,
-            "TR" => 2,
-            _ => 0
-        };
 
         /// <summary>DB 컬럼 길이에 맞춰 문자열을 max 자로 자른다(초과 시 앞에서 자름, 이하면 원본 그대로).</summary>
         // [NAIMS-ISSUE:CHAR-PADDING] 이 경로의 문자열은 파일 트리·고정폭 바이너리 레코드에서 온다.

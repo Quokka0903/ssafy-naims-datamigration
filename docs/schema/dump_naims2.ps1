@@ -9,6 +9,10 @@
   출력:
     기본은 이 스크립트 옆(docs/schema/naims2_schema.txt)이다.
     -Out 으로 다른 경로를 줄 수 있다.
+    -Json 이면 같은 이름의 .json 도 쓴다. JSON 의 열마다 default(DEFAULT 정의 문자열, 없으면 null)가
+    들어 있다 — .txt 형식은 바꾸지 않았다(문서 파이프라인이 읽는다).
+    왜 default 를 싣나: 2026-11-03 enum DEFAULT 0 규칙 이후 "INSERT 에서 빠진 enum 열" 은
+    DEFAULT 0 = 결함 행이 된다. DB 없이 그것을 잡는 단위시험(InsertColumnAuditTests)이 이 값을 본다.
 
   예)
     .\dump_naims2.ps1
@@ -56,10 +60,12 @@ $cmd = $cn.CreateCommand()
 $cmd.CommandText = @'
 SELECT t.name AS tbl, c.column_id, c.name AS col,
        ty.name AS typ, c.max_length AS ml, c.precision AS pr, c.scale AS sc,
-       c.is_nullable AS nb, c.is_identity AS idt, c.is_computed AS cmp
+       c.is_nullable AS nb, c.is_identity AS idt, c.is_computed AS cmp,
+       dc.definition AS dflt
 FROM sys.tables t
 JOIN sys.columns c ON c.object_id = t.object_id
 JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
 ORDER BY t.name, c.column_id
 '@
 $r = $cmd.ExecuteReader()
@@ -81,9 +87,11 @@ while ($r.Read()) {
   if ([bool]$r["idt"]) { $flags += " IDENTITY" }
   if ([bool]$r["cmp"]) { $flags += " COMPUTED" }
   [void]$sb.AppendLine(("{0}`t{1}{2}" -f $r["col"], $t2, $flags))
+  $dflt = if ($r["dflt"] -is [DBNull]) { $null } else { [string]$r["dflt"] }
   $cols.Add([pscustomobject]@{
     table = $tbl; column = [string]$r["col"]; type = $t2
     nullable = [bool]$r["nb"]; identity = [bool]$r["idt"]; computed = [bool]$r["cmp"]
+    default = $dflt
   })
 }
 $r.Close()
@@ -145,7 +153,8 @@ if ($Json) {
     tableCount = $nTbl; columnCount = $cols.Count
     columns = $cols
   }
-  $payload | ConvertTo-Json -Depth 5 -Compress |
-    Set-Content -Path $jp -Encoding utf8NoBOM
+  # utf8NoBOM 은 pwsh 7 전용이다 — .NET 으로 써서 Windows PowerShell 5.1 에서도 같은 바이트가 나오게 한다.
+  $jsonText = $payload | ConvertTo-Json -Depth 5 -Compress
+  [System.IO.File]::WriteAllText([System.IO.Path]::GetFullPath($jp), $jsonText, (New-Object System.Text.UTF8Encoding $false))
   Write-Host ("열 단위 JSON → {0}" -f $jp)
 }

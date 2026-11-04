@@ -103,6 +103,46 @@ namespace RawCollectMigrator.Features.DbToDb
         public string Key => $"{Target}.{Column}";
     }
 
+    /// <summary>
+    /// 규격 enum 한 열의 <b>값 영역</b> (JSON enumDomains[]).
+    ///
+    /// <para>
+    /// <see cref="RuleValueTransform"/> 과 다르다 — 그쪽은 "종전값을 최종값으로 옮기는" 세대 전환이고,
+    /// 이쪽은 "이 열에 들어갈 수 있는 값은 이것뿐" 이라는 영역 정의다. 영역은 세대가 아니라 규격에서 온다.
+    /// </para>
+    /// </summary>
+    public sealed class RuleEnumDomain
+    {
+        public string Target { get; set; } = "";
+        public string Column { get; set; } = "";
+        /// <summary>규격 E-코드(예: "E22").</summary>
+        public string Spec { get; set; } = "";
+        /// <summary>이 열에 적법한 값 전부.</summary>
+        public List<long> Allowed { get; set; } = new();
+        /// <summary>"모른다" 를 뜻하는 적법한 값. 값이 없거나 영역 밖 텍스트일 때 쓴다.</summary>
+        public long Unknown { get; set; }
+        /// <summary>영역 밖 값 → 적법한 값 (예: 0 → 4). 여기에도 없으면 드러낸다.</summary>
+        public Dictionary<string, long> Map { get; set; } = new();
+        /// <summary>레거시 텍스트 코드 → 값 (예: "AI" → 1).</summary>
+        public Dictionary<string, long> FromText { get; set; } = new();
+        public string Note { get; set; } = "";
+
+        public string Key => $"{Target}.{Column}";
+    }
+
+    /// <summary>
+    /// 0 값 행(결함 표식) 사후 점검 범위 (JSON zeroRowAudit).
+    /// <para>열 이름 목록은 NAIMS2 측 D_Check_ZeroRows.sql 을 옮겨 적은 것이다 — 경로로 참조하지 않는다.</para>
+    /// </summary>
+    public sealed class RuleZeroRowAudit
+    {
+        /// <summary>enum 으로 보고 0 을 결함으로 세는 열 이름(정수형일 때만).</summary>
+        public List<string> Columns { get; set; } = new();
+        /// <summary>RawCollectMigrator 가 SQL 을 손으로 쓰는 표.</summary>
+        public List<string> HandWrittenTables { get; set; } = new();
+        public string Note { get; set; } = "";
+    }
+
     /// <summary>보조정보(로그시트) 적재 규약 (JSON supplement).</summary>
     public sealed class RuleSupplement
     {
@@ -154,6 +194,12 @@ namespace RawCollectMigrator.Features.DbToDb
 
         [JsonPropertyName("schemaGeneration")] public RuleSchemaGeneration SchemaGeneration { get; set; } = new();
         [JsonPropertyName("valueTransforms")] public List<RuleValueTransform> ValueTransforms { get; set; } = new();
+
+        /// <summary>규격 enum 열의 값 영역. 세대와 무관하다 — <see cref="RuleEnumDomain"/> 참조.</summary>
+        [JsonPropertyName("enumDomains")] public List<RuleEnumDomain> EnumDomains { get; set; } = new();
+
+        /// <summary>0 값 행 사후 점검 범위 — <see cref="RuleZeroRowAudit"/> 참조.</summary>
+        [JsonPropertyName("zeroRowAudit")] public RuleZeroRowAudit ZeroRowAudit { get; set; } = new();
 
         /// <summary>컬럼명 → 세대별 기본값. 소스에 동명 컬럼이 <b>없을 때만</b> 쓴다.</summary>
         [JsonPropertyName("generationDefaults")]
@@ -314,6 +360,15 @@ namespace RawCollectMigrator.Features.DbToDb
 
         public static RuleValueTransform? ValueTransform(string targetTable, string targetColumn) =>
             ValueTransforms.TryGetValue($"{targetTable}.{targetColumn}", out var t) ? t : null;
+
+        private static Dictionary<string, RuleEnumDomain>? _enumDomains;
+        public static IReadOnlyDictionary<string, RuleEnumDomain> EnumDomains =>
+            _enumDomains ??= Model.EnumDomains
+                .GroupBy(d => d.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        public static RuleEnumDomain? EnumDomain(string targetTable, string targetColumn) =>
+            EnumDomains.TryGetValue($"{targetTable}.{targetColumn}", out var d) ? d : null;
 
         private static Dictionary<string, RuleNewTargetColumn>? _newCols;
         public static IReadOnlyDictionary<string, RuleNewTargetColumn> NewTargetColumns =>
