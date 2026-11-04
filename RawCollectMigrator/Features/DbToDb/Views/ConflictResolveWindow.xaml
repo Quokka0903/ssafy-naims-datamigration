@@ -1,4 +1,4 @@
-<Window x:Class="RawCollectMigrator.Features.DbToDb.ConflictResolveWindow"
+﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.ConflictResolveWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="♻ 멱등 충돌 해결 — 타겟에 이미 있는 행을 유지할지, 덮어쓸지 정합니다"
