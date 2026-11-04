@@ -1,9 +1,10 @@
-﻿using System.Collections.ObjectModel;
-using System.Data;
+﻿using System.Data;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+
+using RawCollectMigrator.Infrastructure.Mvvm;
 
 namespace RawCollectMigrator.Features.DbToDb;
 
@@ -17,19 +18,6 @@ namespace RawCollectMigrator.Features.DbToDb;
 /// </summary>
 public partial class MigrationResultWindow : Window
 {
-    private readonly DbToDbOptions _opt;
-    private readonly ObservableCollection<ResultTabItem> _tabs = new();
-
-    // [찾기:레코드매칭] 레코드 단위 대조 탭 상태
-    private readonly MigrationReport _report;
-    private DataView? _matchView;
-    private string _matchTitle = "";
-
-    /// <summary>소스 이름컬럼 복호화용 컨텍스트(최초 필요 시 1회 Probe).</summary>
-    private readonly CryptoContext _crypto = new();
-
-    /// <summary>Probe 를 Task 로 캐시해 동시 호출(탭 로드 경합)이 같은 Probe 를 await 하게 한다.</summary>
-    private Task? _cryptoProbeTask;
 
     // ContentTemplate 는 탭 전환 시 재사용되는 단일 인스턴스라 그리드도 각 1개다.
     private DataGrid? _srcGrid, _tgtGrid;
@@ -37,372 +25,31 @@ public partial class MigrationResultWindow : Window
 
     private static readonly Brush HoverBrush = new SolidColorBrush(Color.FromRgb(0x3f, 0x5f, 0x3f));
 
-    // [찾기:트리정렬]
-    /// <summary>
-    /// 테이블을 <b>계통 트리 순</b>으로 늘어놓는다: 뿌리부터 깊이 우선, 부모 바로 뒤에 그 자식.
-    /// 형제 사이 순서는 <see cref="MigrationPlan"/> 에 적힌 순서를 따른다 — 그게 사람이 정한 순서다.
-    /// 계획에 없는 표는 뒤에 원래 순서대로 붙인다(빠뜨리지 않는 것이 정렬보다 중요하다).
-    /// </summary>
-    private static List<TableResult> OrderByTree(IReadOnlyList<TableResult> tables)
-    {
-        var plans = MigrationPlan.Defaults();
-        var rank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < plans.Count; i++) rank[plans[i].SourceTable] = i;
-
-        var byName = new Dictionary<string, TableResult>(StringComparer.OrdinalIgnoreCase);
-        foreach (var t in tables) byName[t.Source] = t;
-
-        // 부모 → 자식들. 부모는 첫 번째 FK 로 정한다(다중 FK 표는 한 계통에만 매단다 —
-        // 같은 표가 두 번 나오면 그게 더 헷갈린다).
-        var childrenOf = new Dictionary<string, List<TablePlan>>(StringComparer.OrdinalIgnoreCase);
-        var roots = new List<TablePlan>();
-        foreach (var p in plans)
-        {
-            if (!byName.ContainsKey(p.SourceTable)) continue;
-            var parent = p.ForeignKeys
-                .Select(f => f.ParentSourceTable)
-                .FirstOrDefault(n => byName.ContainsKey(n)
-                                     && !n.Equals(p.SourceTable, StringComparison.OrdinalIgnoreCase));
-            if (parent == null) { roots.Add(p); continue; }
-            if (!childrenOf.TryGetValue(parent, out var list))
-                childrenOf[parent] = list = new List<TablePlan>();
-            list.Add(p);
-        }
-
-        var outp = new List<TableResult>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        void Walk(TablePlan p)
-        {
-            if (!seen.Add(p.SourceTable)) return;      // 순환·중복 방어
-            if (byName.TryGetValue(p.SourceTable, out var t)) outp.Add(t);
-            if (!childrenOf.TryGetValue(p.SourceTable, out var kids)) return;
-            foreach (var k in kids.OrderBy(k => rank.GetValueOrDefault(k.SourceTable, int.MaxValue)))
-                Walk(k);
-        }
-        foreach (var r in roots.OrderBy(r => rank.GetValueOrDefault(r.SourceTable, int.MaxValue)))
-            Walk(r);
-
-        foreach (var t in tables)          // 계획 밖의 표도 빠뜨리지 않는다
-            if (seen.Add(t.Source)) outp.Add(t);
-        return outp;
-    }
-
     /// <param name="report">방금 끝난 이관의 테이블별 집계(ID 짝 포함).</param>
     /// <param name="opt">실행에 쓴 옵션 — 레코드·행수 재조회용 접속 정보를 재사용한다.</param>
     public MigrationResultWindow(MigrationReport report, DbToDbOptions opt)
     {
         InitializeComponent();
-        _opt = opt;
-        _report = report;
-
-        // [찾기:트리정렬] 탭은 <테이블 트리 순>으로 늘어놓는다 —
-        //   CLASSES → VESSEL_DATA → CHARACTERISTICS … 처럼 부모 바로 뒤에 그 자식이 온다.
-        //   실행 순서(위상 정렬)는 "넣을 수 있는 순서" 라 사람이 훑기엔 흩어져 보인다.
-        //   사람은 자료를 계통으로 기억하므로, 찾는 순서와 늘어놓는 순서가 같아야 한다.
-        foreach (var t in OrderByTree(report.Tables))
-            _tabs.Add(new ResultTabItem(t));
-
-        Tabs.ItemsSource = _tabs;
-        HeaderTotals.Text =
-            $"대상 {report.Tables.Count}개 테이블  ·  적재 {report.TotalInserted:N0} / 재사용 {report.TotalReused:N0}" +
-            $" / 건너뜀 {report.TotalSkipped:N0} / 오류 {report.TotalErrors:N0}   ({DateTime.Now:yyyy-MM-dd HH:mm} 커밋)";
-
-        if (_tabs.Count > 0) Tabs.SelectedIndex = 0;
-
-        BuildOverview(report);
-        OverviewGrid.ItemsSource = _overview;
-        _ = RefreshOverviewTargetCountsAsync();
-
-        // 레코드 매칭 탭: 짝이 기록된 테이블만 고를 수 있게 한다(빈 표를 보여주지 않으려고).
-        MatchTableCombo.ItemsSource = _tabs.Where(t => t.Result.IdPairs.Count > 0).ToList();
-        if (MatchTableCombo.Items.Count > 0) MatchTableCombo.SelectedIndex = 0;
-        else MatchSummary.Text =
-            "(소스 PK → 타겟 RECORD_ID) 짝이 기록된 테이블이 없습니다 — 대조할 레코드가 없습니다.";
+        ViewModel = new MigrationResultViewModel(report, opt, new WpfDialogService(() => this),
+            (srcTable, srcPk, tgtTable, tgtId) => OpenPreview(opt, srcTable, srcPk, tgtTable, tgtId));
+        DialogViewModel.Attach(this, ViewModel);
+        Loaded += async (_, _) => await ViewModel.InitializeAsync();
     }
 
-    // ══════════ 전체 요약(Overview) ══════════
+    public MigrationResultViewModel ViewModel { get; }
 
-    private readonly ObservableCollection<OverviewRow> _overview = new();
-
-    /// <summary>리포트에서 테이블별 요약 행과 총계를 만든다(타겟 현재 행수는 이후 비동기로 채움).</summary>
-    private void BuildOverview(MigrationReport report)
-    {
-        _overview.Clear();
-        foreach (var t in report.Tables) _overview.Add(new OverviewRow(t));
-
-        int okCnt = _overview.Count(r => r.StateKey == "Ok");
-        int misCnt = _overview.Count(r => r.StateKey == "Mismatch");
-        int errCnt = _overview.Count(r => r.StateKey == "Error");
-        int blkCnt = _overview.Count(r => r.StateKey == "Blocked");
-        int srcTotal = report.Tables.Sum(t => t.SourceRows);
-        int derived = report.Tables.Sum(t => t.DerivedChildren);
-
-        OverviewTotals.Text =
-            $"대상 {report.Tables.Count}개 테이블  ·  소스 {srcTotal:N0}행  →  " +
-            $"적재 {report.TotalInserted:N0} / 재사용 {report.TotalReused:N0} / 건너뜀 {report.TotalSkipped:N0}" +
-            (derived > 0 ? $" / 산출자식 {derived:N0}" : "") +
-            $" / 오류 {report.TotalErrors:N0}";
-
-        OverviewCheck.Text =
-            $"검산 일치 {okCnt} · 불일치 {misCnt} · 오류 {errCnt} · 차단 {blkCnt}" +
-            (misCnt + errCnt + blkCnt == 0
-                ? "   ✅ 모든 테이블이 검산을 통과했습니다."
-                : "   ⚠ 색이 표시된 행을 확인하세요(불일치=주황, 오류=빨강).");
-    }
-
-    /// <summary>각 타겟 테이블의 현재 행수를 조회해 요약에 채운다(DB 접근).</summary>
-    private async Task RefreshOverviewTargetCountsAsync()
-    {
-        foreach (var r in _overview)
-        {
-            if (r.StateKey == "Blocked") continue;
-            try
-            {
-                var n = await TableInspector.TryGetRowCountAsync(
-                    DbProviderKind.MsSql, DbConnectionMode.Direct, _opt.TargetConnStr, r.Target);
-                r.SetTargetNow(n);
-            }
-            catch { /* 요약 보조 정보 — 실패해도 창을 막지 않는다 */ }
-        }
-    }
-
-    private async void OnRefreshOverview(object sender, RoutedEventArgs e)
-        => await RefreshOverviewTargetCountsAsync();
-
-    /// <summary>요약표를 CSV 로 내보낸다(검증 산출물 제출용).</summary>
-    private void OnExportOverviewCsv(object sender, RoutedEventArgs e)
+    /// <summary>레코드 미리보기 창을 띄운다(모달 아님 — 결과 창을 보면서 함께 본다).</summary>
+    private void OpenPreview(DbToDbOptions opt, string sourceTable, long sourcePk, string targetTable, long targetId)
     {
         try
         {
-            var dlg = new Microsoft.Win32.SaveFileDialog
-            {
-                Title = "이관 요약 CSV 저장",
-                Filter = "CSV 파일 (*.csv)|*.csv",
-                FileName = $"이관요약_{DateTime.Now:yyyyMMdd_HHmmss}.csv",
-            };
-            if (dlg.ShowDialog() != true) return;
-
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine("상태,소스 테이블,타겟 테이블,소스,적재,재사용,건너뜀,산출자식,오류,이관 후 타겟,검산");
-            foreach (var r in _overview)
-                sb.AppendLine(string.Join(",", new[]
-                {
-                    r.StateText, r.Source, r.Target, r.SourceRows.ToString(), r.Inserted.ToString(),
-                    r.Reused.ToString(), r.Skipped.ToString(), r.Derived.ToString(), r.Errors.ToString(),
-                    r.TargetNow, r.CheckText,
-                }.Select(Csv)));
-
-            // 엑셀이 한글을 깨뜨리지 않도록 UTF-8 BOM 으로 저장한다.
-            System.IO.File.WriteAllText(dlg.FileName, sb.ToString(), new System.Text.UTF8Encoding(true));
-            MessageBox.Show(this, "저장했습니다.\n\n" + dlg.FileName, "CSV 내보내기",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            new RecordPreviewWindow(opt, sourceTable, sourcePk, targetTable, targetId)
+            { Owner = this }.Show();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "CSV 저장 실패\n\n" + ex.Message, "CSV 내보내기",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, "미리보기를 열지 못했습니다: " + ex.Message);
         }
-    }
-
-    /// <summary>CSV 한 칸 이스케이프(쉼표·따옴표·줄바꿈 포함 시 따옴표로 감싼다).</summary>
-    private static string Csv(string? v)
-    {
-        v ??= "";
-        return v.Contains(',') || v.Contains('"') || v.Contains('\n')
-            ? "\"" + v.Replace("\"", "\"\"") + "\""
-            : v;
-    }
-
-    // ══════════ 탭 로드 ══════════
-
-    /// <summary>
-    /// 탭 선택 시 해당 테이블의 좌우 레코드를 최초 1회 로드한다.
-    /// 내부 컨트롤(콤보·그리드)의 SelectionChanged 도 버블링되어 들어오므로 원본이 TabControl 일 때만 처리한다.
-    /// </summary>
-    private async void OnTabSelected(object sender, SelectionChangedEventArgs e)
-    {
-        if (!ReferenceEquals(e.OriginalSource, Tabs)) return;
-        if (Tabs.SelectedItem is not ResultTabItem tab || tab.Loaded) return;
-        tab.Loaded = true;
-        await LoadTabAsync(tab);
-    }
-
-    private int CurrentLimit()
-    {
-        var t = (RowLimitCombo.SelectedItem as ComboBoxItem)?.Content?.ToString();
-        return int.TryParse(t, out var n) ? n : 100;
-    }
-
-    /// <summary>표시 행수 변경 시 모든 탭을 미로드 상태로 되돌리고 현재 탭만 다시 읽는다.</summary>
-    private async void OnRowLimitChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded) return;
-        foreach (var t in _tabs) t.Loaded = false;
-        if (Tabs.SelectedItem is ResultTabItem cur)
-        {
-            cur.Loaded = true;
-            await LoadTabAsync(cur);
-        }
-    }
-
-    /// <summary>
-    /// 선택 탭의 소스/타겟 레코드를 ID 짝 순서로 로드한다(DB 접근).
-    /// 좌우 DataTable 은 짝 순서로 재정렬해 같은 행 인덱스 = 같은 이관 건이 되게 하고,
-    /// 셀 동기화용 컬럼 대응(ColumnMapper)도 함께 만든다.
-    /// </summary>
-    private async Task LoadTabAsync(ResultTabItem tab)
-    {
-        var r = tab.Result;
-        int limit = CurrentLimit();
-        tab.MappingSummary = "레코드 대조 조회 중…";
-        tab.SourceView = null;
-        tab.TargetView = null;
-        try
-        {
-            var srcCols = await TableInspector.GetColumnsAsync(
-                _opt.SourceKind, _opt.SourceMode, _opt.SourceConnStr, r.Source);
-            var tgtCols = await TableInspector.GetColumnsAsync(
-                DbProviderKind.MsSql, DbConnectionMode.Direct, _opt.TargetConnStr, r.Target);
-
-            if (srcCols.Count == 0 || tgtCols.Count == 0)
-            {
-                tab.MappingSummary = srcCols.Count == 0
-                    ? $"소스 테이블 '{r.Source}' 스키마를 읽지 못했습니다 (연결 끊김 또는 접근 불가)."
-                    : $"타겟 테이블 '{r.Target}' 스키마를 읽지 못했습니다.";
-                return;
-            }
-
-            var maps = ColumnMapper.Build(srcCols, tgtCols, r.Source);
-
-            var pairs = r.IdPairs.Take(limit).ToList();
-            if (pairs.Count == 0 || string.IsNullOrEmpty(r.SourcePk))
-            {
-                tab.MappingSummary =
-                    "이번 실행에서 (소스 PK → 타겟 RECORD_ID) 짝이 기록된 행이 없어 대조할 레코드가 없습니다. " +
-                    "(부모단위 스킵·링크 재사용 행은 타겟 RECORD_ID 를 몰라 짝을 기록하지 않습니다)";
-            }
-            else
-            {
-                var crypto = await CryptoForAsync(r.Source);
-                var srcIds = pairs.Select(p => p.Src).ToList();
-                var tgtIds = pairs.Select(p => p.Tgt).ToList();
-
-                var srcDt = await TableInspector.GetRowsByIdsAsync(
-                    _opt.SourceKind, _opt.SourceMode, _opt.SourceConnStr,
-                    r.Source, srcCols, r.SourcePk, srcIds, crypto);
-                var tgtDt = await TableInspector.GetRowsByIdsAsync(
-                    DbProviderKind.MsSql, DbConnectionMode.Direct, _opt.TargetConnStr,
-                    r.Target, OrderTargetCols(srcCols, tgtCols, maps), "RECORD_ID", tgtIds);
-
-                var srcAligned = AlignByIds(srcDt, r.SourcePk, srcIds);
-                var tgtAligned = AlignByIds(tgtDt, "RECORD_ID", tgtIds);
-
-                tab.BuildColumnMaps(maps, srcAligned, tgtAligned);
-                tab.SourceView = srcAligned.DefaultView;
-                tab.TargetView = tgtAligned.DefaultView;
-
-                int exact   = maps.Count(x => x.Status == MappingStatus.Exact);
-                int rename  = maps.Count(x => x.Status == MappingStatus.Renamed);
-                int srcOnly = maps.Count(x => x.Status == MappingStatus.SourceOnly);
-                int tgtOnly = maps.Count(x => x.Status == MappingStatus.TargetOnly);
-                tab.MappingSummary =
-                    $"컬럼 대응 — 일치 {exact} · 이름변경 {rename} · 소스에만 {srcOnly} · 타겟에만 {tgtOnly}" +
-                    $"   |   대조 {pairs.Count:N0}행 표시 (짝 확인 {r.IdPairs.Count:N0}건, 상한 {limit})" +
-                    (crypto != null ? "   |   암호화 컬럼은 복호값으로 전시" : "");
-            }
-
-            var tgtNow = await TableInspector.TryGetRowCountAsync(
-                DbProviderKind.MsSql, DbConnectionMode.Direct, _opt.TargetConnStr, r.Target);
-            tab.RefreshStats(tgtNow);
-        }
-        catch (Exception ex)
-        {
-            tab.MappingSummary = "레코드 대조 로드 실패: " + ex.Message;
-        }
-    }
-
-    /// <summary>
-    /// 소스 이름컬럼 복호화가 필요한 테이블이면 복호화 컨텍스트를 준비해 돌려준다(최초 1회 Probe).
-    /// 복호화 규칙을 못 찾으면 null — 암호화 컬럼은 숨겨진다.
-    /// </summary>
-    private async Task<CryptoContext?> CryptoForAsync(string sourceTable)
-    {
-        if (!_opt.UseDecryption) return null;
-        if (!CryptoContext.RequiresDecryption(_opt.SourceKind, sourceTable)) return null;
-        // Probe 를 Task 로 캐시한다. 탭이 거의 동시에 로드돼도 두 번째 호출이 같은 Probe 를
-        // await 하므로, 완료 전 CanDecrypt=false 를 보고 암호화 컬럼을 숨기는 일이 없다.
-        _cryptoProbeTask ??= ProbeCryptoAsync();
-        await _cryptoProbeTask;
-        return _crypto.CanDecrypt ? _crypto : null;
-    }
-
-    private async Task ProbeCryptoAsync()
-    {
-        _crypto.DecryptionEnabled = true;
-        try { await _crypto.ProbeAsync(_opt.SourceKind, _opt.SourceMode, _opt.SourceConnStr); }
-        catch { /* 복호화는 부가 전시 — 실패해도 대조를 막지 않는다 */ }
-    }
-
-    /// <summary>
-    /// 타겟 컬럼을 "소스 컬럼 순서에 대응되는 것 먼저, 나머지는 뒤에"로 정렬한다.
-    /// 좌우 그리드의 컬럼 진행 방향이 같아야 눈으로 나란히 비교할 수 있다.
-    /// </summary>
-    private static List<ColumnInfo> OrderTargetCols(
-        IReadOnlyList<ColumnInfo> srcCols, IReadOnlyList<ColumnInfo> tgtCols, List<ColumnMapping> maps)
-    {
-        var srcToTgt = maps
-            .Where(m => m.Status is MappingStatus.Exact or MappingStatus.Renamed)
-            .GroupBy(m => m.SourceName, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First().TargetName, StringComparer.OrdinalIgnoreCase);
-        var tgtByName = tgtCols.ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
-
-        var ordered = new List<ColumnInfo>();
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var s in srcCols)
-            if (srcToTgt.TryGetValue(s.Name, out var tn)
-                && tgtByName.TryGetValue(tn, out var tc) && used.Add(tc.Name))
-                ordered.Add(tc);
-        foreach (var t in tgtCols)
-            if (used.Add(t.Name)) ordered.Add(t);
-        return ordered;
-    }
-
-    /// <summary>
-    /// 조회 결과를 ID 순서(=이관 짝 순서)로 재정렬한 새 DataTable 을 만든다.
-    /// 조회에서 빠진 ID(삭제됨 등)는 ID 만 채운 빈 행으로 남겨 좌우 행 인덱스를 유지한다.
-    /// </summary>
-    private static DataTable AlignByIds(DataTable dt, string idCol, IReadOnlyList<long> order)
-    {
-        var res = dt.Clone();
-        // dt.Load 가 스키마의 NOT NULL 을 그대로 가져오므로, 빈 행을 넣을 수 있게 제약을 푼다.
-        res.Constraints.Clear();
-        foreach (DataColumn c in res.Columns)
-        {
-            c.AllowDBNull = true;
-            c.AutoIncrement = false;
-            c.ReadOnly = false;
-        }
-
-        var byId = new Dictionary<long, DataRow>();
-        if (dt.Columns.Contains(idCol))
-            foreach (DataRow row in dt.Rows)
-                if (row[idCol] != DBNull.Value && long.TryParse(Convert.ToString(row[idCol]), out var id))
-                    byId[id] = row;
-
-        foreach (var id in order)
-        {
-            if (byId.TryGetValue(id, out var row))
-            {
-                res.ImportRow(row);
-            }
-            else
-            {
-                var blank = res.NewRow();
-                if (res.Columns.Contains(idCol)) blank[idCol] = id;
-                res.Rows.Add(blank);
-            }
-        }
-        return res;
     }
 
     // ══════════ 셀 선택·호버 동기화 ══════════
@@ -562,89 +209,6 @@ public partial class MigrationResultWindow : Window
         return null;
     }
 
-    // ══════════ 레코드 매칭 탭 ══════════
-    // [찾기:레코드매칭]
-
-    private async void OnMatchTableChanged(object sender, SelectionChangedEventArgs e)
-        => await LoadMatchAsync();
-
-    private async void OnMatchReload(object sender, RoutedEventArgs e)
-        => await LoadMatchAsync();
-
-    private void OnMatchFilterChanged(object sender, SelectionChangedEventArgs e) => ApplyMatchFilter();
-
-    private async void OnMatchModeChanged(object sender, SelectionChangedEventArgs e)
-        => await LoadMatchAsync();
-
-    /// <summary>
-    /// 고른 테이블의 레코드 매칭표를 만들어 그리드에 올린다.
-    /// 짝(소스 PK ↔ 타겟 RECORD_ID)은 이번 실행 기록이라 추정이 없고,
-    /// 여기서 확인하는 것은 "짝지어진 두 행의 값이 실제로 같은가"다.
-    /// </summary>
-    private async Task LoadMatchAsync()
-    {
-        if (MatchTableCombo?.SelectedItem is not ResultTabItem tab) return;
-        var r = tab.Result;
-
-        MatchGrid.ItemsSource = null;
-        MatchTgtGrid.ItemsSource = null;
-        _matchView = null;
-        MatchSummary.Text = $"{r.Source} → {r.Target} 레코드 대조 중…";
-
-        try
-        {
-            var plan = MigrationPlan.Defaults()
-                .FirstOrDefault(p => p.SourceTable.Equals(r.Source, StringComparison.OrdinalIgnoreCase));
-            var crypto = await CryptoForAsync(r.Source);
-
-            bool byKey = MatchModeCombo?.SelectedIndex == 1;
-            var res = byKey
-                ? await RecordMatchBuilder.BuildByKeyAsync(r, plan, _opt, crypto, CurrentLimit())
-                : await RecordMatchBuilder.BuildAsync(
-                      r, plan, _opt, TranslateFk, crypto, CurrentLimit());
-
-            if (res.Table.Columns.Count == 0)
-            {
-                MatchSummary.Text = res.Summary;
-                return;
-            }
-
-            _matchTitle = $"{r.Source}__{r.Target}";
-            _matchView = res.Table.DefaultView;
-            // 같은 DataView 를 두 표가 함께 본다 — 그래야 n번째 줄끼리 반드시 짝이 된다.
-            // (각자 따로 조회하면 필터·정렬이 어긋나는 순간 조용히 다른 행을 견주게 된다.)
-            MatchGrid.ItemsSource = _matchView;
-            MatchTgtGrid.ItemsSource = _matchView;
-            MatchSrcHead.Text = $"📤 소스 — {r.Source}";
-            MatchTgtHead.Text = $"📥 타겟 — {r.Target}";
-            ApplyMatchFilter();
-
-            MatchSummary.Text = $"{r.Source} → {r.Target}   |   {res.Summary}" +
-                (res.Mismatched > 0
-                    ? "   ⚠ '차이' 열에 어긋난 필드가 적혀 있습니다."
-                    : res.Unknown > 0 ? "   · 확인불가는 부모 짝이 없거나 한쪽 행이 사라진 경우입니다." : "");
-        }
-        catch (Exception ex)
-        {
-            MatchSummary.Text = "레코드 매칭 실패: " + ex.Message;
-        }
-    }
-
-    /// <summary>
-    /// (부모 소스테이블, 소스 PK) → 타겟 RECORD_ID. FK 가 제대로 치환됐는지 대조하는 기준이다.
-    /// 이번 실행 리포트의 모든 테이블 짝에서 찾는다.
-    /// </summary>
-    private long? TranslateFk(string parentSourceTable, long sourceId)
-    {
-        foreach (var t in _report.Tables)
-        {
-            if (!t.Source.Equals(parentSourceTable, StringComparison.OrdinalIgnoreCase)) continue;
-            foreach (var (src, tgt) in t.IdPairs)
-                if (src == sourceId) return tgt;
-        }
-        return null;
-    }
-
     // [찾기:불일치셀]
     /// <summary>
     /// 셀 색을 칠하려고 표에 실어 둔 표시 컬럼은 화면에서 감춘다.
@@ -798,56 +362,6 @@ public partial class MigrationResultWindow : Window
         return null;
     }
 
-    private void ApplyMatchFilter()
-    {
-        if (_matchView == null) return;
-        // '문제만' 은 특정 판정값 하나가 아니라 "일치가 아닌 전부" 다 —
-        // 판정 종류는 방식(실행기록/자연키)마다 다른데, 사람이 보고 싶은 건 언제나 "일치 아닌 것"이다.
-        var col = RecordMatchBuilder.ColVerdict;
-        _matchView.RowFilter = (MatchFilterCombo?.SelectedIndex) switch
-        {
-            1 => $"[{col}] <> '{RecordMatchBuilder.VerdictOk}'",
-            2 => $"[{col}] =  '{RecordMatchBuilder.VerdictOk}'",
-            _ => "",
-        };
-    }
-
-    /// <summary>지금 보이는 매칭표를 TSV 로 저장한다(필터·정렬 상태 그대로 — 보이는 것이 곧 산출물).</summary>
-    private void OnMatchExport(object sender, RoutedEventArgs e)
-    {
-        if (_matchView == null) { MessageBox.Show(this, "저장할 매칭표가 없습니다."); return; }
-        try
-        {
-            var dlg = new Microsoft.Win32.SaveFileDialog
-            {
-                Title = "레코드 매칭표 저장",
-                Filter = "TSV 파일 (*.tsv)|*.tsv",
-                FileName = $"07_record_match_{_matchTitle}_{DateTime.Now:yyyyMMdd_HHmmss}.tsv",
-            };
-            if (dlg.ShowDialog() != true) return;
-
-            var dt = _matchView.Table!;
-            // 셀 색칠용 숨은 표시 컬럼은 저장하지 않는다 — 화면 사정이지 자료가 아니다.
-            var cols = dt.Columns.Cast<DataColumn>()
-                .Where(c => c.ColumnName != RecordMatchBuilder.ColDiffCells).ToList();
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine(string.Join("\t", cols.Select(c => c.ColumnName)));
-            foreach (DataRowView v in _matchView)
-                sb.AppendLine(string.Join("\t", cols.Select(c => Tsv(v[c.ColumnName]))));
-
-            System.IO.File.WriteAllText(dlg.FileName, sb.ToString(), new System.Text.UTF8Encoding(true));
-            MessageBox.Show(this, $"저장했습니다 ({_matchView.Count:N0}행)\n{dlg.FileName}");
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, "저장 실패: " + ex.Message);
-        }
-    }
-
-    /// <summary>탭·개행이 섞여 TSV 열이 깨지지 않게 치환한다.</summary>
-    private static string Tsv(object? v) =>
-        (Convert.ToString(v) ?? "").Replace('\t', ' ').Replace("\r", "").Replace('\n', ' ');
-
     // ══════════ 레코드 미리보기 ══════════
     // [찾기:미리보기]
 
@@ -863,16 +377,7 @@ public partial class MigrationResultWindow : Window
                      ?? MatchTgtGrid.SelectedItem
                      ?? (MatchTgtGrid.CurrentCell.IsValid ? MatchTgtGrid.CurrentCell.Item : null)
                      ?? MatchTgtGrid.CurrentItem;
-        if (picked is not DataRowView v)
-        { MessageBox.Show(this, "미리보기할 행의 셀을 먼저 클릭하세요."); return; }
-
-        long srcPk = FindLong(v, "소스 ");
-        long tgtId = FindLong(v, "타겟 RECORD_ID");
-        var tab = MatchTableCombo?.SelectedItem as ResultTabItem;
-        if (tab == null) { MessageBox.Show(this, "테이블을 먼저 고르세요."); return; }
-        if (srcPk <= 0)
-        { MessageBox.Show(this, "이 행에서 소스 PK 를 읽지 못했습니다(자연키 대조 모드일 수 있습니다)."); return; }
-        OpenPreview(tab.Result.Source, srcPk, tab.Result.Target, tgtId);
+        ViewModel.PreviewMatchRow(picked as DataRowView);
     }
 
     /// <summary>
@@ -883,11 +388,11 @@ public partial class MigrationResultWindow : Window
     /// 터널링 이벤트는 셀보다 먼저 도달하므로 확실히 잡힌다.
     /// </summary>
     private void OnCompareRowActivated(object sender, MouseButtonEventArgs e)
-        => PreviewFromCompare(sender as DataGrid);
+        => ViewModel.PreviewPairAt(RowIndexOf(sender as DataGrid));
 
     /// <summary>표 머리의 [미리보기] 버튼 — 큰 창으로 연다.</summary>
     private void OnPreviewSelected(object sender, RoutedEventArgs e)
-        => PreviewFromCompare(RowIndexOf(_srcGrid) >= 0 ? _srcGrid : _tgtGrid);
+        => ViewModel.PreviewPairAt(RowIndexOf(RowIndexOf(_srcGrid) >= 0 ? _srcGrid : _tgtGrid));
 
     // ══════════ 행 단위 클릭 → 그 행 아래 인라인 전시 ══════════
     // [찾기:미리보기]
@@ -898,9 +403,6 @@ public partial class MigrationResultWindow : Window
 
     /// <summary>지금 펼쳐 둔 행(좌·우 각 1개). 다른 행을 누르면 접는다.</summary>
     private DataGridRow? _openSrcRow, _openTgtRow;
-
-    public ObservableCollection<RecordPreviewBuilder.PanelItem> SrcPreview { get; } = new();
-    public ObservableCollection<RecordPreviewBuilder.PanelItem> TgtPreview { get; } = new();
 
     private void OnRowPicked(object sender, MouseButtonEventArgs e)
     {
@@ -920,7 +422,7 @@ public partial class MigrationResultWindow : Window
         // 좌우 같은 순번 행을 함께 펼친다 — 나란히 비교하는 것이 목적이므로.
         OpenRow(_srcGrid, idx, r => _openSrcRow = r);
         OpenRow(_tgtGrid, idx, r => _openTgtRow = r);
-        _ = LoadInlinePreviewAsync(idx);
+        _ = ViewModel.LoadInlinePreviewAsync(idx);
     }
 
     private static void OpenRow(DataGrid? grid, int idx, Action<DataGridRow?> assign)
@@ -940,56 +442,7 @@ public partial class MigrationResultWindow : Window
     {
         if (_openSrcRow != null) { _openSrcRow.DetailsVisibility = Visibility.Collapsed; _openSrcRow = null; }
         if (_openTgtRow != null) { _openTgtRow.DetailsVisibility = Visibility.Collapsed; _openTgtRow = null; }
-        SrcPreview.Clear(); TgtPreview.Clear();
-    }
-
-    private CancellationTokenSource? _previewCts;
-
-    private async Task LoadInlinePreviewAsync(int idx)
-    {
-        if (Tabs.SelectedItem is not ResultTabItem tab) return;
-        var pairs = tab.Result.IdPairs;
-
-        _previewCts?.Cancel();
-        _previewCts = new CancellationTokenSource();
-        var ct = _previewCts.Token;
-
-        SrcPreview.Clear(); TgtPreview.Clear();
-
-        if (!RecordPreviewBuilder.Supports(tab.Result.Source))
-        {
-            SrcPreview.Add(new RecordPreviewBuilder.PanelItem
-            { Title = "미리보기 없음", Caption = $"{tab.Result.Source} 은 전시할 바이너리 자료가 없는 표입니다." });
-            return;
-        }
-        if (idx >= pairs.Count)
-        {
-            SrcPreview.Add(new RecordPreviewBuilder.PanelItem
-            { Title = "짝 없음", Caption = $"이 행에는 (소스 PK → 타겟 RECORD_ID) 짝이 기록되지 않았습니다 (짝 {pairs.Count}건)." });
-            return;
-        }
-
-        var (srcPk, tgtId) = pairs[idx];
-        SrcPreview.Add(new RecordPreviewBuilder.PanelItem
-        { Title = "읽는 중…", Caption = $"소스 #{srcPk} → 타겟 #{tgtId}" });
-
-        try
-        {
-            var res = await RecordPreviewBuilder.BuildAsync(
-                _opt, tab.Result.Source, srcPk, tab.Result.Target, tgtId, ct);
-            if (ct.IsCancellationRequested) return;
-
-            SrcPreview.Clear();
-            foreach (var p in res.Source) SrcPreview.Add(p);
-            foreach (var p in res.Target) TgtPreview.Add(p);
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex)
-        {
-            SrcPreview.Clear();
-            SrcPreview.Add(new RecordPreviewBuilder.PanelItem
-            { Title = "미리보기 실패", Caption = "", Error = ex.Message });
-        }
+        ViewModel.ClearPreview();
     }
 
     /// <summary>클릭 지점에서 위로 올라가며 DataGridRow 를 찾는다.</summary>
@@ -1016,57 +469,9 @@ public partial class MigrationResultWindow : Window
         return item == null ? -1 : grid.Items.IndexOf(item);
     }
 
-    private void PreviewFromCompare(DataGrid? grid)
-    {
-        if (Tabs.SelectedItem is not ResultTabItem tab)
-        { MessageBox.Show(this, "테이블을 먼저 고르세요."); return; }
-
-        int idx = RowIndexOf(grid);
-        if (idx < 0) { MessageBox.Show(this, "미리보기할 행의 셀을 먼저 클릭하세요."); return; }
-
-        var pairs = tab.Result.IdPairs;
-        if (idx >= pairs.Count)
-        {
-            MessageBox.Show(this,
-                $"이 행에는 (소스 PK → 타겟 RECORD_ID) 짝이 기록되지 않았습니다.\n" +
-                $"표시 {idx + 1}번째 / 짝 {pairs.Count}건");
-            return;
-        }
-        var (src, tgt) = pairs[idx];
-        OpenPreview(tab.Result.Source, src, tab.Result.Target, tgt);
-    }
-
     /// <summary>레코드 매칭 표의 [미리보기] 버튼.</summary>
     private void OnPreviewSelectedMatch(object sender, RoutedEventArgs e)
     {
         OnMatchRowActivated(MatchGrid, null!);
     }
-
-    private void OpenPreview(string sourceTable, long sourcePk, string targetTable, long targetId)
-    {
-        try
-        {
-            new RecordPreviewWindow(_opt, sourceTable, sourcePk, targetTable, targetId)
-            { Owner = this }.Show();
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, "미리보기를 열지 못했습니다: " + ex.Message);
-        }
-    }
-
-    /// <summary>컬럼명이 표마다 달라(소스 PK 컬럼명이 섞임) 앞부분이 일치하는 열에서 값을 찾는다.</summary>
-    private static long FindLong(DataRowView v, string columnPrefix)
-    {
-        foreach (System.Data.DataColumn c in v.Row.Table.Columns)
-        {
-            if (!c.ColumnName.StartsWith(columnPrefix, StringComparison.Ordinal)) continue;
-            var raw = v[c.ColumnName];
-            if (raw is null or DBNull) return 0;
-            return long.TryParse(Convert.ToString(raw), out var n) ? n : 0;
-        }
-        return 0;
-    }
-
-    private void OnClose(object sender, RoutedEventArgs e) => Close();
 }

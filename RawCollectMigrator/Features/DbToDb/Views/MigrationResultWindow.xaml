@@ -175,12 +175,11 @@
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0">
                 <TextBlock Text="✅ 실제 이관(커밋) 완료 — 소스 ↔ 타겟 레코드 대조" FontSize="16" FontWeight="Bold"/>
-                <TextBlock x:Name="HeaderTotals" Foreground="{StaticResource BrushTextHelp}" FontSize="12" Margin="0,4,0,0"/>
+                <TextBlock Text="{Binding HeaderTotals}" Foreground="{StaticResource BrushTextHelp}" FontSize="12" Margin="0,4,0,0"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="표시 행수" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12"/>
-                <ComboBox x:Name="RowLimitCombo" Width="70" SelectedIndex="1"
-                          SelectionChanged="OnRowLimitChanged">
+                <ComboBox Width="70" SelectedIndex="{Binding RowLimitIndex}">
                     <ComboBoxItem Content="50"/>
                     <ComboBoxItem Content="100"/>
                     <ComboBoxItem Content="300"/>
@@ -205,13 +204,13 @@
                             BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                             Padding="10,8" CornerRadius="3" Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock x:Name="OverviewTotals" FontSize="13" FontWeight="Bold" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="OverviewCheck" Foreground="{StaticResource BrushTextPrimary}" FontSize="12"
+                            <TextBlock Text="{Binding OverviewTotals}" FontSize="13" FontWeight="Bold" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding OverviewCheck}" Foreground="{StaticResource BrushTextPrimary}" FontSize="12"
                                        Margin="0,4,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
 
-                    <DataGrid Grid.Row="1" x:Name="OverviewGrid" Style="{StaticResource DetailGrid}">
+                    <DataGrid Grid.Row="1" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Overview}">
                         <DataGrid.RowStyle>
                             <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                                 <Style.Triggers>
@@ -243,8 +242,8 @@
                     </DataGrid>
 
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Content="🔄 타겟 행수 새로고침" Click="OnRefreshOverview" Padding="10,5"/>
-                        <Button Content="💾 CSV 내보내기" Click="OnExportOverviewCsv" Margin="6,0,0,0" Padding="10,5"/>
+                        <Button Content="🔄 타겟 행수 새로고침" Command="{Binding RefreshOverviewCommand}" Padding="10,5"/>
+                        <Button Content="💾 CSV 내보내기" Command="{Binding ExportOverviewCommand}" Margin="6,0,0,0" Padding="10,5"/>
                         <TextBlock x:Name="OverviewHint" Foreground="#8888a0" FontSize="11"
                                    VerticalAlignment="Center" Margin="12,0,0,0"
                                    Text="검산: 소스 = 적재 + 재사용 + 건너뜀. 불일치·오류 행은 색으로 표시됩니다."/>
@@ -256,7 +255,7 @@
             <TabItem Header="🔍 테이블별 대조">
         <TabControl x:Name="Tabs"
                     TabStripPlacement="Left"
-                    SelectionChanged="OnTabSelected"
+                    ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
                     Background="{StaticResource BgBrush}"
                     BorderBrush="{StaticResource BorderBrush}"
                     ItemContainerStyle="{StaticResource SideTab}">
@@ -339,7 +338,7 @@
                                         <DataTemplate>
                                             <Border Background="#101018" BorderBrush="#4A9EFF"
                                                     BorderThickness="0,0,0,2" Padding="10,8">
-                                                <ItemsControl ItemsSource="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=SrcPreview}"
+                                                <ItemsControl ItemsSource="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=DataContext.SrcPreview}"
                                                               ItemTemplate="{StaticResource PreviewPanelTpl}">
                                                     <ItemsControl.ItemsPanel>
                                                         <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
@@ -383,7 +382,7 @@
                                         <DataTemplate>
                                             <Border Background="#101018" BorderBrush="#4A9EFF"
                                                     BorderThickness="0,0,0,2" Padding="10,8">
-                                                <ItemsControl ItemsSource="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=TgtPreview}"
+                                                <ItemsControl ItemsSource="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=DataContext.TgtPreview}"
                                                               ItemTemplate="{StaticResource PreviewPanelTpl}">
                                                     <ItemsControl.ItemsPanel>
                                                         <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
@@ -433,33 +432,31 @@
 
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <TextBlock Text="테이블" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <ComboBox x:Name="MatchTableCombo" Width="300"
-                                  SelectionChanged="OnMatchTableChanged"
+                        <ComboBox Width="300" ItemsSource="{Binding MatchTables}" SelectedItem="{Binding SelectedMatchTable}"
                                   DisplayMemberPath="Header"/>
                         <TextBlock Text="짝 기준" VerticalAlignment="Center" Margin="16,0,6,0"/>
-                        <ComboBox x:Name="MatchModeCombo" Width="190"
-                                  SelectedIndex="0" SelectionChanged="OnMatchModeChanged"
+                        <ComboBox Width="190"
+                                  SelectedIndex="{Binding MatchModeIndex}"
                                   ToolTip="이번 실행 기록: 이관기가 남긴 (소스 PK → 타겟 RECORD_ID) 짝 — 추정 없음.&#10;DB 간 데이터 비교: 파일명 등 자연키 값으로 맞춤 — 예전에 이관한 DB 를 사후 검증할 때.">
                             <ComboBoxItem Content="이번 실행 기록 (정확)"/>
                             <ComboBoxItem Content="DB 간 데이터 비교"/>
                         </ComboBox>
                         <TextBlock Text="보기" VerticalAlignment="Center" Margin="16,0,6,0"/>
-                        <ComboBox x:Name="MatchFilterCombo" Width="130"
-                                  SelectedIndex="0" SelectionChanged="OnMatchFilterChanged">
+                        <ComboBox Width="130"
+                                  SelectedIndex="{Binding MatchFilterIndex}">
                             <ComboBoxItem Content="전체"/>
                             <ComboBoxItem Content="문제만"/>
                             <ComboBoxItem Content="일치만"/>
                         </ComboBox>
-                        <Button Content="↻ 다시 대조" Click="OnMatchReload" Margin="16,0,0,0" Padding="10,3"/>
-                        <Button Content="TSV 저장" Click="OnMatchExport" Margin="6,0,0,0" Padding="10,3"/>
+                        <Button Content="↻ 다시 대조" Command="{Binding ReloadMatchCommand}" Margin="16,0,0,0" Padding="10,3"/>
+                        <Button Content="TSV 저장" Command="{Binding ExportMatchCommand}" Margin="6,0,0,0" Padding="10,3"/>
                         <Button Content="🖼 선택 레코드 미리보기" Click="OnPreviewSelectedMatch"
                                 Margin="16,0,0,0" Padding="10,3"
                                 ToolTip="선택한 행의 국기·영상·그램을 소스/타겟 양쪽 규약으로 그려 봅니다."/>
                     </StackPanel>
 
-                    <TextBlock Grid.Row="1" x:Name="MatchSummary" Margin="0,0,0,8"
-                               Foreground="#8888a0" FontSize="11" TextWrapping="Wrap"
-                               Text="테이블을 고르면 레코드 단위로 대조합니다."/>
+                    <TextBlock Grid.Row="1" Text="{Binding MatchSummary}" Margin="0,0,0,8"
+                               Foreground="#8888a0" FontSize="11" TextWrapping="Wrap"/>
 
                     <!-- [찾기:레코드매칭] 테이블별 대조와 같은 방식 — 좌(소스) ↔ 우(타겟).
                          한 표에 (소스)/(타겟) 열을 번갈아 두면 눈이 가로로 왕복해야 해서
@@ -477,10 +474,9 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" x:Name="MatchSrcHead" Margin="2,0,0,4"
-                                       FontSize="12" FontWeight="SemiBold" Foreground="#ffcc88"
-                                       Text="📤 소스"/>
-                            <DataGrid Grid.Row="1" x:Name="MatchGrid"
+                            <TextBlock Grid.Row="0" Text="{Binding MatchSrcHead}" Margin="2,0,0,4"
+                                       FontSize="12" FontWeight="SemiBold" Foreground="#ffcc88"/>
+                            <DataGrid Grid.Row="1" x:Name="MatchGrid" ItemsSource="{Binding MatchView}"
                                           MouseMove="OnGridHoverMove"
                                           MouseLeave="OnGridHoverLeave"
                                       PreviewMouseDoubleClick="OnMatchRowActivated"
@@ -504,10 +500,9 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" x:Name="MatchTgtHead" Margin="2,0,0,4"
-                                       FontSize="12" FontWeight="SemiBold" Foreground="#88ccff"
-                                       Text="📥 타겟"/>
-                            <DataGrid Grid.Row="1" x:Name="MatchTgtGrid"
+                            <TextBlock Grid.Row="0" Text="{Binding MatchTgtHead}" Margin="2,0,0,4"
+                                       FontSize="12" FontWeight="SemiBold" Foreground="#88ccff"/>
+                            <DataGrid Grid.Row="1" x:Name="MatchTgtGrid" ItemsSource="{Binding MatchView}"
                                           MouseMove="OnGridHoverMove"
                                           MouseLeave="OnGridHoverLeave"
                                       PreviewMouseDoubleClick="OnMatchRowActivated"
@@ -531,7 +526,7 @@
             <TextBlock HorizontalAlignment="Left" VerticalAlignment="Center"
                        Foreground="#8888a0" FontSize="11"
                        Text="셀을 클릭하면 상대편의 매핑 셀이 함께 선택되고, 마우스를 올리면 양쪽이 같이 강조됩니다. 행을 클릭하면 그 행 아래에 국기·영상·그램이 소스/타겟 양쪽 규약으로 펼쳐집니다(더블클릭하면 큰 창)."/>
-            <Button Content="닫기" Click="OnClose" Width="100" HorizontalAlignment="Right"/>
+            <Button Content="닫기" Command="{Binding CloseCommand}" Width="100" HorizontalAlignment="Right"/>
         </Grid>
     </Grid>
 </Window>
