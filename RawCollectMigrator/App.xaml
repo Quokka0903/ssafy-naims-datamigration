@@ -15,6 +15,9 @@
                 <ResourceDictionary Source="Themes/Naims2.Controls.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
+        <!-- [찾기:MVVM] ViewModel 의 bool 을 표시 여부로 바꾼다(true = Visible, false = Collapsed). -->
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+
         <!--
           상세 그리드 공용 스타일.
           BasedOn 이 없으면 위의 암묵적 DataGrid 스타일이 통째로 무시되어

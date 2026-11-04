@@ -1,4 +1,4 @@
-namespace RawCollectMigrator.Infrastructure.Mvvm;
+﻿namespace RawCollectMigrator.Infrastructure.Mvvm;
 
 /// <summary>
 /// ViewModel 이 사용자에게 묻거나 알릴 때 쓰는 창구. ViewModel 은 WPF 창을 직접 띄우지 않는다
@@ -17,6 +17,12 @@ public interface IDialogService
 
     /// <summary>예/아니오. 예면 true.</summary>
     bool Confirm(string message, string title, bool warning = false);
+
+    /// <summary>확인/취소(경고 아이콘). 확인이면 true — 되돌리기 어려운 작업 직전에 쓴다.</summary>
+    bool ConfirmOkCancel(string message, string title);
+
+    /// <summary>탐색기로 폴더를 연다. 실패하면 경고를 띄운다.</summary>
+    void OpenFolder(string path, string title);
 
     /// <summary>폴더 고르기. 취소면 null.</summary>
     string? PickFolder(string title, string? initialDirectory = null);

@@ -1,3 +1,4 @@
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using Microsoft.Win32;
@@ -33,6 +34,23 @@ public sealed class WpfDialogService : IDialogService
             ? MessageBox.Show(owner, message, title, MessageBoxButton.YesNo, icon)
             : MessageBox.Show(message, title, MessageBoxButton.YesNo, icon);
         return r == MessageBoxResult.Yes;
+    }
+
+    /// <inheritdoc />
+    public bool ConfirmOkCancel(string message, string title)
+    {
+        var owner = _owner();
+        var r = owner != null
+            ? MessageBox.Show(owner, message, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning)
+            : MessageBox.Show(message, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+        return r == MessageBoxResult.OK;
+    }
+
+    /// <inheritdoc />
+    public void OpenFolder(string path, string title)
+    {
+        try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true }); }
+        catch (Exception ex) { Warn("폴더를 열 수 없습니다: " + ex.Message, title); }
     }
 
     /// <inheritdoc />
