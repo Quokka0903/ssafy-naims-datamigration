@@ -365,8 +365,8 @@ public sealed class CryptoContext
         }
 
         // 5) 최고점이 임계값 이상이면 채택. 방식(암호화 아님 vs 복호화 함수)을 구분해 안내한다.
-        const double threshold = 0.90;
-        if (best != null && bestScore >= threshold)
+        const double Threshold = 0.90;
+        if (best != null && bestScore >= Threshold)
         {
             OracleDecryptTemplate = best;
             bool plain = best.StartsWith("UTL_I18N.RAW_TO_CHAR({col}", StringComparison.Ordinal)
@@ -378,7 +378,7 @@ public sealed class CryptoContext
             return true;
         }
 
-        log($"═══ 추출 실패 — 최고 점수 {bestScore:F2} < {threshold:F2}. " +
+        log($"═══ 추출 실패 — 최고 점수 {bestScore:F2} < {Threshold:F2}. " +
             "위 소스 덤프를 보고 복호화 식을 수동 지정해야 할 수 있음 ═══");
         return false;
     }

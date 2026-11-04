@@ -411,7 +411,7 @@ internal sealed class TableMigrator
     ///   파일부재(고칠 것)·예외(도구 결함)와 같은 칸에 세면 판단이 흐려진다.
     /// </summary>
     private static string SkipKindOf(Exception ex) =>
-        ex is SnippetContentProvider.ManualFileDiscard ? SkipKind.ManualDiscard
+        ex is SnippetContentProvider.ManualFileDiscardException ? SkipKind.ManualDiscard
         : ex is System.IO.IOException ? SkipKind.MissingFile : SkipKind.Exception;
 
     // [NAIMS-ISSUE:DEDUP-KEY-VALIDATE] 계획의 dedup 키를 실제 타겟 스키마와 대조

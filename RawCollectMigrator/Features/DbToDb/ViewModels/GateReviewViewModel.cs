@@ -181,7 +181,7 @@ public sealed class GateReviewViewModel : DialogViewModel
         if (result == null) return;
 
         int keep = result.Count(kv => kv.Value > 0);
-        _dialogs.Info($"저장했습니다 — 연결 {keep}건 / 버림 {result.Count - keep}건.\n\n" +
+        _dialogs.ShowInfo($"저장했습니다 — 연결 {keep}건 / 버림 {result.Count - keep}건.\n\n" +
                       "이 결정은 다음 리허설부터 반영됩니다. 창을 닫고 [▶ 리허설 전체 실행] 을 다시 눌러 주세요.",
                       "고아 레코드 해결");
     }
@@ -194,7 +194,7 @@ public sealed class GateReviewViewModel : DialogViewModel
 
         int discard = result.Count(kv => kv.Value.Action == DbToDbOptions.MissingFileDecision.Discard);
         int sub = result.Count(kv => kv.Value.Action == DbToDbOptions.MissingFileDecision.Substitute);
-        _dialogs.Info($"저장했습니다 — 행 버림 {discard}종 / 다른 파일 지정 {sub}종.\n" +
+        _dialogs.ShowInfo($"저장했습니다 — 행 버림 {discard}종 / 다른 파일 지정 {sub}종.\n" +
                       "(나머지는 종전대로 빈 값으로 적재합니다.)\n\n" +
                       "이 결정은 다음 리허설부터 반영됩니다. 창을 닫고 [▶ 리허설 전체 실행] 을 다시 눌러 주세요.",
                       "파일 부재 해결");
@@ -209,7 +209,7 @@ public sealed class GateReviewViewModel : DialogViewModel
 
         int ow = result.Count(kv => kv.Value.Action == DbToDbOptions.ConflictDecision.Overwrite);
         int nv = result.Count(kv => kv.Value.Action == DbToDbOptions.ConflictDecision.NewValue);
-        _dialogs.Info($"저장했습니다 — 덮어쓰기 {ow}건 / 새 값 {nv}건.\n(나머지는 종전대로 유지합니다.)\n\n" +
+        _dialogs.ShowInfo($"저장했습니다 — 덮어쓰기 {ow}건 / 새 값 {nv}건.\n(나머지는 종전대로 유지합니다.)\n\n" +
                       "이 결정은 다음 실행부터 반영됩니다. 창을 닫고 [▶ 리허설 전체 실행] 을 다시 눌러 확인하세요.",
                       "멱등 충돌 해결");
     }

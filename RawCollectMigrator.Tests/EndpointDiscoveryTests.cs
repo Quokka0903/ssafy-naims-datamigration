@@ -50,25 +50,25 @@ public class EndpointDiscoveryTests
     public void tnsnames의_리스너_주소정의는_접속후보가_아니다()
     {
         // 이 PC 의 실제 tnsnames.ora 내용 — CONNECT_DATA 가 없는 리스너 정의뿐이다.
-        const string text = @"
+        const string Text = @"
 LISTENER_NAIMS12 =
   (ADDRESS = (PROTOCOL = TCP)(HOST = 0.0.0.0)(PORT = 1522))
 ";
-        var entries = TnsCatalog.Parse(text, "tnsnames.ora");
+        var entries = TnsCatalog.Parse(Text, "tnsnames.ora");
         Assert.Empty(entries);
     }
 
     [Fact]
     public void tnsnames의_정상_별칭은_호스트포트서비스로_해석된다()
     {
-        const string text = @"
+        const string Text = @"
 NAIMS12 =
   (DESCRIPTION =
     (ADDRESS = (PROTOCOL = TCP)(HOST = localhost)(PORT = 1522))
     (CONNECT_DATA = (SERVER = DEDICATED)(SERVICE_NAME = NAIMS12))
   )
 ";
-        var entries = TnsCatalog.Parse(text, "tnsnames.ora");
+        var entries = TnsCatalog.Parse(Text, "tnsnames.ora");
         var e = Assert.Single(entries);
         Assert.Equal("NAIMS12", e.Alias);
         Assert.Equal("localhost", e.Host);
@@ -79,14 +79,14 @@ NAIMS12 =
     [Fact]
     public void tnsnames에서_SID표기도_서비스로_받는다()
     {
-        const string text = @"
+        const string Text = @"
 OLD =
   (DESCRIPTION =
     (ADDRESS = (PROTOCOL = TCP)(HOST = 192.168.0.9)(PORT = 1521))
     (CONNECT_DATA = (SID = NAIMS))
   )
 ";
-        var e = Assert.Single(TnsCatalog.Parse(text));
+        var e = Assert.Single(TnsCatalog.Parse(Text));
         Assert.Equal("NAIMS", e.Service);
         Assert.Equal(1521, e.Port);
     }

@@ -67,7 +67,7 @@ public sealed partial class DbToDbViewModel
         try { Directory.CreateDirectory(dir); }
         catch (Exception ex)
         {
-            _dialogs.Warn("폴더를 열 수 없습니다: " + ex.Message, "세션 폴더");
+            _dialogs.ShowWarning("폴더를 열 수 없습니다: " + ex.Message, "세션 폴더");
             return;
         }
         _dialogs.OpenFolder(dir, "세션 폴더");
@@ -109,7 +109,7 @@ public sealed partial class DbToDbViewModel
         if (BuildOptions(RunMode.DryRun) is not { } opt) return;   // 행수 입력 오류 — 경고 후 중단
         if (opt.SourceKind != DbProviderKind.Oracle)
         {
-            _dialogs.Info(
+            _dialogs.ShowInfo(
                 "소스 종류를 Oracle 로 선택한 뒤 사용하세요.\n" +
                 "(CLASSES/VESSEL 이름 RAW 복호화는 Oracle 소스에만 해당)",
                 "Oracle 암호화 추출");
@@ -127,10 +127,10 @@ public sealed partial class DbToDbViewModel
             await EnsureViewCryptoAsync();
             UpdateCryptoRuleInfo();
             if (ok)
-                _dialogs.Info("✅ 복호화 식을 찾아 적용했습니다.\n이제 Oracle 소스로 CLASSES/VESSEL 이름이 평문으로 이관됩니다.\n(환경 점검·시험 실행으로 확인하세요)",
+                _dialogs.ShowInfo("✅ 복호화 식을 찾아 적용했습니다.\n이제 Oracle 소스로 CLASSES/VESSEL 이름이 평문으로 이관됩니다.\n(환경 점검·시험 실행으로 확인하세요)",
                               "Oracle 암호화 추출");
             else
-                _dialogs.Warn("❌ 자동 추출에 실패했습니다.\n로그의 함수 소스 덤프를 확인하고, 필요하면 복호화 식을 수동 지정해야 합니다.",
+                _dialogs.ShowWarning("❌ 자동 추출에 실패했습니다.\n로그의 함수 소스 덤프를 확인하고, 필요하면 복호화 식을 수동 지정해야 합니다.",
                               "Oracle 암호화 추출");
         }
         catch (OperationCanceledException) { RunStatus = "중지됨"; }
@@ -321,7 +321,7 @@ public sealed partial class DbToDbViewModel
             RunStatus = "리허설 오류";
             SetStep(null, "오류");
             RunLog.Line("!! " + ExceptionText.Describe(ex));
-            _dialogs.Error(ExceptionText.Describe(ex), "리허설 오류");
+            _dialogs.ShowError(ExceptionText.Describe(ex), "리허설 오류");
         }
         finally
         {
@@ -343,7 +343,7 @@ public sealed partial class DbToDbViewModel
         if (session.RehearsalComplete && session.G4 is { } g4)
             _windows.ReviewGate(g4, opt, session.Dir, session.TrialReport);
         else
-            _dialogs.Warn(
+            _dialogs.ShowWarning(
                 "리허설이 게이트 이전 단계에서 중단되었습니다.\n\n진행 로그와 세션 폴더의 산출물을 확인하세요.\n\n"
                 + session.Dir,
                 "리허설 중단");
@@ -362,7 +362,7 @@ public sealed partial class DbToDbViewModel
         if (IsBusy) return;
         if (_session is not { RehearsalComplete: true } s || s.G4 is not { } g4)
         {
-            _dialogs.Warn("먼저 [리허설 전체 실행]을 완료하세요.\n\n실제 이관은 Trial 결과를 근거로만 진행합니다.",
+            _dialogs.ShowWarning("먼저 [리허설 전체 실행]을 완료하세요.\n\n실제 이관은 Trial 결과를 근거로만 진행합니다.",
                           "실제 이관");
             return;
         }
@@ -384,7 +384,7 @@ public sealed partial class DbToDbViewModel
             {
                 RunStatus = "커밋 중단";
                 SetStep(Stage.Commit, "중단 — 소스 변경 감지 또는 전제 미충족");
-                _dialogs.Warn("커밋이 중단되었습니다.\n\nTrial 이후 소스가 변경되었을 수 있습니다.\n" +
+                _dialogs.ShowWarning("커밋이 중단되었습니다.\n\nTrial 이후 소스가 변경되었을 수 있습니다.\n" +
                               "리허설을 다시 실행한 뒤 진행하세요.", "커밋 중단");
             }
         }
@@ -397,7 +397,7 @@ public sealed partial class DbToDbViewModel
         {
             RunStatus = "이관 오류";
             RunLog.Line("!! " + ExceptionText.Describe(ex));
-            _dialogs.Error(ExceptionText.Describe(ex), "이관 오류");
+            _dialogs.ShowError(ExceptionText.Describe(ex), "이관 오류");
         }
         finally
         {
@@ -415,7 +415,7 @@ public sealed partial class DbToDbViewModel
 
         _windows.ShowResult(rep, opt);
 
-        _dialogs.Info(
+        _dialogs.ShowInfo(
             $"이관과 사후 검증이 끝났습니다.\n\n" +
             $"적재 {rep.TotalInserted:N0} / 재사용 {rep.TotalReused:N0} / 건너뜀 {rep.TotalSkipped:N0}\n\n" +
             $"산출물 폴더:\n{s.Dir}\n\n" +

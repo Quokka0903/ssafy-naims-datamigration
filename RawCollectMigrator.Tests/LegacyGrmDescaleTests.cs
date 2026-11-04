@@ -183,13 +183,13 @@ public class LegacyGrmDescaleTests : IDisposable
     /// <summary>본문이 모두 같은 BYTE 인 AI(216B 헤더) .grm 을 만든다.</summary>
     private string WriteAiGrm(byte raw)
     {
-        const int frames = 2, bins = 3;
-        var buf = new byte[216 + frames * bins];
+        const int Frames = 2, Bins = 3;
+        var buf = new byte[216 + Frames * Bins];
         BitConverter.GetBytes(0f).CopyTo(buf, 16);      // StartFreq
         BitConverter.GetBytes(100f).CopyTo(buf, 20);    // EndFreq
-        BitConverter.GetBytes(bins).CopyTo(buf, 24);    // BinWidth
-        BitConverter.GetBytes(frames).CopyTo(buf, 28);  // FrameNum
-        for (int i = 0; i < frames * bins; i++) buf[216 + i] = raw;
+        BitConverter.GetBytes(Bins).CopyTo(buf, 24);    // BinWidth
+        BitConverter.GetBytes(Frames).CopyTo(buf, 28);  // FrameNum
+        for (int i = 0; i < Frames * Bins; i++) buf[216 + i] = raw;
 
         var path = Path.Combine(_dir, "ai_1.grm");
         File.WriteAllBytes(path, buf);
@@ -210,8 +210,8 @@ public class LegacyGrmDescaleTests : IDisposable
 
     private string WriteNbGrmRaw(byte[] body)
     {
-        const int header = 128;
-        var buf = new byte[header + body.Length];
+        const int Header = 128;
+        var buf = new byte[Header + body.Length];
 
         buf[0] = (byte)'L';                                  // 그램 태그
         BitConverter.GetBytes((ushort)0).CopyTo(buf, 4);     // 날짜 비트필드(미사용)
@@ -222,7 +222,7 @@ public class LegacyGrmDescaleTests : IDisposable
         BitConverter.GetBytes(1f).CopyTo(buf, 24);           // Resolution
         BitConverter.GetBytes(1).CopyTo(buf, 28);            // FrameNum
         BitConverter.GetBytes(body.Length).CopyTo(buf, 32);  // BinWidth
-        body.CopyTo(buf, header);
+        body.CopyTo(buf, Header);
 
         var path = Path.Combine(_dir, "LOFAR.grm");
         File.WriteAllBytes(path, buf);

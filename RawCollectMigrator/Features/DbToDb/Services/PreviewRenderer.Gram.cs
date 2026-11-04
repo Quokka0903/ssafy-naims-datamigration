@@ -84,16 +84,16 @@ public static partial class PreviewRenderer
         amp = ToDisplayDomain(amp, domain);
 
         // 출력 크기 — 없는 해상도를 지어내지 않는다(확대는 WPF 가 NearestNeighbor 로).
-        int W = Math.Min(900, bins);     // 가로 = 주파수
-        int H = Math.Min(420, frames);   // 세로 = 시간
-        if (W <= 0 || H <= 0) return new Panel(null, caption, "표시 크기를 정할 수 없습니다.");
+        int width = Math.Min(900, bins);     // 가로 = 주파수
+        int height = Math.Min(420, frames);   // 세로 = 시간
+        if (width <= 0 || height <= 0) return new Panel(null, caption, "표시 크기를 정할 수 없습니다.");
 
         // 시간줄(프레임)별 평균·최대 — 자동 대비 기준.
         var (lineMean, lineMax, lo, hi) = LineStats(amp, bins, frames);
 
-        var (px, stride) = PaintHeat(amp, bins, frames, W, H, lineMean, lineMax);
-        var heat = ToBitmap(px, W, H, stride);
-        var framed = WithAxes(heat, W, H, bins, frames, axes);
+        var (px, stride) = PaintHeat(amp, bins, frames, width, height, lineMean, lineMax);
+        var heat = ToBitmap(px, width, height, stride);
+        var framed = WithAxes(heat, width, height, bins, frames, axes);
         return new Panel(framed,
             $"{caption} · 가로=주파수 {bins:N0}빈 · 세로=시간 {frames:N0}프레임(아래가 처음) · 값 {lo:0.##}~{hi:0.##}");
     }
@@ -124,15 +124,15 @@ public static partial class PreviewRenderer
         return (lineMean, lineMax, lo, hi);
     }
 
-    /// <summary>W×H 화면으로 축소(MAX 집약)하며 시간줄별 mean~max 자동대비로 칠한다. 프레임 0 이 아래.</summary>
+    /// <summary>width×height 화면으로 축소(MAX 집약)하며 시간줄별 mean~max 자동대비로 칠한다. 프레임 0 이 아래.</summary>
     private static (byte[] Px, int Stride) PaintHeat(
-        float[] amp, int bins, int frames, int W, int H, float[] lineMean, float[] lineMax)
+        float[] amp, int bins, int frames, int width, int height, float[] lineMean, float[] lineMax)
     {
-        var px = NewCanvas(W, H, out int stride);
-        for (int oy = 0; oy < H; oy++)
+        var px = NewCanvas(width, height, out int stride);
+        for (int oy = 0; oy < height; oy++)
         {
-            int f0 = (int)((long)oy * frames / H);
-            int f1 = (int)((long)(oy + 1) * frames / H);
+            int f0 = (int)((long)oy * frames / height);
+            int f1 = (int)((long)(oy + 1) * frames / height);
             if (f1 <= f0) f1 = f0 + 1;
 
             float aMean = 0f, aMax = float.NegativeInfinity;
@@ -143,11 +143,11 @@ public static partial class PreviewRenderer
             }
             aMean /= Math.Max(1, Math.Min(f1, frames) - f0);
 
-            int y = H - 1 - oy;   // 프레임 0 이 아래
-            for (int ox = 0; ox < W; ox++)
+            int y = height - 1 - oy;   // 프레임 0 이 아래
+            for (int ox = 0; ox < width; ox++)
             {
-                int b0 = (int)((long)ox * bins / W);
-                int b1 = (int)((long)(ox + 1) * bins / W);
+                int b0 = (int)((long)ox * bins / width);
+                int b1 = (int)((long)(ox + 1) * bins / width);
                 if (b1 <= b0) b1 = b0 + 1;
 
                 float m = CellMax(amp, bins, frames, f0, f1, b0, b1);   // 피크 보존

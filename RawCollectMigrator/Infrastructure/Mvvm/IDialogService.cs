@@ -7,13 +7,13 @@
 public interface IDialogService
 {
     /// <summary>안내.</summary>
-    void Info(string message, string title);
+    void ShowInfo(string message, string title);
 
     /// <summary>경고.</summary>
-    void Warn(string message, string title);
+    void ShowWarning(string message, string title);
 
     /// <summary>오류.</summary>
-    void Error(string message, string title);
+    void ShowError(string message, string title);
 
     /// <summary>예/아니오. 예면 true.</summary>
     bool Confirm(string message, string title, bool warning = false);

@@ -181,11 +181,11 @@ public sealed class MigrationResultViewModel : DialogViewModel
                                              $"이관요약_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
             if (path == null) return;
             ResultExport.WriteOverviewCsv(path, Overview);
-            _dialogs.Info("저장했습니다.\n\n" + path, "CSV 내보내기");
+            _dialogs.ShowInfo("저장했습니다.\n\n" + path, "CSV 내보내기");
         }
         catch (Exception ex)
         {
-            _dialogs.Error("CSV 저장 실패\n\n" + ex.Message, "CSV 내보내기");
+            _dialogs.ShowError("CSV 저장 실패\n\n" + ex.Message, "CSV 내보내기");
         }
     }
 
@@ -276,18 +276,18 @@ public sealed class MigrationResultViewModel : DialogViewModel
 
     private void ExportMatch()
     {
-        if (MatchView == null) { _dialogs.Info("저장할 매칭표가 없습니다.", ""); return; }
+        if (MatchView == null) { _dialogs.ShowInfo("저장할 매칭표가 없습니다.", ""); return; }
         try
         {
             var path = _dialogs.PickSaveFile("레코드 매칭표 저장", "TSV 파일 (*.tsv)|*.tsv",
                 $"07_record_match_{_matchTitle}_{DateTime.Now:yyyyMMdd_HHmmss}.tsv");
             if (path == null) return;
             ResultExport.WriteMatchTsv(path, MatchView);
-            _dialogs.Info($"저장했습니다 ({MatchView.Count:N0}행)\n{path}", "");
+            _dialogs.ShowInfo($"저장했습니다 ({MatchView.Count:N0}행)\n{path}", "");
         }
         catch (Exception ex)
         {
-            _dialogs.Info("저장 실패: " + ex.Message, "");
+            _dialogs.ShowInfo("저장 실패: " + ex.Message, "");
         }
     }
 
@@ -297,26 +297,26 @@ public sealed class MigrationResultViewModel : DialogViewModel
     /// <summary>매칭표 한 줄의 레코드를 미리보기 창으로 연다.</summary>
     public void PreviewMatchRow(DataRowView? v)
     {
-        if (v == null) { _dialogs.Info("미리보기할 행의 셀을 먼저 클릭하세요.", ""); return; }
+        if (v == null) { _dialogs.ShowInfo("미리보기할 행의 셀을 먼저 클릭하세요.", ""); return; }
 
         long srcPk = FindLong(v, "소스 ");
         long tgtId = FindLong(v, "타겟 RECORD_ID");
-        if (SelectedMatchTable is not { } tab) { _dialogs.Info("테이블을 먼저 고르세요.", ""); return; }
+        if (SelectedMatchTable is not { } tab) { _dialogs.ShowInfo("테이블을 먼저 고르세요.", ""); return; }
         if (srcPk <= 0)
-        { _dialogs.Info("이 행에서 소스 PK 를 읽지 못했습니다(자연키 대조 모드일 수 있습니다).", ""); return; }
+        { _dialogs.ShowInfo("이 행에서 소스 PK 를 읽지 못했습니다(자연키 대조 모드일 수 있습니다).", ""); return; }
         _openPreview(tab.Result.Source, srcPk, tab.Result.Target, tgtId);
     }
 
     /// <summary>대조 탭의 n번째 줄(짝 순서)을 미리보기 창으로 연다.</summary>
     public void PreviewPairAt(int idx)
     {
-        if (SelectedTab is not { } tab) { _dialogs.Info("테이블을 먼저 고르세요.", ""); return; }
-        if (idx < 0) { _dialogs.Info("미리보기할 행의 셀을 먼저 클릭하세요.", ""); return; }
+        if (SelectedTab is not { } tab) { _dialogs.ShowInfo("테이블을 먼저 고르세요.", ""); return; }
+        if (idx < 0) { _dialogs.ShowInfo("미리보기할 행의 셀을 먼저 클릭하세요.", ""); return; }
 
         var pairs = tab.Result.IdPairs;
         if (idx >= pairs.Count)
         {
-            _dialogs.Info($"이 행에는 (소스 PK → 타겟 RECORD_ID) 짝이 기록되지 않았습니다.\n" +
+            _dialogs.ShowInfo($"이 행에는 (소스 PK → 타겟 RECORD_ID) 짝이 기록되지 않았습니다.\n" +
                           $"표시 {idx + 1}번째 / 짝 {pairs.Count}건", "");
             return;
         }

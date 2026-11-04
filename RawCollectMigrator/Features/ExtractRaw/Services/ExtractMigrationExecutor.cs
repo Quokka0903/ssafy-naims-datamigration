@@ -56,9 +56,9 @@ public static class ExtractMigrationExecutor
     /// </summary>
     public static long NormalizeDayOffsetMicros(long raw)
     {
-        const long day = 86_400_000_000L;
+        const long Day = 86_400_000_000L;
         if (raw < 0) return 0;
-        return raw < day ? raw : raw % day;
+        return raw < Day ? raw : raw % Day;
     }
 
     /// <summary>폴더명에서 녹음 시작 시각을 뽑는다. 없으면 폴더 수정시각으로 대체.</summary>

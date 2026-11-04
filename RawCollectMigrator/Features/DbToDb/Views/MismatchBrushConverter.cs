@@ -41,9 +41,9 @@ public sealed class MismatchBrushConverter : IMultiValueConverter
     //   어두운 바탕 위에서 글자가 거의 안 보이게 된다 — 실측: 레코드 매칭 표만 글자가 어두웠다.
     //   그래서 어긋나지 않은 칸에는 <테마의 평상시 글자색>을 명시적으로 돌려준다.
     //   같은 것을 보는 두 화면(테이블별 대조 / 레코드 매칭)의 글자색이 달라서는 안 된다.
-    private static Brush? _normalFg;
+    private static Brush? s_normalFg;
     private static Brush NormalForeground =>
-        _normalFg ??= Application.Current?.TryFindResource("BrushTextPrimary") as Brush
+        s_normalFg ??= Application.Current?.TryFindResource("BrushTextPrimary") as Brush
                       ?? Frozen(0xd2, 0xd2, 0xe0);
 
     private static SolidColorBrush Frozen(byte r, byte g, byte b)

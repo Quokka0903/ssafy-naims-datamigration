@@ -136,7 +136,7 @@ public sealed class CollectionViewModel : ObservableObject
         var path = Path.Trim();
         if (!Directory.Exists(path))
         {
-            _dialogs.Warn("경로가 존재하지 않습니다:\n" + path, "스캔");
+            _dialogs.ShowWarning("경로가 존재하지 않습니다:\n" + path, "스캔");
             return;
         }
 
@@ -156,7 +156,7 @@ public sealed class CollectionViewModel : ObservableObject
         catch (Exception ex)
         {
             ProgressText = $"스캔 오류: {ex.Message}";
-            _dialogs.Error(ex.Message, "스캔 오류");
+            _dialogs.ShowError(ex.Message, "스캔 오류");
         }
         finally
         {
@@ -196,7 +196,7 @@ public sealed class CollectionViewModel : ObservableObject
     {
         var selected = Rows.Where(r => r.IsSelected).ToList();
         if (selected.Count > 0) return selected;
-        _dialogs.Warn("선택된 폴더가 없습니다.", "마이그레이션");
+        _dialogs.ShowWarning("선택된 폴더가 없습니다.", "마이그레이션");
         return null;
     }
 
@@ -215,9 +215,9 @@ public sealed class CollectionViewModel : ObservableObject
 
         ProgressText = rep.CanProceed ? "사전 점검 통과" : "사전 점검 실패";
         var body = (rep.CanProceed ? "✅ 진행 가능합니다.\n\n" : "❌ 문제가 있어 진행할 수 없습니다.\n\n") + rep.ToText();
-        if (!rep.CanProceed) _dialogs.Error(body, "사전 점검 결과");
-        else if (rep.Warnings.Count > 0) _dialogs.Warn(body, "사전 점검 결과");
-        else _dialogs.Info(body, "사전 점검 결과");
+        if (!rep.CanProceed) _dialogs.ShowError(body, "사전 점검 결과");
+        else if (rep.Warnings.Count > 0) _dialogs.ShowWarning(body, "사전 점검 결과");
+        else _dialogs.ShowInfo(body, "사전 점검 결과");
     }
 
     /// <summary>사전 점검을 돌린다. 오류면 알리고 null.</summary>
@@ -231,7 +231,7 @@ public sealed class CollectionViewModel : ObservableObject
         catch (Exception ex)
         {
             ProgressText = "사전 점검 오류";
-            _dialogs.Error(ex.Message, "사전 점검 오류");
+            _dialogs.ShowError(ex.Message, "사전 점검 오류");
             return null;
         }
     }
@@ -263,7 +263,7 @@ public sealed class CollectionViewModel : ObservableObject
         if (!rep.CanProceed)
         {
             ProgressText = "사전 점검 실패";
-            _dialogs.Error("❌ 사전 점검을 통과하지 못해 중단합니다.\n\n" + rep.ToText(), "중단");
+            _dialogs.ShowError("❌ 사전 점검을 통과하지 못해 중단합니다.\n\n" + rep.ToText(), "중단");
             return;
         }
 
@@ -321,7 +321,7 @@ public sealed class CollectionViewModel : ObservableObject
         catch (Exception ex)
         {
             ProgressText = $"오류: {ex.Message}";
-            _dialogs.Error(ex.Message, "마이그레이션 오류");
+            _dialogs.ShowError(ex.Message, "마이그레이션 오류");
         }
         finally
         {
@@ -358,8 +358,8 @@ public sealed class CollectionViewModel : ObservableObject
         if (dryRun) body += "\n\n※ 모두 롤백되었으므로 DB에는 반영되지 않았습니다.";
         if (fail > 0) body += "\n\n실패 사유는 그리드의 [결과 / 오류] 열을 확인하세요.";
 
-        if (fail > 0) _dialogs.Warn(body, "결과");
-        else _dialogs.Info(body, "결과");
+        if (fail > 0) _dialogs.ShowWarning(body, "결과");
+        else _dialogs.ShowInfo(body, "결과");
     }
 
     /// <summary>진행 중인 실행/시험 실행에 취소를 요청한다. 실행 중이 아니면 무시된다.</summary>

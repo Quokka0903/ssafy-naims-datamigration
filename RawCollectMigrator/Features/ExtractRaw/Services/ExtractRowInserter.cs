@@ -105,13 +105,13 @@ VALUES
         try { data = await File.ReadAllBytesAsync(algPath, ct); }
         catch { return 0; }
 
-        const string sql = @"
+        const string Sql = @"
 INSERT INTO PREC_SRC_COLLECT_SUPPLEMENT
 ( REF_PREC_SRC_SIG_ID, DET_SONAR, MISSION_SEA_AREA, SUPPLEMENT_DATA,
   IS_TRAINING, CHNG_DATETIME, DELETED )
 VALUES ( @sig, @detSonar, @seaArea, @data, @isTraining, @chngDt, @deleted );";
 
-        using var cmd = new SqlCommand(sql, conn, tx);
+        using var cmd = new SqlCommand(Sql, conn, tx);
         cmd.CommandTimeout = 300;
         cmd.Parameters.AddWithValue("@sig", sigId);
         var p = cmd.Parameters.Add("@data", SqlDbType.VarBinary, -1);
@@ -151,12 +151,12 @@ VALUES ( @sig, @detSonar, @seaArea, @data, @isTraining, @chngDt, @deleted );";
         // IS_BLOB 은 계산 컬럼이므로 INSERT 목록에서 제외한다.
         //   IS_BLOB = (DATA_LENGTH >= 10,485,760) → 10MB 이상이면 자동으로 1
         // DATA_LENGTH 만 정확히 넣으면 DB 가 산출한다.
-        const string sql = @"
+        const string Sql = @"
 INSERT INTO EXTRACT_DATA_STORE ( DATA_TYPE, DATA, DATA_LENGTH )
 OUTPUT INSERTED.RECORD_ID
 VALUES ( @type, @data, @len );";
 
-        using var cmd = new SqlCommand(sql, conn, tx);
+        using var cmd = new SqlCommand(Sql, conn, tx);
         cmd.CommandTimeout = 900;   // FILESTREAM 대용량 대비
         cmd.Parameters.AddWithValue("@type", dataType);
         var p = cmd.Parameters.Add("@data", SqlDbType.VarBinary, -1);
@@ -186,7 +186,7 @@ VALUES ( @type, @data, @len );";
         // 주파수는 참고용 — 나이퀴스트(fs/2) 로 채운다(기존 데이터 관례).
         float nyquist = sampleRate > 0 ? sampleRate / 2f : 0f;
 
-        const string sql = @"
+        const string Sql = @"
 INSERT INTO PREC_SRC_NB_SIG
 ( REF_PREC_SRC_SIG_ID, REF_EXTRACT_DATA_STORE_ID,
   EXTRACT_START_DATETIME, EXTRACT_END_DATETIME,
@@ -194,7 +194,7 @@ INSERT INTO PREC_SRC_NB_SIG
   IS_TRAINING, CHNG_DATETIME, DELETED )
 VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, @isTraining, @chngDt, @deleted );";
 
-        using var cmd = new SqlCommand(sql, conn, tx);
+        using var cmd = new SqlCommand(Sql, conn, tx);
         cmd.Parameters.AddWithValue("@sig", sigId);
         cmd.Parameters.AddWithValue("@store", storeId);
         cmd.Parameters.AddWithValue("@st", start);
@@ -268,7 +268,7 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, @isTraining, @chngDt, @delete
             sigStart = recTime;
         }
 
-        const string sql = @"
+        const string Sql = @"
 INSERT INTO PREC_SRC_SS_SIG_EVENT
 ( REF_PREC_SRC_SIG_ID, START_MICROSEC, END_MICROSEC, EVENT_LENGTH_MICROSEC,
   DETECTING_TYPE, MANUAL_AUTO, SIG_START_DATETIME, CHNG_DATETIME,
@@ -276,7 +276,7 @@ INSERT INTO PREC_SRC_SS_SIG_EVENT
 OUTPUT INSERTED.RECORD_ID
 VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, @deleted, @isTraining, @store, @sr );";
 
-        using var cmd = new SqlCommand(sql, conn, tx);
+        using var cmd = new SqlCommand(Sql, conn, tx);
         cmd.Parameters.AddWithValue("@sig", sigId);
         cmd.Parameters.AddWithValue("@st", startUs);
         cmd.Parameters.AddWithValue("@ed", endUs);
@@ -315,14 +315,14 @@ VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, @deleted, @isTraining
         if (ed < st) ed = st;
         float len = seg.Length > 0 ? seg.Length : (ed - st);
 
-        const string sql = @"
+        const string Sql = @"
 INSERT INTO PREC_SRC_SS_SIG_SEGMENT
 ( REF_PREC_SRC_SS_SIG_EVENT_ID, START_MICROSEC, END_MICROSEC, SEGMENT_LENGTH_MICROSEC,
   LDA_X, LDA_Y, DETECT_TYPE, FRAME_COUNT, START_FREQ, END_FREQ,
   MODE, CENTER_FREQ, BANDWIDTH, IS_TRAINING )
 VALUES ( @ev, @st, @ed, @len, @x, @y, @dt, @fc, @sf, @ef, @mode, @cf, @bw, @isTraining );";
 
-        using var cmd = new SqlCommand(sql, conn, tx);
+        using var cmd = new SqlCommand(Sql, conn, tx);
         cmd.Parameters.AddWithValue("@ev", eventId);
         cmd.Parameters.AddWithValue("@st", st);
         cmd.Parameters.AddWithValue("@ed", ed);

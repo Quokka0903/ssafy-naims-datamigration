@@ -108,7 +108,7 @@ public sealed class InsertColumnAuditTests
     [Fact]
     public void Audit_catches_literal_in_ruled_column_like_old_nb_sig()
     {
-        const string old = @"
+        const string Old = @"
 INSERT INTO PREC_SRC_NB_SIG
 ( REF_PREC_SRC_SIG_ID, REF_EXTRACT_DATA_STORE_ID,
   EXTRACT_START_DATETIME, EXTRACT_END_DATETIME,
@@ -116,7 +116,7 @@ INSERT INTO PREC_SRC_NB_SIG
   IS_TRAINING, CHNG_DATETIME, DELETED )
 VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, 0, @chngDt, 0 );";
 
-        var v = Audit(Parse("synthetic", old), LoadSchema(), TargetProfile.ForGeneration(SchemaGeneration.Final1));
+        var v = Audit(Parse("synthetic", Old), LoadSchema(), TargetProfile.ForGeneration(SchemaGeneration.Final1));
         var hit = Assert.Single(v);
         Assert.Contains("PREC_SRC_NB_SIG.DELETED", hit);
         Assert.Contains("리터럴", hit);
@@ -126,13 +126,13 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, 0, @chngDt, 0 );";
     public void Audit_catches_literal_zero_in_enum_column_without_rule()
     {
         // DETECT_TYPE 는 enumDomains 규칙이 있고, MODE 는 valueTransforms 규칙이 있다 → 둘 다 리터럴 금지
-        const string bad = @"
+        const string Bad = @"
 INSERT INTO PREC_SRC_SS_SIG_SEGMENT
 ( REF_PREC_SRC_SS_SIG_EVENT_ID, SEGMENT_LENGTH_MICROSEC, LDA_X, LDA_Y, DETECT_TYPE, FRAME_COUNT,
   START_FREQ, END_FREQ, MODE, CENTER_FREQ, BANDWIDTH, IS_TRAINING )
 VALUES ( @ev, @len, @x, @y, 0, @fc, @sf, @ef, 0, @cf, @bw, 0 );";
 
-        var v = Audit(Parse("synthetic", bad), LoadSchema(), TargetProfile.ForGeneration(SchemaGeneration.Final1));
+        var v = Audit(Parse("synthetic", Bad), LoadSchema(), TargetProfile.ForGeneration(SchemaGeneration.Final1));
         Assert.Contains(v, x => x.Contains("PREC_SRC_SS_SIG_SEGMENT.DETECT_TYPE"));
         Assert.Contains(v, x => x.Contains("PREC_SRC_SS_SIG_SEGMENT.MODE"));
         Assert.DoesNotContain(v, x => x.Contains(".IS_TRAINING"));   // 0 = 원본, 명시값이다
@@ -142,13 +142,13 @@ VALUES ( @ev, @len, @x, @y, 0, @fc, @sf, @ef, 0, @cf, @bw, 0 );";
     public void Audit_catches_missing_not_null_column()
     {
         // DETECT_TYPE(NOT NULL, DEFAULT 없음)를 뺐다 → 실행 시점에 INSERT 가 실패한다
-        const string bad = @"
+        const string Bad = @"
 INSERT INTO PREC_SRC_SS_SIG_SEGMENT
 ( REF_PREC_SRC_SS_SIG_EVENT_ID, SEGMENT_LENGTH_MICROSEC, LDA_X, LDA_Y, FRAME_COUNT,
   START_FREQ, END_FREQ, MODE, CENTER_FREQ, BANDWIDTH, IS_TRAINING )
 VALUES ( @ev, @len, @x, @y, @fc, @sf, @ef, @mode, @cf, @bw, @isTraining );";
 
-        var v = Audit(Parse("synthetic", bad), LoadSchema(), TargetProfile.ForGeneration(SchemaGeneration.Final1));
+        var v = Audit(Parse("synthetic", Bad), LoadSchema(), TargetProfile.ForGeneration(SchemaGeneration.Final1));
         Assert.Contains(v, x => x.Contains("PREC_SRC_SS_SIG_SEGMENT.DETECT_TYPE") && x.Contains("NOT NULL"));
     }
 
@@ -160,13 +160,13 @@ VALUES ( @ev, @len, @x, @y, @fc, @sf, @ef, @mode, @cf, @bw, @isTraining );";
             .Select(c => c.Table == "PREC_SRC_SS_SIG_SEGMENT" && c.Column == "MODE"
                          ? c with { Default = "((0))" } : c)
             .ToList();
-        const string bad = @"
+        const string Bad = @"
 INSERT INTO PREC_SRC_SS_SIG_SEGMENT
 ( REF_PREC_SRC_SS_SIG_EVENT_ID, SEGMENT_LENGTH_MICROSEC, LDA_X, LDA_Y, DETECT_TYPE, FRAME_COUNT,
   START_FREQ, END_FREQ, CENTER_FREQ, BANDWIDTH, IS_TRAINING )
 VALUES ( @ev, @len, @x, @y, @dt, @fc, @sf, @ef, @cf, @bw, @isTraining );";
 
-        var v = Audit(Parse("synthetic", bad), schema, TargetProfile.ForGeneration(SchemaGeneration.Final1));
+        var v = Audit(Parse("synthetic", Bad), schema, TargetProfile.ForGeneration(SchemaGeneration.Final1));
         Assert.Contains(v, x => x.Contains("PREC_SRC_SS_SIG_SEGMENT.MODE") && x.Contains("DEFAULT"));
     }
 
@@ -174,16 +174,16 @@ VALUES ( @ev, @len, @x, @y, @dt, @fc, @sf, @ef, @cf, @bw, @isTraining );";
     public void Audit_catches_renamed_column_like_g1()
     {
         // 12번 G1: 신세대에는 PROCESSING_STATE 가 없다(OPERATION_STATE 로 개명)
-        const string bad = @"INSERT INTO PREC_SRC_SIG (REF_EXT_SIG_ID, PROCESSING_STATE) VALUES (@a, @b);";
-        var v = Audit(Parse("synthetic", bad), LoadSchema(), TargetProfile.ForGeneration(SchemaGeneration.Final1));
+        const string Bad = @"INSERT INTO PREC_SRC_SIG (REF_EXT_SIG_ID, PROCESSING_STATE) VALUES (@a, @b);";
+        var v = Audit(Parse("synthetic", Bad), LoadSchema(), TargetProfile.ForGeneration(SchemaGeneration.Final1));
         Assert.Contains(v, x => x.Contains("PREC_SRC_SIG.PROCESSING_STATE") && x.Contains("없는 열"));
     }
 
     [Fact]
     public void Audit_rejects_unknown_interpolation_hole()
     {
-        const string bad = @"INSERT INTO PREC_SRC_SIG (REF_EXT_SIG_ID, {mystery}) VALUES (@a, @b);";
-        var v = Audit(Parse("synthetic", bad), LoadSchema(), TargetProfile.ForGeneration(SchemaGeneration.Final1));
+        const string Bad = @"INSERT INTO PREC_SRC_SIG (REF_EXT_SIG_ID, {mystery}) VALUES (@a, @b);";
+        var v = Audit(Parse("synthetic", Bad), LoadSchema(), TargetProfile.ForGeneration(SchemaGeneration.Final1));
         Assert.Contains(v, x => x.Contains("{mystery}"));
     }
 

@@ -54,7 +54,7 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         if (_isBusy())
         {
-            _dialogs.Warn("실행 중에는 연결 설정을 바꿀 수 없습니다. 먼저 중지하세요.", "연결 설정");
+            _dialogs.ShowWarning("실행 중에는 연결 설정을 바꿀 수 없습니다. 먼저 중지하세요.", "연결 설정");
             return;
         }
         IsWorkspaceVisible = false;

@@ -135,7 +135,7 @@ public sealed class DumpRestoreViewModel : ObservableObject
         var files = DumpRestore.ResolveDumpFiles(opt.DumpPath);
         if (files.Count == 0)
         {
-            _dialogs.Warn("복구할 .dmp 파일(또는 .dmp 가 든 폴더)을 먼저 지정하세요.", "덤프 복구");
+            _dialogs.ShowWarning("복구할 .dmp 파일(또는 .dmp 가 든 폴더)을 먼저 지정하세요.", "덤프 복구");
             return;
         }
         if (!_dialogs.Confirm(RestoreConfirmText(opt, files), "덤프 복구 실행", warning: true)) return;
@@ -148,10 +148,10 @@ public sealed class DumpRestoreViewModel : ObservableObject
             bool ok = await Task.Run(() => DumpRestore.RunAsync(opt, RestoreLog.Line, cts.Token));
             RestoreStatus = ok ? "복구 완료 — 로그 확인 후 [연결 시험]" : "복구 실패/경고 — 로그 확인";
             if (ok)
-                _dialogs.Info("✅ 덤프 복구가 완료되었습니다(경고가 있을 수 있음 — 로그 확인).\n[연결 시험] → [Oracle 암호화 추출] → 시험 실행 순으로 진행하세요.",
+                _dialogs.ShowInfo("✅ 덤프 복구가 완료되었습니다(경고가 있을 수 있음 — 로그 확인).\n[연결 시험] → [Oracle 암호화 추출] → 시험 실행 순으로 진행하세요.",
                               "덤프 복구");
             else
-                _dialogs.Warn("⚠ 복구가 실패로 끝났습니다.\n복구 로그와 덤프 옆의 *_imp.log 를 확인하세요.", "덤프 복구");
+                _dialogs.ShowWarning("⚠ 복구가 실패로 끝났습니다.\n복구 로그와 덤프 옆의 *_imp.log 를 확인하세요.", "덤프 복구");
         }
         catch (OperationCanceledException) { RestoreStatus = "중지됨"; RestoreLog.Line("── 사용자 중지 ──"); }
         catch (Exception ex) { RestoreStatus = "오류"; RestoreLog.Line("!! " + ex.Message); }

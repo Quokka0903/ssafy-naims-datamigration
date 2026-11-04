@@ -35,8 +35,8 @@ public static class ConnectionVault
     public static string StorePath =>
         Path.Combine(AppContext.BaseDirectory, "config", "endpoints.json");
 
-    private static List<ConnectionProfile>? _user;          // 사람이 실제로 붙어 본 것
-    private static HashSet<string> _hidden = new(StringComparer.OrdinalIgnoreCase);
+    private static List<ConnectionProfile>? s_user;          // 사람이 실제로 붙어 본 것
+    private static HashSet<string> s_hidden = new(StringComparer.OrdinalIgnoreCase);
 
     // ── 같은 대상인지 판정 ─────────────────────────────────────
 
@@ -55,11 +55,11 @@ public static class ConnectionVault
     public static IReadOnlyList<ConnectionProfile> Recent(ConnectionRole role)
     {
         EnsureLoaded();
-        var mine = _user!.Where(p => p.Role == role).OrderByDescending(p => p.LastUsed).ToList();
+        var mine = s_user!.Where(p => p.Role == role).OrderByDescending(p => p.LastUsed).ToList();
         var seen = new HashSet<string>(mine.Select(p => p.Key), StringComparer.OrdinalIgnoreCase);
         var seeds = Seeds.Where(p => p.Role == role
                                   && !seen.Contains(p.Key)
-                                  && !_hidden.Contains(p.Key));
+                                  && !s_hidden.Contains(p.Key));
         return mine.Concat(seeds).ToList();
     }
 
@@ -74,7 +74,7 @@ public static class ConnectionVault
         EnsureLoaded();
 
         var key = KeyOf(role, kind, mode, conn);
-        var hit = _user!.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase))
+        var hit = s_user!.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase))
                ?? Seeds.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));
         if (hit == null) return conn;
 
@@ -95,9 +95,9 @@ public static class ConnectionVault
         EnsureLoaded();
 
         var key = KeyOf(role, kind, mode, conn);
-        _hidden.Remove(key);   // 다시 붙었으면 [잊기] 는 풀린다
+        s_hidden.Remove(key);   // 다시 붙었으면 [잊기] 는 풀린다
 
-        var hit = _user!.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));
+        var hit = s_user!.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));
         if (hit != null)
         {
             hit.ConnStr = conn;
@@ -105,7 +105,7 @@ public static class ConnectionVault
         }
         else
         {
-            _user!.Add(new ConnectionProfile
+            s_user!.Add(new ConnectionProfile
             {
                 Role = role,
                 Kind = role == ConnectionRole.Target ? DbProviderKind.MsSql : kind,
@@ -121,9 +121,9 @@ public static class ConnectionVault
     public static void Forget(string key)
     {
         EnsureLoaded();
-        _user!.RemoveAll(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));
+        s_user!.RemoveAll(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));
         if (Seeds.Any(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase)))
-            _hidden.Add(key);
+            s_hidden.Add(key);
         Save();
     }
 
@@ -131,7 +131,7 @@ public static class ConnectionVault
     public static void ClearSecrets()
     {
         EnsureLoaded();
-        foreach (var p in _user!) p.ConnStr = SecretStore.StripPassword(p.ConnStr);
+        foreach (var p in s_user!) p.ConnStr = SecretStore.StripPassword(p.ConnStr);
         Save();
     }
 
@@ -139,8 +139,8 @@ public static class ConnectionVault
 
     private static void EnsureLoaded()
     {
-        if (_user != null) return;
-        _user = new List<ConnectionProfile>();
+        if (s_user != null) return;
+        s_user = new List<ConnectionProfile>();
         try
         {
             if (!File.Exists(StorePath)) return;
@@ -152,7 +152,7 @@ public static class ConnectionVault
                 // 복호가 안 되는 항목(다른 계정·다른 PC 에서 온 파일)은 조용히 버린다.
                 var conn = SecretStore.Unprotect(e.Conn);
                 if (string.IsNullOrWhiteSpace(conn)) continue;
-                _user.Add(new ConnectionProfile
+                s_user.Add(new ConnectionProfile
                 {
                     Role = Enum.TryParse<ConnectionRole>(e.Role, out var r) ? r : ConnectionRole.Source,
                     Kind = Enum.TryParse<DbProviderKind>(e.Kind, out var k) ? k : DbProviderKind.Oracle,
@@ -162,7 +162,7 @@ public static class ConnectionVault
                     LastUsed = DateTime.TryParse(e.LastUsed, out var t) ? t : DateTime.MinValue,
                 });
             }
-            _hidden = new HashSet<string>(dto.Hidden ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+            s_hidden = new HashSet<string>(dto.Hidden ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
         }
         catch { /* 기억을 못 읽는 것이 작업을 막을 이유는 아니다 */ }
     }
@@ -175,7 +175,7 @@ public static class ConnectionVault
             Directory.CreateDirectory(Path.GetDirectoryName(StorePath)!);
             var dto = new Dto
             {
-                Entries = _user!.Select(p => new Entry
+                Entries = s_user!.Select(p => new Entry
                 {
                     Role = p.Role.ToString(),
                     Kind = p.Kind.ToString(),
@@ -185,7 +185,7 @@ public static class ConnectionVault
                     Label = p.Label,
                     LastUsed = p.LastUsed.ToString("yyyy-MM-dd HH:mm:ss"),
                 }).ToList(),
-                Hidden = _hidden.ToList(),
+                Hidden = s_hidden.ToList(),
                 SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 Note = "접속문자열은 Windows DPAPI(현재 사용자)로 암호화되어 있습니다. " +
                        "다른 계정·다른 PC 에서는 풀리지 않습니다.",
@@ -224,8 +224,8 @@ public static class ConnectionVault
     // [NAIMS-ISSUE:NO-EMBEDDED-SECRET] 여기에 들어갈 수 있는 것은 이 저장소 스크립트가 만든
     //   격리 DB 뿐이다. 값을 잃으면 리그를 못 쓰므로 문서·스크립트와 같은 값을 둔다
     //   (migration_rig/FIELD_RUNBOOK.md 와 동일). 현장·실운영 계정은 여기 넣지 않는다.
-    private static readonly Lazy<List<ConnectionProfile>> _seeds = new(BuildSeeds);
-    private static List<ConnectionProfile> Seeds => _seeds.Value;
+    private static readonly Lazy<List<ConnectionProfile>> LazySeeds = new(BuildSeeds);
+    private static List<ConnectionProfile> Seeds => LazySeeds.Value;
 
     private static List<ConnectionProfile> BuildSeeds() => new()
     {

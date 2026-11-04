@@ -101,7 +101,7 @@ public sealed class ExtractTabViewModel : ObservableObject
         var path = Path.Trim();
         if (!Directory.Exists(path))
         {
-            _dialogs.Warn("경로가 존재하지 않습니다:\n" + path, "스캔");
+            _dialogs.ShowWarning("경로가 존재하지 않습니다:\n" + path, "스캔");
             return;
         }
         _storeRoot(path);   // 이 화면에서 바꾼 경로도 단일 원본에 반영
@@ -119,7 +119,7 @@ public sealed class ExtractTabViewModel : ObservableObject
         catch (Exception ex)
         {
             Summary = "스캔 오류: " + ex.Message;
-            _dialogs.Error(ex.Message, _errorTitle);
+            _dialogs.ShowError(ex.Message, _errorTitle);
         }
     }
 

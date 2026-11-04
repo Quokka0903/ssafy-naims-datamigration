@@ -163,9 +163,9 @@ public sealed class OrphanResolveViewModel : DialogViewModel
 
     private void BulkAssign(object? selectedItems)
     {
-        if (BulkParent is not { } pick) { _dialogs.Info("연결할 부모를 먼저 고르세요.", ""); return; }
+        if (BulkParent is not { } pick) { _dialogs.ShowInfo("연결할 부모를 먼저 고르세요.", ""); return; }
         var targets = (selectedItems as IList)?.Cast<OrphanRow>().ToList() ?? new List<OrphanRow>();
-        if (targets.Count == 0) { _dialogs.Info("행을 선택하세요(여러 행 선택 가능).", ""); return; }
+        if (targets.Count == 0) { _dialogs.ShowInfo("행을 선택하세요(여러 행 선택 가능).", ""); return; }
         foreach (var r in targets)
             r.Chosen = r.Candidates.FirstOrDefault(c => c.RecordId == pick.RecordId) ?? r.Candidates[0];
         Refresh();
@@ -190,7 +190,7 @@ public sealed class OrphanResolveViewModel : DialogViewModel
         }
         catch (Exception ex)
         {
-            _dialogs.Info("저장 실패: " + ex.Message, "");
+            _dialogs.ShowInfo("저장 실패: " + ex.Message, "");
             return;
         }
         Result = map;

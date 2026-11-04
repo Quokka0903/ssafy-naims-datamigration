@@ -89,20 +89,20 @@ public class GramConverterTests
     [InlineData("V2", "V2")]
     public void NbSnippet_R8_66B_진폭전용_배치(string legacyTag, string expectTag)
     {
-        const int frames = 4, bins = 7;
+        const int Frames = 4, Bins = 7;
         var g = new LegacyGrm
         {
             Kind = LegacyGrmKind.NbSnippet,
             GramTag = legacyTag,
-            FrameCount = frames,
-            BinCount = bins,
+            FrameCount = Frames,
+            BinCount = Bins,
             StartFreq = 10f,
             EndFreq = 70f,
             Resolution = 10f,
             StartTimeMs = 1_000,
             EndTimeMs = 5_000,
             DetDate = new DateTime(2026, 8, 19),
-            Amplitude = new float[frames * bins],
+            Amplitude = new float[Frames * Bins],
         };
 
         var r = GramConverter.ToR8(g);
@@ -116,12 +116,12 @@ public class GramConverterTests
 
         // 본문 = 프레임 × (TS16 + float[bin]) — AutoLine 이 끼면 이 등식이 깨진다
         long body = r.Data.Length - GramHeader66.TotalSize;
-        Assert.Equal((long)frames * (GramHeader66.TimestampSize + bins * sizeof(float)), body);
+        Assert.Equal((long)Frames * (GramHeader66.TimestampSize + Bins * sizeof(float)), body);
 
         // 헤더를 되읽어 프레임 수가 일치해야 한다(정본 마이그레이터도 왕복 검증을 건다)
         var h = GramHeader66.TryRead(r.Data);
         Assert.NotNull(h);
-        Assert.Equal(frames, h!.FrameCount);
+        Assert.Equal(Frames, h!.FrameCount);
         Assert.Equal(10.0, h.StartFreq, 3);
         Assert.Equal(70.0, h.EndFreq, 3);
     }
@@ -130,9 +130,9 @@ public class GramConverterTests
     [Fact]
     public void NbSnippet_순수float_은_66B_와_길이가_다르다()
     {
-        const int frames = 4, bins = 7;
-        long rawFloatLen = (long)frames * bins * sizeof(float);
-        long r8Len = GramHeader66.TotalSize + (long)frames * (GramHeader66.TimestampSize + bins * sizeof(float));
+        const int Frames = 4, Bins = 7;
+        long rawFloatLen = (long)Frames * Bins * sizeof(float);
+        long r8Len = GramHeader66.TotalSize + (long)Frames * (GramHeader66.TimestampSize + Bins * sizeof(float));
         Assert.NotEqual(rawFloatLen, r8Len);
     }
 }

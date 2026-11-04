@@ -69,9 +69,9 @@ public sealed partial class SnippetContentProvider
     private readonly IReadOnlyDictionary<string, DbToDbOptions.MissingFileDecision> _manual;
 
     /// <summary>사용자가 '이 파일이 없으면 행을 버린다' 고 정한 경우.</summary>
-    public sealed class ManualFileDiscard : Exception
+    public sealed class ManualFileDiscardException : Exception
     {
-        public ManualFileDiscard(string message) : base(message) { }
+        public ManualFileDiscardException(string message) : base(message) { }
     }
 
     /// <param name="emptyOnMissing">true 면 파일이 없어도 빈 blob 으로 행을 적재한다(false 면 그 행을 스킵).</param>
@@ -112,13 +112,13 @@ public sealed partial class SnippetContentProvider
     /// 리졸버가 못 찾은 파일에 대해 사람의 결정을 적용한다.
     /// </summary>
     /// <returns>대체할 파일의 전체 경로. null 이면 결정이 없다는 뜻이라 호출부가 종전대로 처리한다.</returns>
-    /// <exception cref="ManualFileDiscard">사용자가 '행 버림' 으로 정한 경우.</exception>
+    /// <exception cref="ManualFileDiscardException">사용자가 '행 버림' 으로 정한 경우.</exception>
     private string? ManualPath(string kind, string fileName)
     {
         if (!_manual.TryGetValue(fileName, out var d)) return null;
 
         if (d.Action == DbToDbOptions.MissingFileDecision.Discard)
-            throw new ManualFileDiscard($"{kind} 파일 없음({fileName}) — 사용자가 '행 버림' 으로 지정한 행");
+            throw new ManualFileDiscardException($"{kind} 파일 없음({fileName}) — 사용자가 '행 버림' 으로 지정한 행");
 
         if (d.Action == DbToDbOptions.MissingFileDecision.Substitute
             && !string.IsNullOrWhiteSpace(d.SubstitutePath))

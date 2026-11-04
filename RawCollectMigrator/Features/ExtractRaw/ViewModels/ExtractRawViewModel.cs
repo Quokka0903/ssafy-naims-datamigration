@@ -151,7 +151,7 @@ public sealed class ExtractRawViewModel : ObservableObject
     {
         var sel = SelectedItems();
         if (sel.Count > 0) return sel;
-        _dialogs.Warn(
+        _dialogs.ShowWarning(
             "선택된 항목이 없습니다.\n\n협대역·단주기 탭에서 [대상] 열을 체크하세요.\n" +
             "(필수 파일이 없는 항목은 선택할 수 없습니다)",
             "이관");
@@ -166,9 +166,9 @@ public sealed class ExtractRawViewModel : ObservableObject
 
         ProgressText = rep.CanProceed ? "사전 점검 통과" : "사전 점검 실패";
         var body = (rep.CanProceed ? "✅ 진행 가능합니다.\n\n" : "❌ 문제가 있어 진행할 수 없습니다.\n\n") + rep.ToText();
-        if (!rep.CanProceed) _dialogs.Error(body, "사전 점검 결과");
-        else if (rep.Warnings.Count > 0) _dialogs.Warn(body, "사전 점검 결과");
-        else _dialogs.Info(body, "사전 점검 결과");
+        if (!rep.CanProceed) _dialogs.ShowError(body, "사전 점검 결과");
+        else if (rep.Warnings.Count > 0) _dialogs.ShowWarning(body, "사전 점검 결과");
+        else _dialogs.ShowInfo(body, "사전 점검 결과");
     }
 
     /// <summary>사전 점검을 돌린다. 오류면 알리고 null.</summary>
@@ -182,7 +182,7 @@ public sealed class ExtractRawViewModel : ObservableObject
         catch (Exception ex)
         {
             ProgressText = "사전 점검 오류";
-            _dialogs.Error(ExceptionText.Describe(ex), "사전 점검 오류");
+            _dialogs.ShowError(ExceptionText.Describe(ex), "사전 점검 오류");
             return null;
         }
     }
@@ -208,7 +208,7 @@ public sealed class ExtractRawViewModel : ObservableObject
         if (!rep.CanProceed)
         {
             ProgressText = "사전 점검 실패";
-            _dialogs.Error("❌ 사전 점검을 통과하지 못해 중단합니다.\n\n" + rep.ToText(), "중단");
+            _dialogs.ShowError("❌ 사전 점검을 통과하지 못해 중단합니다.\n\n" + rep.ToText(), "중단");
             return;
         }
 
@@ -280,7 +280,7 @@ public sealed class ExtractRawViewModel : ObservableObject
         catch (Exception ex)
         {
             ProgressText = "오류: " + ex.Message;
-            _dialogs.Error(ExceptionText.Describe(ex), "이관 오류");
+            _dialogs.ShowError(ExceptionText.Describe(ex), "이관 오류");
         }
         finally
         {
@@ -319,7 +319,7 @@ public sealed class ExtractRawViewModel : ObservableObject
         if (dryRun) body += "\n\n※ 모두 롤백되어 DB에는 반영되지 않았습니다.";
         if (fail > 0) body += "\n\n실패 사유는 그리드의 [이관 결과] 열을 확인하세요.";
 
-        if (fail > 0) _dialogs.Warn(body, "결과");
-        else _dialogs.Info(body, "결과");
+        if (fail > 0) _dialogs.ShowWarning(body, "결과");
+        else _dialogs.ShowInfo(body, "결과");
     }
 }

@@ -601,10 +601,10 @@ public static class EndpointDiscovery
         try
         {
             // 옵션 스트림: [토큰0=VERSION][offset 2B BE][len 2B BE][0xFF] + 데이터 6B
-            const int optionHeader = 5 + 1;   // 토큰 1개 + 종료자
-            var payload = new byte[optionHeader + 6];
+            const int OptionHeader = 5 + 1;   // 토큰 1개 + 종료자
+            var payload = new byte[OptionHeader + 6];
             payload[0] = 0x00;                              // VERSION
-            payload[1] = 0x00; payload[2] = optionHeader;   // offset (BE)
+            payload[1] = 0x00; payload[2] = OptionHeader;   // offset (BE)
             payload[3] = 0x00; payload[4] = 0x06;           // length (BE)
             payload[5] = 0xFF;                              // TERMINATOR
             // 데이터 6바이트는 0 으로 둔다(클라이언트 버전 미상 표기).
@@ -664,8 +664,8 @@ public static class EndpointDiscovery
                 "(CONNECT_DATA=(SERVICE_NAME=__naims_probe__)(CID=(PROGRAM=)(HOST=)(USER=))))";
             var cd = Encoding.ASCII.GetBytes(connectData);
 
-            const int headerLen = 58;   // 표준 CONNECT 헤더 크기(연결데이터 오프셋)
-            var packet = new byte[headerLen + cd.Length];
+            const int HeaderLen = 58;   // 표준 CONNECT 헤더 크기(연결데이터 오프셋)
+            var packet = new byte[HeaderLen + cd.Length];
             int total = packet.Length;
 
             packet[0] = (byte)(total >> 8); packet[1] = (byte)(total & 0xFF);  // 전체 길이
@@ -677,8 +677,8 @@ public static class EndpointDiscovery
             packet[18] = 0x4F; packet[19] = 0x98; // NT 프로토콜 특성
             packet[22] = 0x00; packet[23] = 0x01; // hardware 1
             packet[24] = (byte)(cd.Length >> 8); packet[25] = (byte)(cd.Length & 0xFF); // 연결데이터 길이
-            packet[26] = 0x00; packet[27] = headerLen;                                   // 연결데이터 오프셋
-            Buffer.BlockCopy(cd, 0, packet, headerLen, cd.Length);
+            packet[26] = 0x00; packet[27] = HeaderLen;                                   // 연결데이터 오프셋
+            Buffer.BlockCopy(cd, 0, packet, HeaderLen, cd.Length);
 
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(timeoutMs);

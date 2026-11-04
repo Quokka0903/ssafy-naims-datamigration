@@ -17,13 +17,13 @@ public sealed class WpfDialogService : IDialogService
     public static WpfDialogService Default { get; } = new();
 
     /// <inheritdoc />
-    public void Info(string message, string title) => Show(message, title, MessageBoxImage.Information);
+    public void ShowInfo(string message, string title) => Show(message, title, MessageBoxImage.Information);
 
     /// <inheritdoc />
-    public void Warn(string message, string title) => Show(message, title, MessageBoxImage.Warning);
+    public void ShowWarning(string message, string title) => Show(message, title, MessageBoxImage.Warning);
 
     /// <inheritdoc />
-    public void Error(string message, string title) => Show(message, title, MessageBoxImage.Error);
+    public void ShowError(string message, string title) => Show(message, title, MessageBoxImage.Error);
 
     /// <inheritdoc />
     public bool Confirm(string message, string title, bool warning = false)
@@ -51,7 +51,7 @@ public sealed class WpfDialogService : IDialogService
     public void OpenFolder(string path, string title)
     {
         try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true }); }
-        catch (Exception ex) { Warn("폴더를 열 수 없습니다: " + ex.Message, title); }
+        catch (Exception ex) { ShowWarning("폴더를 열 수 없습니다: " + ex.Message, title); }
     }
 
     /// <inheritdoc />

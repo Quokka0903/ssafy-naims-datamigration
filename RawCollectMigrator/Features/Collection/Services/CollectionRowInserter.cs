@@ -45,7 +45,7 @@ internal static class CollectionRowInserter
         //   LINKED_PATH    = 0 (enum 기본값 — 소스에 없는 신규 DB 자체 메타)
         //   LINKED_MEDIA   = 'Y' (사용자 지정)
         //   IS_LEGACY      = 1 (레거시 이관 데이터)
-        const string sql = @"
+        const string Sql = @"
 INSERT INTO RAW_COLLECT_SIG
 ( RAW_SIG_NAME, RAW_SIG_TYPE, RECORDING_DATETIME, RECORDING_SYSTEM, RECORDING_VESSEL,
   IMPORT_DATETIME, MISSION_OPERATOR, MISSION_DATETIME, PROCESSING_STATE, ACCESS_LEVEL,
@@ -56,7 +56,7 @@ VALUES
   @impDt, @missOp, @missDt, @procState, @accLvl,
   @fileSize, @linkPath, @linkMedia, @chngDt, @comment, @deleted, @isTraining, @isLegacy );";
 
-        using var cmd = new SqlCommand(sql, conn, tx);
+        using var cmd = new SqlCommand(Sql, conn, tx);
         var now = DateTime.Now;
 
         DateTime recDt = alg?.RecordingDateTime
@@ -104,14 +104,14 @@ VALUES
         catch { return 0; }
 
         // RAW_COLLECT_SUPPLEMENT (7월본): ROWGUID NOT NULL (DEFAULT newid())
-        const string sql = @"
+        const string Sql = @"
 INSERT INTO RAW_COLLECT_SUPPLEMENT
 ( REF_RAW_COLLECT_SIG_ID, DET_SONAR, MISSION_SEA_AREA, SUPPLEMENT_DATA,
   CHNG_DATETIME, DELETED, IS_TRAINING, ROWGUID )
 VALUES
 ( @refId, @detSonar, @seaArea, @data, @chngDt, @deleted, @isTraining, NEWID() );";
 
-        using var cmd = new SqlCommand(sql, conn, tx);
+        using var cmd = new SqlCommand(Sql, conn, tx);
         cmd.Parameters.AddWithValue("@refId", refCollectSigId);
         // [찾기:보조정보코덱] DET_SONAR 는 enum 이 아니라 <b>blob 코덱 선택자</b>다(11번 D2).
         //   우리가 싣는 SUPPLEMENT_DATA 는 레거시 .alg 원본 바이트다. 클라이언트는
@@ -156,7 +156,7 @@ VALUES
         //   CHANNEL_AUDIO_FILE     varbinary(max) FILESTREAM NULL   ← WAV 바이너리
         //   ROWGUID                uniqueidentifier NOT NULL (DEFAULT newid())
         //   EXTRACT_NB_CNT/SS_CNT  int NULL
-        const string sql = @"
+        const string Sql = @"
 INSERT INTO RAW_SCHANNEL_INFO
 ( REF_RAW_COLLECT_SIG_ID, REF_RAW_FCHANNEL_INFO_ID, EXTRACT_NB_CNT, EXTRACT_SS_CNT,
   CHANNEL_AUDIO_FILE, SAMPLING_RATE, AUDIO_LENGTH, PROCESSING_STATE,
@@ -166,7 +166,7 @@ VALUES
   @wavBytes, @sr, @lenSec, @procState,
   @chngDt, NULL, NULL, @isTraining, @deleted, NEWID() );";
 
-        using var cmd = new SqlCommand(sql, conn, tx);
+        using var cmd = new SqlCommand(Sql, conn, tx);
         cmd.CommandTimeout = 600;  // 대용량 WAV 삽입 대비 10분
         cmd.Parameters.AddWithValue("@refSig", refCollectSigId);
         var pWav = cmd.Parameters.Add("@wavBytes", System.Data.SqlDbType.VarBinary, -1);

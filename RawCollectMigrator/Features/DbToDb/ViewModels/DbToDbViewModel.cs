@@ -185,11 +185,11 @@ public sealed partial class DbToDbViewModel : ObservableObject
             cmd.CommandText = DbProvider.VersionSql(kind);
             var v = (await cmd.ExecuteScalarAsync())?.ToString() ?? "";
             var head = v.Split('\n').FirstOrDefault()?.Trim() ?? "";
-            _dialogs.Info($"✅ {label} 연결 성공\n\n{head}", "DB 연결 시험");
+            _dialogs.ShowInfo($"✅ {label} 연결 성공\n\n{head}", "DB 연결 시험");
         }
         catch (Exception ex)
         {
-            _dialogs.Error($"❌ {label} 연결 실패\n\n{ex.Message}", "DB 연결 시험");
+            _dialogs.ShowError($"❌ {label} 연결 실패\n\n{ex.Message}", "DB 연결 시험");
         }
     }
 
@@ -204,7 +204,7 @@ public sealed partial class DbToDbViewModel : ObservableObject
         int maxRows = 0;
         if (maxRowsText.Length > 0 && !int.TryParse(maxRowsText, out maxRows))
         {
-            _dialogs.Warn(
+            _dialogs.ShowWarning(
                 $"테이블당 최대 행수 '{maxRowsText}' 를 숫자로 해석할 수 없습니다.\n" +
                 "비우거나 0(무제한) 또는 정수를 입력하세요.",
                 "실행 옵션");
@@ -251,7 +251,7 @@ public sealed partial class DbToDbViewModel : ObservableObject
         var usable = SessionResultLoader.List(SessionResultLoader.DefaultLogsRoot).Where(s => s.HasRecords).ToList();
         if (usable.Count == 0)
         {
-            _dialogs.Info(
+            _dialogs.ShowInfo(
                 "되살릴 수 있는 세션이 없습니다.\n\n" +
                 "커밋까지 끝난 세션만 레코드 짝(06_mapping_records.json)을 남깁니다. " +
                 "리허설만 한 세션은 대조할 짝이 없어 결과 창을 열 수 없습니다.",
@@ -269,7 +269,7 @@ public sealed partial class DbToDbViewModel : ObservableObject
         var rep = SessionResultLoader.Load(dir, out var err);
         if (rep == null)
         {
-            _dialogs.Warn(err, "지난 이관 결과");
+            _dialogs.ShowWarning(err, "지난 이관 결과");
             return;
         }
 
@@ -278,7 +278,7 @@ public sealed partial class DbToDbViewModel : ObservableObject
             // 대조는 '지금' 접속된 소스·타겟으로 한다 — 기록은 그때 것이지만, 확인하려는 것은 현재 DB 다.
             if (BuildOptions(RunMode.DryRun) is not { } opt)
             {
-                _dialogs.Info("현재 접속 설정을 읽지 못했습니다 — 소스·타겟 연결을 먼저 확인하세요.", "");
+                _dialogs.ShowInfo("현재 접속 설정을 읽지 못했습니다 — 소스·타겟 연결을 먼저 확인하세요.", "");
                 return;
             }
             _windows.ShowResult(rep, opt);
@@ -288,7 +288,7 @@ public sealed partial class DbToDbViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _dialogs.Info("결과 창을 열지 못했습니다: " + ex.Message, "");
+            _dialogs.ShowInfo("결과 창을 열지 못했습니다: " + ex.Message, "");
         }
     }
 

@@ -189,7 +189,7 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
         }
         catch (Exception ex)
         {
-            _dialogs.Warn("포트 목록을 해석할 수 없습니다: " + ex.Message, "서브넷 스캔");
+            _dialogs.ShowWarning("포트 목록을 해석할 수 없습니다: " + ex.Message, "서브넷 스캔");
             ports = Array.Empty<int>();
             return false;
         }
@@ -200,7 +200,7 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
         try { hosts = EndpointDiscovery.ExpandCidr(cidr); return true; }
         catch (Exception ex)
         {
-            _dialogs.Warn(ex.Message, "서브넷 스캔");
+            _dialogs.ShowWarning(ex.Message, "서브넷 스캔");
             hosts = new List<string>();
             return false;
         }
@@ -217,7 +217,7 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
         var targets = Rows.Where(r => r.IsSelected).ToList();
         if (targets.Count == 0)
         {
-            _dialogs.Warn("[선택] 열을 체크한 항목이 없습니다.", "접속 시험");
+            _dialogs.ShowWarning("[선택] 열을 체크한 항목이 없습니다.", "접속 시험");
             return;
         }
 
@@ -225,7 +225,7 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
         string pwd = _password();
         if (!Integrated && user.Length == 0)
         {
-            _dialogs.Warn("계정을 입력하거나 통합 인증을 선택하세요.\n\n" +
+            _dialogs.ShowWarning("계정을 입력하거나 통합 인증을 선택하세요.\n\n" +
                           "자격증명을 자동으로 조합해 여러 번 시도하지 않습니다 — 계정 잠금을 막기 위함입니다.",
                           "접속 시험");
             return;
@@ -254,7 +254,7 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
         Status = $"접속 시험 완료 — 성공 {ok} / 계정필요 {auth} / 잠김 {locked}";
 
         if (locked > 0)
-            _dialogs.Warn("⚠ 계정 잠김이 관측되었습니다.\n\n해당 호스트에 대한 추가 시도를 자동으로 차단했습니다.\n" +
+            _dialogs.ShowWarning("⚠ 계정 잠김이 관측되었습니다.\n\n해당 호스트에 대한 추가 시도를 자동으로 차단했습니다.\n" +
                           "관리자가 계정 잠금을 해제한 뒤 [잠금 가드 해제]를 눌러 주세요.", "계정 잠김");
     }
 
@@ -291,7 +291,7 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
     {
         if (Current is not { } ep)
         {
-            _dialogs.Warn("목록에서 항목을 고르세요.", "소스로 사용");
+            _dialogs.ShowWarning("목록에서 항목을 고르세요.", "소스로 사용");
             return;
         }
 
@@ -306,12 +306,12 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
     {
         if (Current is not { } ep)
         {
-            _dialogs.Warn("목록에서 항목을 고르세요.", "타겟으로 사용");
+            _dialogs.ShowWarning("목록에서 항목을 고르세요.", "타겟으로 사용");
             return;
         }
         if (ep.Kind != DbProviderKind.MsSql)
         {
-            _dialogs.Warn("타겟(NAIMS2)은 MsSQL 만 가능합니다.", "타겟으로 사용");
+            _dialogs.ShowWarning("타겟(NAIMS2)은 MsSQL 만 가능합니다.", "타겟으로 사용");
             return;
         }
 

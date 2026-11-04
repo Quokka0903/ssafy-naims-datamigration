@@ -114,19 +114,19 @@ public class ConnectionVaultTests
     [Fact]
     public void Complete_사용자가_친_비밀번호를_덮지_않는다()
     {
-        const string mine = "User Id=LEGACYNAIMS;Password=내가친값;Data Source=localhost:1522/LegacyNaims;";
-        Assert.Equal(mine, ConnectionVault.Complete(ConnectionRole.Source, DbProviderKind.Oracle,
-            DbConnectionMode.Direct, mine));
+        const string Mine = "User Id=LEGACYNAIMS;Password=내가친값;Data Source=localhost:1522/LegacyNaims;";
+        Assert.Equal(Mine, ConnectionVault.Complete(ConnectionRole.Source, DbProviderKind.Oracle,
+            DbConnectionMode.Direct, Mine));
     }
 
     [Fact]
     public void Complete_모르는_대상은_비워_둔다()
     {
         // 현장·실운영 계정은 기본 항목에 없다 — 있으면 안 된다. [NAIMS-ISSUE:NO-EMBEDDED-SECRET]
-        const string field =
+        const string Field =
             "Server=tcp:192.168.200.205,1433;Database=NAIMS2;User Id=NAIMS2DB;Password=;Encrypt=true;";
-        Assert.Equal(field, ConnectionVault.Complete(ConnectionRole.Target, DbProviderKind.MsSql,
-            DbConnectionMode.Direct, field));
+        Assert.Equal(Field, ConnectionVault.Complete(ConnectionRole.Target, DbProviderKind.MsSql,
+            DbConnectionMode.Direct, Field));
     }
 
     [Fact]

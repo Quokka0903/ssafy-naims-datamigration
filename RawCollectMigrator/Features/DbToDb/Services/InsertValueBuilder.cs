@@ -150,11 +150,11 @@ internal sealed class InsertValueBuilder
         IReadOnlyDictionary<string, object?> row, long srcPk, out object? value)
     {
         value = null;
-        var T = plan.TargetTable;
+        var table = plan.TargetTable;
         var name = tc.Name;
 
         // 0) 삭제 예정(숨김) 컬럼: nullable 이면 생략, NOT NULL 이면 placeholder 로 채운다.
-        if (MigrationRules.IsHidden(T, name))
+        if (MigrationRules.IsHidden(table, name))
         {
             if (tc.IsNullable || tc.HasDefault) return false;
             value = ZeroFor(tc);
@@ -169,16 +169,16 @@ internal sealed class InsertValueBuilder
         }
 
         // 2) 타겟 컬럼별 규칙 (COLUMN_RULES)
-        var cr = MigrationRules.ColumnRule(T, name);
+        var cr = MigrationRules.ColumnRule(table, name);
         if (cr != null)
             return ResolveColumnRule(plan, tc, cr, tgtToSrc, row, srcPk, out value);
 
         // 3) 고정 기본값 (HAS_CLUTTER=0 등)
-        var fd = MigrationRules.FixedDefault(T, name);
+        var fd = MigrationRules.FixedDefault(table, name);
         if (fd != null) { value = ConvertScalar(fd, tc); return true; }
 
         // 4) STD_CLASSES 신규 컬럼 임시 -1
-        if (IsClassesFillTarget(T, tc, tgtToSrc))
+        if (IsClassesFillTarget(table, tc, tgtToSrc))
         {
             value = -1;
             return true;
@@ -293,7 +293,7 @@ internal sealed class InsertValueBuilder
     private object? ResolveMapped(
         TablePlan plan, TargetColumn tc, string srcCol, IReadOnlyDictionary<string, object?> row, long srcPk)
     {
-        var T = plan.TargetTable;
+        var table = plan.TargetTable;
         var name = tc.Name;
         var raw = row.GetValueOrDefault(srcCol);
         raw = _crypto.ResolveValue(plan.SourceTable, srcCol, raw, srcPk);
@@ -307,7 +307,7 @@ internal sealed class InsertValueBuilder
         //   blob 은 빈 배열로 싣기로 해 놓고 그 짝인 파일명만 NOT NULL 로 막히면,
         //   자료가 없는 행은 <통째로> 사라진다 — 없는 것을 없는 대로 싣자는 정책과 어긋난다.
         if (value is null or DBNull && !tc.IsNullable && !tc.HasDefault
-            && _snips is { } fp && fp.Handles(T, name)
+            && _snips is { } fp && fp.Handles(table, name)
             && fp.Resolve(plan, tc, row, out var filled))
         {
             value = filled;

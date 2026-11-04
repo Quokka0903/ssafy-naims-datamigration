@@ -190,7 +190,7 @@ public sealed class MissingFileResolveViewModel : DialogViewModel
             && string.IsNullOrWhiteSpace(r.SubstitutePath));
         if (bad != null)
         {
-            _dialogs.Warn($"'{bad.FileName}' 은 '다른 파일 지정' 인데 파일을 고르지 않았습니다.\n" +
+            _dialogs.ShowWarning($"'{bad.FileName}' 은 '다른 파일 지정' 인데 파일을 고르지 않았습니다.\n" +
                           "[찾기…] 로 파일을 고르거나 다른 결정으로 바꿔 주세요.", Title);
             return;
         }
@@ -211,7 +211,7 @@ public sealed class MissingFileResolveViewModel : DialogViewModel
         }
         catch (Exception ex)
         {
-            _dialogs.Error("저장 실패: " + ex.Message, Title);
+            _dialogs.ShowError("저장 실패: " + ex.Message, Title);
             return;
         }
 

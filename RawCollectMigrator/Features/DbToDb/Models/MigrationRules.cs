@@ -13,9 +13,9 @@ namespace RawCollectMigrator.Features.DbToDb.Models;
 /// </summary>
 public static class MigrationRules
 {
-    private static readonly Lazy<MigrationRulesModel> _model = new(Load);
+    private static readonly Lazy<MigrationRulesModel> LazyModel = new(Load);
 
-    public static MigrationRulesModel Model => _model.Value;
+    public static MigrationRulesModel Model => LazyModel.Value;
 
     /// <summary>JSON 파일 경로(출력 폴더). 테스트에서 재지정 가능.</summary>
     public static string RulesPath { get; set; } =
@@ -57,21 +57,21 @@ public static class MigrationRules
 
     // ── 편의 접근자 ────────────────────────────────────────────────
 
-    private static Dictionary<string, RuleColumn>? _colRules;
+    private static Dictionary<string, RuleColumn>? s_colRules;
     public static IReadOnlyDictionary<string, RuleColumn> ColumnRules =>
-        _colRules ??= Model.ColumnRules.ToDictionary(r => r.Key, StringComparer.OrdinalIgnoreCase);
+        s_colRules ??= Model.ColumnRules.ToDictionary(r => r.Key, StringComparer.OrdinalIgnoreCase);
 
-    private static Dictionary<string, string>? _fixedDefaults;
+    private static Dictionary<string, string>? s_fixedDefaults;
     public static IReadOnlyDictionary<string, string> FixedDefaults =>
-        _fixedDefaults ??= Model.TargetFixedDefault.ToDictionary(
+        s_fixedDefaults ??= Model.TargetFixedDefault.ToDictionary(
             r => r.Key, r => r.Value, StringComparer.OrdinalIgnoreCase);
 
-    private static Dictionary<string, string>? _aliases;
+    private static Dictionary<string, string>? s_aliases;
     public static IReadOnlyDictionary<string, string> Aliases =>
-        _aliases ??= new Dictionary<string, string>(Model.Aliases, StringComparer.OrdinalIgnoreCase);
+        s_aliases ??= new Dictionary<string, string>(Model.Aliases, StringComparer.OrdinalIgnoreCase);
 
     // [찾기:dedup감사] 별칭은 소스→타겟 방향이라, 타겟 컬럼명으로 소스명을 되찾으려면 역방향이 필요하다.
-    private static Dictionary<string, string>? _reverseAliases;
+    private static Dictionary<string, string>? s_reverseAliases;
 
     /// <summary>
     /// 타겟 컬럼명에 대응하는 소스 컬럼명을 돌려준다(별칭에 없으면 이름이 같다고 본다).
@@ -80,7 +80,7 @@ public static class MigrationRules
     /// </summary>
     public static string SourceNameOf(string targetColumn)
     {
-        if (_reverseAliases == null)
+        if (s_reverseAliases == null)
         {
             var rev = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var dup = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -89,34 +89,34 @@ public static class MigrationRules
                 if (!rev.TryAdd(tgt, src)) dup.Add(tgt);
             }
             foreach (var d in dup) rev.Remove(d);
-            _reverseAliases = rev;
+            s_reverseAliases = rev;
         }
-        return _reverseAliases.TryGetValue(targetColumn, out var s) ? s : targetColumn;
+        return s_reverseAliases.TryGetValue(targetColumn, out var s) ? s : targetColumn;
     }
 
-    private static Dictionary<string, string>? _targetOnly;
+    private static Dictionary<string, string>? s_targetOnly;
     public static IReadOnlyDictionary<string, string> TargetOnlyNotes =>
-        _targetOnly ??= new Dictionary<string, string>(Model.TargetOnlyNotes, StringComparer.OrdinalIgnoreCase);
+        s_targetOnly ??= new Dictionary<string, string>(Model.TargetOnlyNotes, StringComparer.OrdinalIgnoreCase);
 
-    private static HashSet<string>? _dropped;
+    private static HashSet<string>? s_dropped;
     public static IReadOnlySet<string> DroppedColumns =>
-        _dropped ??= new HashSet<string>(Model.Dropped.Keys, StringComparer.OrdinalIgnoreCase);
+        s_dropped ??= new HashSet<string>(Model.Dropped.Keys, StringComparer.OrdinalIgnoreCase);
 
-    private static HashSet<string>? _excluded;
+    private static HashSet<string>? s_excluded;
     public static IReadOnlySet<string> ExcludedTables =>
-        _excluded ??= new HashSet<string>(Model.Excluded.Keys, StringComparer.OrdinalIgnoreCase);
+        s_excluded ??= new HashSet<string>(Model.Excluded.Keys, StringComparer.OrdinalIgnoreCase);
 
-    private static HashSet<string>? _refOnly;
+    private static HashSet<string>? s_refOnly;
     public static IReadOnlySet<string> ReferenceOnlyTables =>
-        _refOnly ??= new HashSet<string>(Model.ReferenceOnly.Keys, StringComparer.OrdinalIgnoreCase);
+        s_refOnly ??= new HashSet<string>(Model.ReferenceOnly.Keys, StringComparer.OrdinalIgnoreCase);
 
-    private static HashSet<string>? _encMs;
+    private static HashSet<string>? s_encMs;
     public static IReadOnlySet<string> EncryptedMsSql =>
-        _encMs ??= new HashSet<string>(Model.Encrypted.Mssql, StringComparer.OrdinalIgnoreCase);
+        s_encMs ??= new HashSet<string>(Model.Encrypted.Mssql, StringComparer.OrdinalIgnoreCase);
 
-    private static HashSet<string>? _encOra;
+    private static HashSet<string>? s_encOra;
     public static IReadOnlySet<string> EncryptedOracle =>
-        _encOra ??= new HashSet<string>(Model.Encrypted.Oracle, StringComparer.OrdinalIgnoreCase);
+        s_encOra ??= new HashSet<string>(Model.Encrypted.Oracle, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>레거시 .grm 헤더 cGram 태그 → NAIMS2 GRAM_TYPE 코드.</summary>
     public static int? GramTypeCode(string cGramTag)
@@ -141,27 +141,27 @@ public static class MigrationRules
 
     // ── 261103 묶음 반영분 접근자 ─────────────────────────────────
 
-    private static Dictionary<string, RuleValueTransform>? _transforms;
+    private static Dictionary<string, RuleValueTransform>? s_transforms;
     public static IReadOnlyDictionary<string, RuleValueTransform> ValueTransforms =>
-        _transforms ??= Model.ValueTransforms
+        s_transforms ??= Model.ValueTransforms
             .GroupBy(t => t.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     public static RuleValueTransform? ValueTransform(string targetTable, string targetColumn) =>
         ValueTransforms.TryGetValue($"{targetTable}.{targetColumn}", out var t) ? t : null;
 
-    private static Dictionary<string, RuleEnumDomain>? _enumDomains;
+    private static Dictionary<string, RuleEnumDomain>? s_enumDomains;
     public static IReadOnlyDictionary<string, RuleEnumDomain> EnumDomains =>
-        _enumDomains ??= Model.EnumDomains
+        s_enumDomains ??= Model.EnumDomains
             .GroupBy(d => d.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
     public static RuleEnumDomain? EnumDomain(string targetTable, string targetColumn) =>
         EnumDomains.TryGetValue($"{targetTable}.{targetColumn}", out var d) ? d : null;
 
-    private static Dictionary<string, RuleNewTargetColumn>? _newCols;
+    private static Dictionary<string, RuleNewTargetColumn>? s_newCols;
     public static IReadOnlyDictionary<string, RuleNewTargetColumn> NewTargetColumns =>
-        _newCols ??= Model.NewTargetColumns
+        s_newCols ??= Model.NewTargetColumns
             .GroupBy(c => c.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
@@ -189,9 +189,9 @@ public static class MigrationRules
     /// <summary>COMMENT 계열 컬럼 이관 시 붙일 말머리(예: "[NAIMS-I]").</summary>
     public static string CommentPrefix => Model.CommentPrefix;
 
-    private static HashSet<string>? _hidden;
+    private static HashSet<string>? s_hidden;
     public static IReadOnlySet<string> HiddenTargetColumns =>
-        _hidden ??= new HashSet<string>(Model.HiddenTargetColumns, StringComparer.OrdinalIgnoreCase);
+        s_hidden ??= new HashSet<string>(Model.HiddenTargetColumns, StringComparer.OrdinalIgnoreCase);
 
     public static bool IsHidden(string targetTable, string targetColumn) =>
         HiddenTargetColumns.Contains($"{targetTable}.{targetColumn}");

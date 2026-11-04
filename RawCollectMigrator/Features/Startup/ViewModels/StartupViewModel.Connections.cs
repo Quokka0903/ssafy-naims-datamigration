@@ -134,7 +134,7 @@ public sealed partial class StartupViewModel
         var converted = OdbcCatalog.ToDsnLess(cur);
         if (converted == cur)
         {
-            _dialogs.Warn("변환할 DSN 을 찾지 못했습니다.\n\n" + OdbcCatalog.DiagnoseDsn(cur), "DSN 없이 접속");
+            _dialogs.ShowWarning("변환할 DSN 을 찾지 못했습니다.\n\n" + OdbcCatalog.DiagnoseDsn(cur), "DSN 없이 접속");
             return;
         }
         PutSourceConn(converted);
@@ -152,14 +152,14 @@ public sealed partial class StartupViewModel
     {
         if (S.SourceKind != DbProviderKind.Oracle)
         {
-            _dialogs.Warn("다이렉트 전환은 Oracle 소스에만 적용됩니다.", "다이렉트로 전환");
+            _dialogs.ShowWarning("다이렉트 전환은 Oracle 소스에만 적용됩니다.", "다이렉트로 전환");
             return;
         }
 
         var converted = OdbcCatalog.ToOracleDirect(SourceConn.Trim());
         if (converted.Length == 0)
         {
-            _dialogs.Warn(
+            _dialogs.ShowWarning(
                 "접속 대상(host:port/service)을 알아내지 못했습니다.\n\n" +
                 "DSN 에 DBQ 가 없거나 DSN 자체가 보이지 않습니다. 아래 형식으로 직접 입력하세요:\n" +
                 "  User Id=LEGACYNAIMS;Password=…;Data Source=localhost:1522/LegacyNaims;",

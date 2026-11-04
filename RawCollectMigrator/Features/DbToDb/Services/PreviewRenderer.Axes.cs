@@ -51,7 +51,7 @@ public static partial class PreviewRenderer
     ///     원본 AAS 는 장시간 녹음이라 HH:MM 을 찍지만, 스니펫은 몇 초짜리라 전부 같은 값이 된다.
     ///     그래서 <b>시작으로부터의 초</b>로 찍는다. 길이를 모르면 프레임 번호로 찍는다.
     /// </summary>
-    private static ImageSource WithAxes(ImageSource heat, int W, int H, int bins, int frames, GramAxes? ax)
+    private static ImageSource WithAxes(ImageSource heat, int width, int height, int bins, int frames, GramAxes? ax)
     {
         try
         {
@@ -60,10 +60,10 @@ public static partial class PreviewRenderer
             //   눈금을 붙여 놔도 그림이 실선 한 줄로 보여 아무것도 확인할 수 없었다.
             //   보간은 하지 않는다(NearestNeighbor). 셀 하나가 사각형 하나로 커질 뿐이라
             //   없는 해상도가 생기지 않는다 — 현 솔루션 GramControl 의 업스케일 규약과 같다.
-            int zx = Fit(W, 360, 1200), zy = Fit(H, 150, 420);
-            int PW = W * zx, PH = H * zy;
+            int zx = Fit(width, 360, 1200), zy = Fit(height, 150, 420);
+            int plotWidth = width * zx, plotHeight = height * zy;
 
-            int totalW = AxLeft + PW + AxRight, totalH = AxTop + PH + AxBottom;
+            int totalW = AxLeft + plotWidth + AxRight, totalH = AxTop + plotHeight + AxBottom;
             var typeface = new Typeface("Segoe UI");
             var tick = new Pen(new SolidColorBrush(Color.FromRgb(0x9a, 0x9a, 0xb0)), 1);
             var axis = new Pen(new SolidColorBrush(Color.FromRgb(0xc8, 0xc8, 0xdc)), 1);
@@ -76,21 +76,21 @@ public static partial class PreviewRenderer
             using (var dc = dv.RenderOpen())
             {
                 dc.DrawRectangle(bg, null, new Rect(0, 0, totalW, totalH));
-                dc.DrawImage(heat, new Rect(AxLeft, AxTop, PW, PH));
+                dc.DrawImage(heat, new Rect(AxLeft, AxTop, plotWidth, plotHeight));
 
-                double x0 = AxLeft, y1 = AxTop + PH;         // 플롯 좌하단
-                dc.DrawLine(axis, new Point(x0, y1 + 2), new Point(x0 + PW, y1 + 2));  // X 축선
+                double x0 = AxLeft, y1 = AxTop + plotHeight;         // 플롯 좌하단
+                dc.DrawLine(axis, new Point(x0, y1 + 2), new Point(x0 + plotWidth, y1 + 2));  // X 축선
                 dc.DrawLine(axis, new Point(x0 - 2, AxTop), new Point(x0 - 2, y1));    // Y 축선
 
                 // ── 가로: 주파수 ──
-                for (int x = 0; x <= PW; x += 5)                                 // 작은 눈금 5px
+                for (int x = 0; x <= plotWidth; x += 5)                                 // 작은 눈금 5px
                     dc.DrawLine(tick, new Point(x0 + x, y1 + 2), new Point(x0 + x, y1 + 5));
 
                 bool haveFreq = ax?.HasFreq == true;
-                for (int x = 0; x <= PW; x += 50)                                // 큰 눈금 50px + 값
+                for (int x = 0; x <= plotWidth; x += 50)                                // 큰 눈금 50px + 값
                 {
                     dc.DrawLine(tick, new Point(x0 + x, y1 + 2), new Point(x0 + x, y1 + 8));
-                    double t = PW > 0 ? (double)x / PW : 0;
+                    double t = plotWidth > 0 ? (double)x / plotWidth : 0;
                     string text = haveFreq
                         ? FormatHz(ax!.FreqStart!.Value + (ax.FreqEnd!.Value - ax.FreqStart.Value) * t)
                         : ((int)(t * bins)).ToString();
@@ -104,12 +104,12 @@ public static partial class PreviewRenderer
                 // ── 세로: 시간(아래가 처음) — 시작시각 ~ 끝시각 ──
                 bool haveTime = ax?.HasTime == true;
                 string tfmt = ax?.TimeFormat ?? "HH:mm:ss";
-                int step = NiceStepPx(PH, 40);
-                for (int y = 0; y <= PH; y += step)
+                int step = NiceStepPx(plotHeight, 40);
+                for (int y = 0; y <= plotHeight; y += step)
                 {
                     double py = y1 - y;                                          // 아래에서 위로
                     dc.DrawLine(tick, new Point(x0 - 6, py), new Point(x0 - 2, py));
-                    double t = PH > 0 ? (double)y / PH : 0;
+                    double t = plotHeight > 0 ? (double)y / plotHeight : 0;
                     string text = haveTime
                         ? ax!.TimeStart!.Value.AddSeconds(ax.SpanSec * t).ToString(tfmt)
                         : ((int)(t * frames)).ToString();
@@ -144,12 +144,12 @@ public static partial class PreviewRenderer
         new(s, System.Globalization.CultureInfo.InvariantCulture,
             System.Windows.FlowDirection.LeftToRight, tf, size, b, 96);
 
-    /// <summary>축 길이 H 안에서 목표 간격(px)에 가장 가까운 정수 간격.</summary>
-    private static int NiceStepPx(int H, int target)
+    /// <summary>축 길이 height 안에서 목표 간격(px)에 가장 가까운 정수 간격.</summary>
+    private static int NiceStepPx(int height, int target)
     {
-        if (H <= target) return Math.Max(1, H);
-        int n = Math.Max(1, (int)Math.Round((double)H / target));
-        return Math.Max(1, H / n);
+        if (height <= target) return Math.Max(1, height);
+        int n = Math.Max(1, (int)Math.Round((double)height / target));
+        return Math.Max(1, height / n);
     }
 
     /// <summary>축 범위를 캡션에 적는다 — 눈금을 못 읽는 상황에서도 값이 남아야 한다.</summary>
@@ -176,12 +176,12 @@ public static partial class PreviewRenderer
     /// <b>DB 행의 시각</b>을 정본으로 쓴다 — 그램 축과 같은 값을 써야 둘을 겹쳐 볼 수 있다.
     /// 없으면 종전대로 0 부터의 초로 찍는다.
     /// </param>
-    private static ImageSource WithWaveAxes(ImageSource wave, int W, int H, double durationSec,
+    private static ImageSource WithWaveAxes(ImageSource wave, int width, int height, double durationSec,
                                             DateTime? startTime = null)
     {
         try
         {
-            int totalW = AxLeft + W + AxRight, totalH = AxTop + H + AxBottom;
+            int totalW = AxLeft + width + AxRight, totalH = AxTop + height + AxBottom;
             var typeface = new Typeface("Segoe UI");
             var tick = new Pen(new SolidColorBrush(Color.FromRgb(0x9a, 0x9a, 0xb0)), 1);
             var axis = new Pen(new SolidColorBrush(Color.FromRgb(0xc8, 0xc8, 0xdc)), 1);
@@ -194,24 +194,24 @@ public static partial class PreviewRenderer
             using (var dc = dv.RenderOpen())
             {
                 dc.DrawRectangle(bg, null, new Rect(0, 0, totalW, totalH));
-                dc.DrawImage(wave, new Rect(AxLeft, AxTop, W, H));
+                dc.DrawImage(wave, new Rect(AxLeft, AxTop, width, height));
 
-                double x0 = AxLeft, y1 = AxTop + H;
-                dc.DrawLine(axis, new Point(x0, y1 + 2), new Point(x0 + W, y1 + 2));
+                double x0 = AxLeft, y1 = AxTop + height;
+                dc.DrawLine(axis, new Point(x0, y1 + 2), new Point(x0 + width, y1 + 2));
                 dc.DrawLine(axis, new Point(x0 - 2, AxTop), new Point(x0 - 2, y1));
 
-                for (int x = 0; x <= W; x += 5)
+                for (int x = 0; x <= width; x += 5)
                     dc.DrawLine(tick, new Point(x0 + x, y1 + 2), new Point(x0 + x, y1 + 5));
                 bool haveSec = durationSec > 0;
                 bool haveAbs = haveSec && startTime is { } st0 && st0 != default;
                 string wfmt = durationSec >= 3600 ? "HH:mm" : durationSec >= 10 ? "HH:mm:ss" : "HH:mm:ss.f";
-                for (int x = 0; x <= W; x += 50)
+                for (int x = 0; x <= width; x += 50)
                 {
                     dc.DrawLine(tick, new Point(x0 + x, y1 + 2), new Point(x0 + x, y1 + 8));
-                    double t = W > 0 ? (double)x / W : 0;
+                    double t = width > 0 ? (double)x / width : 0;
                     string txt = haveAbs ? startTime!.Value.AddSeconds(durationSec * t).ToString(wfmt)
                                : haveSec ? FormatSec(durationSec * t)
-                               : ((int)(t * W)).ToString();
+                               : ((int)(t * width)).ToString();
                     var ft = Text(txt, typeface, label, haveAbs ? 9.0 : 10.0);
                     double tx = Math.Min(totalW - ft.Width - 1, Math.Max(0, x0 + x - ft.Width / 2));
                     dc.DrawText(ft, new Point(tx, y1 + 9));
@@ -219,7 +219,7 @@ public static partial class PreviewRenderer
                 dc.DrawText(Text(haveAbs ? "시각" : haveSec ? "초" : "px", typeface, label, 9), new Point(totalW - 26, y1 + 9));
 
                 // 진폭은 -1 / 0 / +1 세 칸이면 충분하다 — 더 찍어도 읽을 것이 없다.
-                foreach (var (v, y) in new[] { (1.0, AxTop), (0.0, AxTop + H / 2.0), (-1.0, (double)y1) })
+                foreach (var (v, y) in new[] { (1.0, AxTop), (0.0, AxTop + height / 2.0), (-1.0, (double)y1) })
                 {
                     dc.DrawLine(tick, new Point(x0 - 6, y), new Point(x0 - 2, y));
                     var ft = Text(v.ToString("+0;-0;0"), typeface, label);

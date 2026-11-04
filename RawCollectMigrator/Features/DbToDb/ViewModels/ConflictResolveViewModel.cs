@@ -191,7 +191,7 @@ public sealed class ConflictResolveViewModel : DialogViewModel
                               .ToDictionary(d => d.Column, d => d.NewValue, StringComparer.OrdinalIgnoreCase);
                 if (vals.Count == 0)
                 {
-                    _dialogs.Warn($"{r.SourceTable} #{r.SourcePk} 은 '새 값 입력' 인데 적어 넣은 값이 없습니다.\n" +
+                    _dialogs.ShowWarning($"{r.SourceTable} #{r.SourcePk} 은 '새 값 입력' 인데 적어 넣은 값이 없습니다.\n" +
                                   "오른쪽 표에 값을 적거나 다른 결정으로 바꿔 주세요.", Title);
                     return;
                 }
@@ -205,7 +205,7 @@ public sealed class ConflictResolveViewModel : DialogViewModel
         }
         catch (Exception ex)
         {
-            _dialogs.Error("저장 실패: " + ex.Message, Title);
+            _dialogs.ShowError("저장 실패: " + ex.Message, Title);
             return;
         }
 

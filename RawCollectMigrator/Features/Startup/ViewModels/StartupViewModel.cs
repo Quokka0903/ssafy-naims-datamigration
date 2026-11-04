@@ -277,7 +277,7 @@ public sealed partial class StartupViewModel : ObservableObject
     private void SaveOnly()
     {
         Persist();
-        _dialogs.Info("설정을 저장했습니다.\n\n" + AppSession.ConfigPath, "설정 저장");
+        _dialogs.ShowInfo("설정을 저장했습니다.\n\n" + AppSession.ConfigPath, "설정 저장");
     }
 
     private void Start()
