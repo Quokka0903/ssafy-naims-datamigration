@@ -186,9 +186,9 @@ public sealed partial class CryptoContext
 
             Mode = DecryptMode.Blocked;
             Diagnosis =
-                "Oracle 소스: CLASSES / VESSEL_DATA 의 이름이 RAW(200) 으로 암호화됨(추정 DES). " +
-                "[Oracle 암호화 추출] 버튼으로 현장에서 복호화 함수를 찾아 적용하세요. " +
-                "(ACTIVE_SONAR / TRANSIENT 는 Oracle 에선 평문)";
+                "Oracle 소스: CLASSES / VESSEL_DATA / ACTIVE_SONAR / TRANSIENT 의 이름이 " +
+                "RAW(200) 으로 암호화됨(패키지 CRYPTO · DES · 키 'hellios#'). " +
+                "[Oracle 암호화 추출] 버튼으로 현장에서 복호화 함수를 찾아 적용하세요.";
             return Mode;
         }
 
