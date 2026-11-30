@@ -72,15 +72,16 @@ VALUES
         cmd.Parameters.AddWithValue("@accLvl",
             profile.Transform("PREC_SRC_SIG", "ACCESS_LEVEL", 0) ?? 0);
         cmd.Parameters.AddWithValue("@sr", sampleRate);
-        cmd.Parameters.AddWithValue("@extDt", recTime);
+        // [찾기:시각정밀도] 시각은 datetime2(7) 로 명시해 넘긴다 — 타입을 비우면 1/300초로 깎인다(SqlTime).
+        SqlTime.AddDateTime2(cmd, "@extDt", recTime);
         cmd.Parameters.AddWithValue("@op", "MIGRATION");
-        cmd.Parameters.AddWithValue("@chngDt", now);
+        SqlTime.AddDateTime2(cmd, "@chngDt", now);
         cmd.Parameters.AddWithValue("@comment", (object?)Trunc(it.ItemPath, 1000) ?? DBNull.Value);
         var meta = ResolveRecordingMeta(it, alg, recTime);
         it.MigMetaSource = meta.Source;
         var (recSys, recDt, recVes) = (meta.System, meta.DateTime, meta.Vessel);
 
-        cmd.Parameters.AddWithValue("@recDt", recDt);
+        SqlTime.AddDateTime2(cmd, "@recDt", recDt);
         cmd.Parameters.AddWithValue("@recSys", (object?)Trunc(recSys, 30) ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@recVes", (object?)Trunc(recVes, 45) ?? DBNull.Value);
 
@@ -116,7 +117,7 @@ VALUES ( @sig, @detSonar, @seaArea, @data, @isTraining, @chngDt, @deleted );";
         cmd.Parameters.AddWithValue("@sig", sigId);
         var p = cmd.Parameters.Add("@data", SqlDbType.VarBinary, -1);
         p.Value = data;
-        cmd.Parameters.AddWithValue("@chngDt", DateTime.Now);
+        SqlTime.AddDateTime2(cmd, "@chngDt", DateTime.Now);
         // [찾기:보조정보코덱] 2009 = 로그시트/.alg 원본 바이트 표식(11번 D2). 1 로 두면
         //   클라이언트가 UOTUSUB 코덱으로 .alg 를 파싱해 깨진다.
         cmd.Parameters.AddWithValue("@detSonar", profile.SupplementDetSonar);
@@ -197,10 +198,10 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, @isTraining, @chngDt, @delete
         using var cmd = new SqlCommand(Sql, conn, tx);
         cmd.Parameters.AddWithValue("@sig", sigId);
         cmd.Parameters.AddWithValue("@store", storeId);
-        cmd.Parameters.AddWithValue("@st", start);
-        cmd.Parameters.AddWithValue("@ed", end);
+        SqlTime.AddDateTime2(cmd, "@st", start);
+        SqlTime.AddDateTime2(cmd, "@ed", end);
         cmd.Parameters.AddWithValue("@nyq", nyquist);
-        cmd.Parameters.AddWithValue("@chngDt", DateTime.Now);
+        SqlTime.AddDateTime2(cmd, "@chngDt", DateTime.Now);
         // [찾기:세대] 1차 반영(32cf14e)이 SSOT 에 PREC_SRC_NB_SIG.DELETED 규칙({0:1,1:2})을 적고도
         //   여기 SQL 의 리터럴 0 을 그대로 두었다 — 신세대에서 협대역 발췌 행이 전부 DELETED=0
         //   (결함 표식)으로 들어갔다. 형제 표(PREC_SRC_SIG·SS_SIG_EVENT·SUPPLEMENT)와 같은 길로 낸다.
@@ -214,10 +215,21 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, @isTraining, @chngDt, @delete
 
     /// <summary>
     /// 단주기 이벤트행 PREC_SRC_SS_SIG_EVENT 1행을 넣고(DB write) 생성된 RECORD_ID 를 돌려준다.
-    /// START/END_MICROSEC 은 KST 자정 기준 offset μs.
+    ///
+    /// <para>[찾기:시각열] <b>START/END_DATETIME 은 절대 벽시계다</b>(datetime2(7)). 종전 열
+    /// <c>START/END_MICROSEC</c>(KST 자정 기준 offset μs)은 2026-11-05 에 삭제됐다
+    /// (NAIMS2 <c>dbdd_align_261105/50_DropLegacyTimeColumns.sql</c>). 레거시 .lst 값은 여전히
+    /// 자정 offset μs 라 <c>recTime</c> 의 <b>날짜</b>를 붙여 절대 시각으로 만든다.
+    /// 길이 열 <c>EVENT_LENGTH_MICROSEC</c> 는 시각이 아니라 길이여서 μs 그대로 남아 있다.</para>
+    ///
+    /// <para>유니크 인덱스도 같이 옮겨갔다 — <c>UX_PREC_SRC_SS_SIG_EVENT__SIG_START</c> =
+    /// (REF_PREC_SRC_SIG_ID, <b>START_DATETIME</b>). 그 열은 NULL 허용·DEFAULT 없음이고
+    /// SQL Server 유니크 인덱스는 NULL 을 같은 값으로 보므로, <b>비워 두면 같은 부모의 두 번째 행부터
+    /// 중복 키로 실패</b>한다. 반드시 채운다.</para>
+    ///
     /// ev 가 있으면 .lst 실측 시각·검출타입·수동/자동을, 없으면(폴백) WAV 길이로 최소 정보만 구성한다.
-    /// 폴백 시 여러 WAV 가 같은 recTime 을 공유해 (SIG_ID, START_MICROSEC) 유니크를 위반하지 않도록
-    /// seqForFallback 만큼 시작 μs 를 어긋낸다.
+    /// 폴백 시 여러 WAV 가 같은 recTime 을 공유해 (SIG_ID, START_DATETIME) 유니크를 위반하지 않도록
+    /// seqForFallback 만큼 시작 시각을 어긋낸다(1 μs = 10 틱 — datetime2(7) 로 표현된다).
     /// </summary>
     /// <param name="conn">열린 연결.</param>
     /// <param name="tx">호출부 항목 트랜잭션.</param>
@@ -234,7 +246,8 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, @isTraining, @chngDt, @delete
         SdEvent? ev, DateTime recTime, WavHeaderInfo wh, TargetProfile profile, CancellationToken ct,
         int seqForFallback = 0)
     {
-        // START/END_MICROSEC 은 KST 자정 기준 offset μs.
+        // 레거시 .lst 값은 KST 자정 기준 offset μs 다. 아래에서 recTime 의 날짜를 붙여
+        //   START/END_DATETIME(절대 벽시계)으로 만든다. 길이(EVENT_LENGTH_MICROSEC)는 μs 그대로다.
         long startUs, endUs;
         float lenUs;
         int detType, manual;
@@ -250,13 +263,13 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, @isTraining, @chngDt, @delete
             //   클라이언트가 「결함(0)」으로 전시한다 — 값표는 enumDomains(SSOT)에 있다.
             detType = profile.CoerceFromText("PREC_SRC_SS_SIG_EVENT", "DETECTING_TYPE", ev.DetectingType);
             manual  = ev.ManualOrAuto ? 1 : 0;
-            sigStart = recTime.Date.AddTicks(startUs * 10);   // μs → tick(100ns)
+            sigStart = SqlTime.FromDayOffsetMicros(recTime, startUs);
         }
         else
         {
             // 이벤트 정보가 없으면 WAV 길이로 최소 정보만 구성한다.
-            // 같은 recTime 이 여러 WAV 에 중복되면 (SIG_ID, START_MICROSEC) 유니크 위반이 되므로
-            // WAV 순번(seqForFallback)만큼 μs 를 어긋내어 충돌을 피한다.
+            // 같은 recTime 이 여러 WAV 에 중복되면 (SIG_ID, START_DATETIME) 유니크 위반이 되므로
+            // WAV 순번(seqForFallback)만큼 μs 를 어긋내어 충돌을 피한다(100 ns 틱으로 남는다).
             startUs = ToDayOffsetMicros(recTime) + seqForFallback;
             long durUs = (long)Math.Round(Math.Max(0, wh.AudioLengthSec) * 1_000_000.0);
             endUs = startUs + durUs;
@@ -270,7 +283,7 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, @isTraining, @chngDt, @delete
 
         const string Sql = @"
 INSERT INTO PREC_SRC_SS_SIG_EVENT
-( REF_PREC_SRC_SIG_ID, START_MICROSEC, END_MICROSEC, EVENT_LENGTH_MICROSEC,
+( REF_PREC_SRC_SIG_ID, START_DATETIME, END_DATETIME, EVENT_LENGTH_MICROSEC,
   DETECTING_TYPE, MANUAL_AUTO, SIG_START_DATETIME, CHNG_DATETIME,
   DELETED, IS_TRAINING, REF_EXTRACT_DATA_STORE_ID, SAMPLING_RATE )
 OUTPUT INSERTED.RECORD_ID
@@ -278,8 +291,8 @@ VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, @deleted, @isTraining
 
         using var cmd = new SqlCommand(Sql, conn, tx);
         cmd.Parameters.AddWithValue("@sig", sigId);
-        cmd.Parameters.AddWithValue("@st", startUs);
-        cmd.Parameters.AddWithValue("@ed", endUs);
+        SqlTime.AddDateTime2(cmd, "@st", SqlTime.FromDayOffsetMicros(recTime, startUs));
+        SqlTime.AddDateTime2(cmd, "@ed", SqlTime.FromDayOffsetMicros(recTime, endUs));
         cmd.Parameters.AddWithValue("@len", lenUs);
         cmd.Parameters.AddWithValue("@dt", detType);
         // 묶음 5 C: MANUAL_AUTO +1 (0~1 -> 1~2)
@@ -288,8 +301,8 @@ VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, @deleted, @isTraining
         cmd.Parameters.AddWithValue("@deleted",
             (short)Convert.ToInt16(profile.Transform("PREC_SRC_SS_SIG_EVENT", "DELETED", 0) ?? (short)0));
         cmd.Parameters.AddWithValue("@isTraining", profile.Default("IS_TRAINING") ?? 0);
-        cmd.Parameters.AddWithValue("@sigSt", sigStart);
-        cmd.Parameters.AddWithValue("@chngDt", DateTime.Now);
+        SqlTime.AddDateTime2(cmd, "@sigSt", sigStart);
+        SqlTime.AddDateTime2(cmd, "@chngDt", DateTime.Now);
         cmd.Parameters.AddWithValue("@store", storeId);
         cmd.Parameters.AddWithValue("@sr", wh.SampleRate);
 
@@ -298,16 +311,23 @@ VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, @deleted, @isTraining
 
     /// <summary>
     /// 이벤트 하위 세그먼트행 PREC_SRC_SS_SIG_SEGMENT 1행을 넣는다(DB write).
-    /// START/END_MICROSEC 은 KST 자정 기준 offset μs 로 정규화하며, 끝이 시작보다 앞서면 시작으로 보정한다.
+    ///
+    /// <para>[찾기:시각열] 이벤트와 같다 — 레거시 .lst 값은 자정 offset μs 이고 타겟 열은
+    /// <c>START/END_DATETIME</c>(절대 벽시계, datetime2(7))이다. 세그먼트는 날짜를 스스로 갖지 않으므로
+    /// 부모와 같은 기준 날짜(<paramref name="dateBasis"/>)를 받아 쓴다. 끝이 시작보다 앞서면 시작으로 보정한다.
+    /// 유니크 인덱스 <c>UX_PREC_SRC_SS_SIG_SEGMENT__EV_START</c> = (부모, <b>START_DATETIME</b>) 이라
+    /// 이 열을 비우면 같은 부모의 두 번째 행부터 중복 키로 실패한다.</para>
+    ///
     /// LDA 좌표·검출타입·주파수(START/END/CENTER/BANDWIDTH)·프레임수·변조모드 등 상세 특성을 함께 저장한다.
     /// </summary>
     /// <param name="conn">열린 연결.</param>
     /// <param name="tx">호출부 항목 트랜잭션.</param>
     /// <param name="eventId">부모 PREC_SRC_SS_SIG_EVENT 의 RECORD_ID.</param>
     /// <param name="seg">저장할 세그먼트 메타.</param>
+    /// <param name="dateBasis">자정 offset 에 붙일 기준 날짜(부모 이벤트와 같은 recTime).</param>
     /// <param name="ct">비동기 취소 토큰.</param>
     internal static async Task InsertSsSegmentAsync(
-        SqlConnection conn, SqlTransaction tx, int eventId, SdSegment seg,
+        SqlConnection conn, SqlTransaction tx, int eventId, SdSegment seg, DateTime dateBasis,
         TargetProfile profile, CancellationToken ct)
     {
         long st = NormalizeDayOffsetMicros(seg.StartTime);
@@ -317,15 +337,15 @@ VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, @deleted, @isTraining
 
         const string Sql = @"
 INSERT INTO PREC_SRC_SS_SIG_SEGMENT
-( REF_PREC_SRC_SS_SIG_EVENT_ID, START_MICROSEC, END_MICROSEC, SEGMENT_LENGTH_MICROSEC,
+( REF_PREC_SRC_SS_SIG_EVENT_ID, START_DATETIME, END_DATETIME, SEGMENT_LENGTH_MICROSEC,
   LDA_X, LDA_Y, DETECT_TYPE, FRAME_COUNT, START_FREQ, END_FREQ,
   MODE, CENTER_FREQ, BANDWIDTH, IS_TRAINING )
 VALUES ( @ev, @st, @ed, @len, @x, @y, @dt, @fc, @sf, @ef, @mode, @cf, @bw, @isTraining );";
 
         using var cmd = new SqlCommand(Sql, conn, tx);
         cmd.Parameters.AddWithValue("@ev", eventId);
-        cmd.Parameters.AddWithValue("@st", st);
-        cmd.Parameters.AddWithValue("@ed", ed);
+        SqlTime.AddDateTime2(cmd, "@st", SqlTime.FromDayOffsetMicros(dateBasis, st));
+        SqlTime.AddDateTime2(cmd, "@ed", SqlTime.FromDayOffsetMicros(dateBasis, ed));
         cmd.Parameters.AddWithValue("@len", len);
         cmd.Parameters.AddWithValue("@x", (float)seg.LDAx);
         cmd.Parameters.AddWithValue("@y", (float)seg.LDAy);

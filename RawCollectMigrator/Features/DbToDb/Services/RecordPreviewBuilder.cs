@@ -261,42 +261,43 @@ public static class RecordPreviewBuilder
     private static byte[]? Bytes(DataRow? r, string col) =>
         r != null && r.Table.Columns.Contains(col) ? r[col] as byte[] : null;
 
-    // [NAIMS-ISSUE:SNIPPET-ABS-TIME]
+    // [찾기:음원구간] [NAIMS-ISSUE:SNIPPET-ABS-TIME]
     /// <summary>
-    /// 타겟 행에서 <b>절대 시작 시각</b>을 만든다 = <c>DET_DATETIME 의 날짜</c> + <c>A_START_*</c>.
+    /// 타겟 행에서 <b>절대 시작 시각</b>을 만든다.
     ///
-    /// DET_DATETIME 만 읽으면 안 된다 — 레거시 탐지일자에는 시·분·초가 없어 늘 자정이다.
-    /// 하루 중 언제인지는 A_START_MILLISEC / A_START_MICROSEC 에 따로 들어 있고,
-    /// <b>어느 컬럼인지는 표마다 다르다</b>(NB=밀리초, AI·TR=마이크로초).
-    /// 실측 2026-08-20: STD_TR_SNIPPET DET_DATETIME=2008-09-11 00:00:00 인데
-    /// A_START_MICROSEC=44,035,000,000 → 실제 12:13:55. 값은 있었고 안 읽고 있었다.
+    /// <para>DET_DATETIME 만 읽으면 안 된다 — 레거시 탐지일자에는 시·분·초가 없어 늘 자정이다.
+    /// 하루 중 언제인지는 음원 구간 열에 따로 들어 있고, <b>이름이 표마다 다르다</b>
+    /// (NB=<c>A_START_DATETIME</c>, AI·TR=<c>A_START_DATETIME_KST</c>).</para>
     ///
-    /// SNIPPET_START_DATETIME 이 있고 자정이 아니면 그것을 먼저 쓴다 —
-    /// 그 컬럼은 그램 헤더의 실측 시각까지 반영해 채워지므로 더 정확하다.
-    /// (STD_TR_SNIPPET 에는 이 컬럼 자체가 없다.)
+    /// <para><b>2026-11-05 에 단위 열이 사라졌다.</b> 종전에는 자정 이후 오프셋
+    /// (<c>A_START_MILLISEC</c> 밀리초 · <c>A_START_MICROSEC</c> 마이크로초)을 읽어 날짜에 더했는데,
+    /// 그 28개 열이 삭제되고 절대 시각 <c>datetime2(7)</c> 열로 대체됐다
+    /// (NAIMS2 <c>dbdd_align_261105/50_DropLegacyTimeColumns.sql</c>). 그래서 이제 더할 오프셋이 없고,
+    /// 시각이 실린 열을 <b>고르기만</b> 한다. 없는 열은 <see cref="Time"/> 가 조용히 건너뛴다
+    /// (표마다 열 구성이 달라 <c>DataRow</c> 에 없는 열을 읽는 일이 정상이다).</para>
+    ///
+    /// <para>순서: <c>SNIPPET_*_DATETIME</c>(그램 헤더 실측까지 반영한 값, STD_TR_SNIPPET 에는 없다)
+    /// → 음원 구간 열 → DET_DATETIME 의 날짜만. 없는 시각은 지어내지 않는다.</para>
     /// </summary>
     private static DateTime? AbsStart(DataRow? r) =>
-        Absolute(r, "SNIPPET_START_DATETIME", "A_START_MILLISEC", "A_START_MICROSEC");
+        Absolute(r, "SNIPPET_START_DATETIME", "A_START_DATETIME", "A_START_DATETIME_KST");
 
     private static DateTime? AbsEnd(DataRow? r) =>
-        Absolute(r, "SNIPPET_END_DATETIME", "A_END_MILLISEC", "A_END_MICROSEC");
+        Absolute(r, "SNIPPET_END_DATETIME", "A_END_DATETIME", "A_END_DATETIME_KST");
 
-    private static DateTime? Absolute(DataRow? r, string exactCol, string msCol, string usCol)
+    private static DateTime? Absolute(DataRow? r, string exactCol, string nbCol, string kstCol)
     {
         if (r == null) return null;
 
         // ① 시:분:초가 실린 전용 컬럼이 있으면 그것이 정본이다.
         if (Time(r, exactCol) is { } exact && exact.TimeOfDay != TimeSpan.Zero) return exact;
 
-        var day = (Time(r, "DET_DATETIME") ?? Time(r, exactCol))?.Date;
-        if (day == null) return null;
+        // ② 음원 구간 열(절대 시각). NB·AI·TR 중 이 표에 있는 이름이 하나 잡힌다.
+        if (Time(r, nbCol) is { } nb && nb.TimeOfDay != TimeSpan.Zero) return nb;
+        if (Time(r, kstCol) is { } kst && kst.TimeOfDay != TimeSpan.Zero) return kst;
 
-        // ② 자정 이후 오프셋. 단위는 컬럼 이름이 정한다.
-        if (Dbl(r, usCol) is { } us && us > 0) return day.Value.AddSeconds(us / 1_000_000d);
-        if (Dbl(r, msCol) is { } ms && ms > 0) return day.Value.AddSeconds(ms / 1_000d);
-
-        // ③ 오프셋이 없으면(값 없음) 날짜만. 자정으로 보이는 것이 사실이다 — 지어내지 않는다.
-        return Time(r, exactCol) ?? day;
+        // ③ 시각이 없으면(값 없음) 날짜만. 자정으로 보이는 것이 사실이다 — 지어내지 않는다.
+        return Time(r, exactCol) ?? Time(r, "DET_DATETIME")?.Date;
     }
 
     private static double? Dbl(DataRow? r, string col) =>

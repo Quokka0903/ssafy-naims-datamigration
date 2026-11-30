@@ -115,10 +115,14 @@ internal sealed class ConflictHandler
                 string.Join(", ", setCols.Select((c, i) => $"[{c}] = @p{i}")) +
                 " WHERE RECORD_ID = @rid";
             for (int i = 0; i < setVals.Count; i++)
+            {
                 // [NAIMS-ISSUE:CHAR-PADDING] 덮어쓰기도 타겟에 쓰는 경로다. 여기에는 사람이
                 //   해결 창에 <b>직접 입력한</b> 값도 섞여 들어오므로(붙여넣기로 공백이 딸려온다)
                 //   INSERT 와 같은 규칙을 태운다.
-                cmd.Parameters.AddWithValue("@p" + i, LegacyText.NormalizeValue(setVals[i]) ?? DBNull.Value);
+                var p = cmd.Parameters.AddWithValue("@p" + i, LegacyText.NormalizeValue(setVals[i]) ?? DBNull.Value);
+                // [찾기:시각정밀도] 시각 타입도 INSERT 와 같게 고정한다(SqlTime).
+                SqlTime.CoerceDateTime2(p);
+            }
             cmd.Parameters.AddWithValue("@rid", targetId);
             cmd.CommandTimeout = 120;
             await cmd.ExecuteNonQueryAsync(ct);

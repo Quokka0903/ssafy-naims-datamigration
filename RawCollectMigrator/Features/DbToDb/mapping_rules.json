@@ -1102,5 +1102,5 @@
       "note": "묶음 7. varchar NULL(실측)"
     }
   ],
-  "_timeColumnNote": "A_START/END_MILLISEC·MICROSEC 는 D1-b 가 종결될 때까지 채우지 않는다. 타겟 A_START_MILLISEC 는 '그램 첫 행 기준 상대 ms'(클라이언트 기입부 실측)이고, 레거시 A_START_TIME 은 AAS 코드상 epoch 초(CTime)·실데이터상 자정 이후 초로 엇갈린다. 어느 쪽도 오프셋이 아니므로 ×1000 은 틀렸다. 세 열 모두 nullable/DEFAULT 0 이라 비워도 INSERT 는 통과한다. AI/TR 의 A_START_MICROSEC 는 NAIMS2 클라이언트가 기입하지 않는다(실측: 참조 0건)."
+  "_timeColumnNote": "[D1-b 종결 2026-11-30] 옛 A_START/END_MILLISEC·MICROSEC 는 2026-11-05 에 삭제됐다(NAIMS2 dbdd_align_261105/50_DropLegacyTimeColumns.sql, 14표 28열). 대체 열은 절대 시각 datetime2(7) 다 — NB=A_START/END_DATETIME, AI·TR=A_START/END_DATETIME_KST(이름 비대칭). 클라이언트 정의(NBSnippet.cs): StartOffsetMilliseconds = (A_START_DATETIME − SNIPPET_START_DATETIME) ms, 곧 기준점이 SNIPPET_START_DATETIME 이다. 레거시는 구간이 하나뿐이고(AAS ModelDBManage.cpp:1246 이 NDID factchunk.start_time 을 a_start_time 에 그대로 옮긴다) 음원 구간 = 스니펫 전체이므로, 상대 offset 은 0 이고 절대 시각은 스니펫 시각과 같다 → SnippetContentProvider 가 SNIPPET_START/END_DATETIME 과 같은 값으로 채운다([찾기:음원구간]). ×1000 규칙은 애초에 근거가 없었고 이제 대상 열도 없다. 신규 NAIMS1_AUDIO_START_MS·END_MS 는 비워 둔다(nullable) — 클라이언트가 '원음 좌표가 없는 기존 자료는 null 로 유지' 로 정의한 열이고 레거시에는 독립 음원 좌표가 없다. A_*_MILLISEC_FOR_NAIMS1(NOT NULL·DEFAULT 0)은 구간이 하나뿐이라 0 이 사실이므로 그대로 둔다."
 }

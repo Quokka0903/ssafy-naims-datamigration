@@ -453,7 +453,9 @@ public static class ExtractMigrationExecutor
         foreach (var seg in ev.Segments)
         {
             if (!seenSegStart.Add(NormalizeDayOffsetMicros(seg.StartTime))) continue; // 세그먼트 시작 중복 제거
-            await InsertSsSegmentAsync(run.Conn, run.Tx, eventId, seg, run.Profile, run.Ct);
+            // [찾기:시각열] 세그먼트 .lst 값은 자정 offset μs 다 — 부모 이벤트와 같은 날짜를 붙여
+            //   START/END_DATETIME(절대 벽시계)으로 넣는다.
+            await InsertSsSegmentAsync(run.Conn, run.Tx, eventId, seg, run.RecordingTime, run.Profile, run.Ct);
         }
     }
 
