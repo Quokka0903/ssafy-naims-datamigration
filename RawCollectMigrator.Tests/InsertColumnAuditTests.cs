@@ -51,9 +51,16 @@ public sealed class InsertColumnAuditTests
     /// SQL 안의 보간 구멍 → 그 자리에 들어갈 열을 정하는 (표, 소스 열). 세대마다 이름이 다르다.
     /// 여기 없는 구멍이 나오면 시험이 실패한다 — 모르는 보간을 통과시키지 않는다.
     /// </summary>
-    private static readonly Dictionary<string, (string Table, string SourceColumn)> Holes = new()
+    private static readonly Dictionary<string, Func<TargetProfile, string, string>> Holes = new()
     {
-        ["stateCol"] = ("PREC_SRC_SIG", "PROCESSING_STATE"),   // 묶음 5 A: → OPERATION_STATE
+        // 묶음 5 A: PROCESSING_STATE → OPERATION_STATE (세대 개명)
+        ["stateCol"] = (p, _) => p.ResolveColumn("PREC_SRC_SIG", "PROCESSING_STATE"),
+
+        // [찾기:시각열] 2026-11-05 삭제 전/후로 이름과 단위가 갈린다. 세대 개명이 아니라
+        //   <b>열 실재</b>로 정해지므로(묶음 프로브가 이 삭제를 보지 않는다) 전용 판정을 쓴다.
+        //   구멍이 쓰인 표에 따라 달라지므로 문장의 표 이름을 받아 푼다.
+        ["ssStartCol"] = (p, table) => p.SsTimeColumn(table, start: true),
+        ["ssEndCol"] = (p, table) => p.SsTimeColumn(table, start: false),
     };
 
     // ── 모델 ──────────────────────────────────────────────────────
@@ -76,6 +83,47 @@ public sealed class InsertColumnAuditTests
         Assert.True(violations.Count == 0,
             "손으로 쓴 INSERT 에 문제가 있습니다:\n  " + string.Join("\n  ", violations));
     }
+
+    // [찾기:시각열]
+    /// <summary>
+    /// 같은 INSERT 문이 <b>구세대 타겟에서도</b> 성립해야 한다 — 시각 열이 아직 자정 offset μs 인 DB.
+    ///
+    /// <para>왜 따로 보나: 저장소 덤프는 신세대 하나뿐이라 위 시험은 신세대 이름만 본다.
+    /// 2026-11-30 에 실제로 신세대 이름(<c>START_DATETIME</c>)을 박아 구세대 타겟의 발췌 트랙을
+    /// 깨뜨렸고, 신세대 덤프로는 그것이 보이지 않았다. 그래서 덤프를 <b>삭제 전 상태로 되돌려</b>
+    /// 같은 문장을 다시 감사한다.</para>
+    ///
+    /// <para>겨냥하는 상태는 <b>묶음 1~7 은 적용됐고 시각 열 삭제만 안 된</b> DB 다 —
+    /// 세대 프로브가 이 삭제를 보지 않으므로 실재할 수 있는 조합이고, 현장이 그럴 수 있다.
+    /// (묶음 자체가 미적용인 완전 구세대는 이 시험의 범위가 아니다 — 거리·ENUM 개명까지 되돌려야 한다.)</para>
+    /// </summary>
+    [Fact]
+    public void Real_insert_statements_also_fit_pre_drop_schema()
+    {
+        var oldSchema = LoadSchema().Select(c =>
+            SsTimeTables.Contains(c.Table) && PreDropRename.TryGetValue(c.Column, out var legacy)
+                ? c with { Column = legacy, Type = "bigint" }
+                : c).ToList();
+
+        var profile = TargetProfile.ForGeneration(
+            SchemaGeneration.Final1, SsTimeColumnKind.DayOffsetMicros);
+
+        var violations = Audit(LoadRealStatements(), oldSchema, profile);
+
+        Assert.True(violations.Count == 0,
+            "구세대(삭제 전) 타겟에서 깨지는 INSERT 가 있습니다:\n  " + string.Join("\n  ", violations));
+    }
+
+    private static readonly HashSet<string> SsTimeTables =
+        new(StringComparer.OrdinalIgnoreCase) { "PREC_SRC_SS_SIG_EVENT", "PREC_SRC_SS_SIG_SEGMENT" };
+
+    /// <summary>삭제 전 이름(2026-11-05 이전). 자정 offset μs 라 타입도 bigint 였다.</summary>
+    private static readonly Dictionary<string, string> PreDropRename =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["START_DATETIME"] = "START_MICROSEC",
+            ["END_DATETIME"] = "END_MICROSEC",
+        };
 
     /// <summary>
     /// 소스가 실제로 쓰는 표와 SSOT 의 점검 범위(zeroRowAudit.handWrittenTables)가 같아야 한다.
@@ -240,12 +288,12 @@ VALUES ( @ev, @len, @x, @y, @dt, @fc, @sf, @ef, @cf, @bw, @isTraining );";
             var hole = Regex.Match(name, @"^\{(\w+)\}$");
             if (hole.Success)
             {
-                if (!Holes.TryGetValue(hole.Groups[1].Value, out var h))
+                if (!Holes.TryGetValue(hole.Groups[1].Value, out var resolve))
                 {
                     bad.Add($"{at} {st.Table}: 모르는 보간 {name} — InsertColumnAuditTests.Holes 에 등록하세요.");
                     continue;
                 }
-                name = profile.ResolveColumn(h.Table, h.SourceColumn);
+                name = resolve(profile, st.Table);
             }
             listed.Add(name);
 

@@ -697,6 +697,12 @@
     "onMixed": "fail",
     "note": "프로브 전부 있으면 Final1, 전부 없으면 Legacy0, 섞이면 중단한다(묶음 번호를 함께 알린다)."
   },
+  "ssTimeColumns": {
+    "tables": [ "PREC_SRC_SS_SIG_EVENT", "PREC_SRC_SS_SIG_SEGMENT" ],
+    "absolute": [ "START_DATETIME", "END_DATETIME" ],
+    "dayOffsetMicros": [ "START_MICROSEC", "END_MICROSEC" ],
+    "note": "발췌 단주기 이벤트·세그먼트의 시각 열. 2026-11-05 에 NAIMS2 가 자정 offset μs 열을 지우고 절대 시각 datetime2(7) 열로 바꿨다(dbdd_align_261105/50_DropLegacyTimeColumns.sql). 세대 프로브(묶음 1~7)는 이 삭제를 보지 않으므로 'Final1 인데 옛 열이 아직 있는' 중간 상태가 실재할 수 있다 → TargetProfile 이 표마다 열 실재를 직접 재어 이름·단위를 고른다. 둘 다 있으면 둘 다 채운다(유니크 인덱스가 삭제 전에는 START_MICROSEC, 뒤에는 START_DATETIME 에 걸려 있어 한쪽만 채우면 중복 키로 실패한다). 어느 한쪽을 코드에 박으면 박지 않은 환경에서 INSERT 자체가 실패한다 — 11-04 PROCESSING_STATE→OPERATION_STATE 사고와 같은 유형이다."
+  },
   "valueTransforms": [
     {
       "target": "STD_NB_SNIPPET",

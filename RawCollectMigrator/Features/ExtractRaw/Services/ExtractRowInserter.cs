@@ -16,6 +16,32 @@ namespace RawCollectMigrator.Features.ExtractRaw.Services;
 /// </summary>
 internal static class ExtractRowInserter
 {
+    /// <summary>시각 열 꼴을 재는 표 이름 — SSOT <c>ssTimeColumns.tables</c> 와 같아야 한다.</summary>
+    private const string EventTable = "PREC_SRC_SS_SIG_EVENT";
+    private const string SegmentTable = "PREC_SRC_SS_SIG_SEGMENT";
+
+    // [찾기:시각열]
+    /// <summary>
+    /// 시작·끝 시각 파라미터(<c>@st</c>·<c>@ed</c>)를 타겟의 시각 열 꼴에 맞춰 바인딩한다.
+    ///
+    /// <para>절대 시각 꼴이면 기준 날짜 + 자정 offset μs 를 <c>datetime2(7)</c> 로 넣고,
+    /// 옛 꼴이면 자정 offset μs 를 <c>bigint</c> 그대로 넣는다. 레거시 .lst 가 주는 값은 늘 후자이므로
+    /// <b>변환은 여기 한 곳에서만</b> 일어난다. 두 꼴이 다 있으면 호출부가 이미 중단된다
+    /// (<c>TargetProfile.SsTimeColumn</c>).</para>
+    /// </summary>
+    private static void BindSsTime(
+        SqlCommand cmd, TargetProfile profile, string table, DateTime dateBasis, long startUs, long endUs)
+    {
+        if (profile.SsTimeIsAbsolute(table))
+        {
+            SqlTime.AddDateTime2(cmd, "@st", SqlTime.FromDayOffsetMicros(dateBasis, startUs));
+            SqlTime.AddDateTime2(cmd, "@ed", SqlTime.FromDayOffsetMicros(dateBasis, endUs));
+            return;
+        }
+        cmd.Parameters.AddWithValue("@st", startUs);
+        cmd.Parameters.AddWithValue("@ed", endUs);
+    }
+
     // ── INSERT 구현 ──────────────────────────────────────────────
 
     /// <summary>
@@ -281,18 +307,20 @@ VALUES ( @sig, @store, @st, @ed, 0, @nyq, 0, @nyq, @isTraining, @chngDt, @delete
             sigStart = recTime;
         }
 
-        const string Sql = @"
+        // [찾기:시각열] 열 이름·단위는 타겟에서 잰 꼴을 따른다 — 박아 두면 다른 쪽 환경에서 INSERT 가 실패한다.
+        string ssStartCol = profile.SsTimeColumn(EventTable, start: true);
+        string ssEndCol = profile.SsTimeColumn(EventTable, start: false);
+        string sql = $@"
 INSERT INTO PREC_SRC_SS_SIG_EVENT
-( REF_PREC_SRC_SIG_ID, START_DATETIME, END_DATETIME, EVENT_LENGTH_MICROSEC,
+( REF_PREC_SRC_SIG_ID, {ssStartCol}, {ssEndCol}, EVENT_LENGTH_MICROSEC,
   DETECTING_TYPE, MANUAL_AUTO, SIG_START_DATETIME, CHNG_DATETIME,
   DELETED, IS_TRAINING, REF_EXTRACT_DATA_STORE_ID, SAMPLING_RATE )
 OUTPUT INSERTED.RECORD_ID
 VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, @deleted, @isTraining, @store, @sr );";
 
-        using var cmd = new SqlCommand(Sql, conn, tx);
+        using var cmd = new SqlCommand(sql, conn, tx);
         cmd.Parameters.AddWithValue("@sig", sigId);
-        SqlTime.AddDateTime2(cmd, "@st", SqlTime.FromDayOffsetMicros(recTime, startUs));
-        SqlTime.AddDateTime2(cmd, "@ed", SqlTime.FromDayOffsetMicros(recTime, endUs));
+        BindSsTime(cmd, profile, EventTable, recTime, startUs, endUs);
         cmd.Parameters.AddWithValue("@len", lenUs);
         cmd.Parameters.AddWithValue("@dt", detType);
         // 묶음 5 C: MANUAL_AUTO +1 (0~1 -> 1~2)
@@ -335,17 +363,19 @@ VALUES ( @sig, @st, @ed, @len, @dt, @man, @sigSt, @chngDt, @deleted, @isTraining
         if (ed < st) ed = st;
         float len = seg.Length > 0 ? seg.Length : (ed - st);
 
-        const string Sql = @"
+        // [찾기:시각열] 이벤트와 같다 — 이름·단위를 타겟에서 잰 꼴로 고른다.
+        string ssStartCol = profile.SsTimeColumn(SegmentTable, start: true);
+        string ssEndCol = profile.SsTimeColumn(SegmentTable, start: false);
+        string sql = $@"
 INSERT INTO PREC_SRC_SS_SIG_SEGMENT
-( REF_PREC_SRC_SS_SIG_EVENT_ID, START_DATETIME, END_DATETIME, SEGMENT_LENGTH_MICROSEC,
+( REF_PREC_SRC_SS_SIG_EVENT_ID, {ssStartCol}, {ssEndCol}, SEGMENT_LENGTH_MICROSEC,
   LDA_X, LDA_Y, DETECT_TYPE, FRAME_COUNT, START_FREQ, END_FREQ,
   MODE, CENTER_FREQ, BANDWIDTH, IS_TRAINING )
 VALUES ( @ev, @st, @ed, @len, @x, @y, @dt, @fc, @sf, @ef, @mode, @cf, @bw, @isTraining );";
 
-        using var cmd = new SqlCommand(Sql, conn, tx);
+        using var cmd = new SqlCommand(sql, conn, tx);
         cmd.Parameters.AddWithValue("@ev", eventId);
-        SqlTime.AddDateTime2(cmd, "@st", SqlTime.FromDayOffsetMicros(dateBasis, st));
-        SqlTime.AddDateTime2(cmd, "@ed", SqlTime.FromDayOffsetMicros(dateBasis, ed));
+        BindSsTime(cmd, profile, SegmentTable, dateBasis, st, ed);
         cmd.Parameters.AddWithValue("@len", len);
         cmd.Parameters.AddWithValue("@x", (float)seg.LDAx);
         cmd.Parameters.AddWithValue("@y", (float)seg.LDAy);
