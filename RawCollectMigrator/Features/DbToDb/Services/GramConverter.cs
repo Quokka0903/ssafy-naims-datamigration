@@ -136,13 +136,18 @@ public static class GramConverter
         WriteDouble(output, ref pos, g.EndFreq);
         // pos == 66
 
-        // 프레임 시각을 균등 분할
-        double stepMs = frames > 1 ? (end - start).TotalMilliseconds / (frames - 1) : 0.0;
+        // 프레임 시각을 균등 분할한다. [찾기:그램시각] 100 ns 틱으로 나눈다 —
+        //   ms 로 나누면 datetime2(7)·SQL_TIMESTAMP_STRUCT 가 담을 수 있는 자리를 우리가 먼저 버린다.
+        //   간격을 먼저 구해 누적하지 않고 (전체 × f / (frames-1)) 로 비례 계산한다 —
+        //   간격 누적은 나눗셈 나머지가 쌓여 마지막 프레임이 끝 시각에 1틱 못 미친다.
+        long spanTicks = frames > 1 ? (end - start).Ticks : 0L;
+        int lastFrame = frames - 1;
 
         var amp = g.Amplitude;
         for (int f = 0; f < frames; f++)
         {
-            WriteTimestamp(output, ref pos, start.AddMilliseconds(stepMs * f));
+            WriteTimestamp(output, ref pos,
+                lastFrame > 0 ? start.AddTicks(spanTicks * f / lastFrame) : start);
 
             int srcOffset = f * bins;
             int copy = Math.Min(bins, Math.Max(0, amp.Length - srcOffset));
@@ -220,24 +225,13 @@ public static class GramConverter
 
     // ── 바이너리 쓰기 ────────────────────────────────────────────
 
-    /// <summary>TIMESTAMP(16B) = 8 × UInt16 (year, month, dayOfWeek, day, hour, min, sec, ms)</summary>
+    /// <summary>
+    /// 16바이트 시각값. [찾기:그램시각] 레이아웃은 <see cref="GramTimestamp"/> 가 정본이다 —
+    /// ODBC <c>SQL_TIMESTAMP_STRUCT</c>. 종전 Win32 <c>SYSTEMTIME</c> 레이아웃으로 적으면
+    /// 클라이언트가 자리를 밀어 읽는다(같은 16바이트라 길이로는 안 걸린다).
+    /// </summary>
     private static void WriteTimestamp(byte[] buf, ref int pos, DateTime dt)
-    {
-        WriteUInt16(buf, ref pos, (ushort)dt.Year);
-        WriteUInt16(buf, ref pos, (ushort)dt.Month);
-        WriteUInt16(buf, ref pos, (ushort)dt.DayOfWeek);
-        WriteUInt16(buf, ref pos, (ushort)dt.Day);
-        WriteUInt16(buf, ref pos, (ushort)dt.Hour);
-        WriteUInt16(buf, ref pos, (ushort)dt.Minute);
-        WriteUInt16(buf, ref pos, (ushort)dt.Second);
-        WriteUInt16(buf, ref pos, (ushort)dt.Millisecond);
-    }
-
-    private static void WriteUInt16(byte[] b, ref int pos, ushort v)
-    {
-        b[pos++] = (byte)(v & 0xFF);
-        b[pos++] = (byte)((v >> 8) & 0xFF);
-    }
+        => GramTimestamp.Write(buf, ref pos, dt);
 
     private static void WriteInt32(byte[] b, ref int pos, int v)
     {

@@ -13,7 +13,9 @@ namespace RawCollectMigrator.Features.DbToDb.Services;
 ///   * 코멘트          : COMMENTS(n)       -> COMMENT(n)
 ///   * 일자 -> 일시    : DET_DATE          -> DET_DATETIME
 ///   * 개수 표기       : NO_FRAME          -> FRAME_NUM
-///   * 시각 단위 명시  : A_START_TIME      -> A_START_MILLISEC
+///   * 음원 구간 시각  : A_START_TIME      -> A_START_DATETIME (AI·TR 은 *_KST)
+///       [찾기:음원구간] 옛 단위 열(A_START_MILLISEC·MICROSEC)은 2026-11-05 에 삭제됐다.
+///       이름이 안 맞아 자동 대응이 되지 않으므로 SnippetContentProvider 가 절대 시각으로 산출한다.
 ///   * 스니펫 파일명   : GRAM_FILENAME     -> STD_*_GRAM_SNIPPET_FILE_NAME
 ///                       (실제 바이너리는 CLASSIFI_* FILESTREAM 컬럼에 별도 적재)
 ///   * 폐기            : SELF_DB (신규 체계에서 사용 안 함)

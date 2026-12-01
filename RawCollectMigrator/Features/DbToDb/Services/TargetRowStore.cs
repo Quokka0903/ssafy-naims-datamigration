@@ -87,6 +87,9 @@ internal sealed class TargetRowStore
         {
             var p = cmd.CreateParameter();
             p.ParameterName = nm; p.Value = v;
+            // [찾기:시각정밀도] 복합키에 시각 열이 끼면 대조도 datetime2 로 해야 한다 —
+            //   추론 타입(SqlDbType.DateTime)은 1/300초로 깎여 7자리 저장값과 안 맞는다(SqlTime).
+            SqlTime.CoerceDateTime2(p);
             cmd.Parameters.Add(p);
         }
         var r = await cmd.ExecuteScalarAsync(ct);
@@ -306,11 +309,16 @@ internal sealed class TargetRowStore
         cmd.CommandText = sb.ToString();
         if (tx != null) cmd.Transaction = tx;
         for (int i = 0; i < vals.Count; i++)
+        {
             // [NAIMS-ISSUE:CHAR-PADDING] 타겟 DB 로 값이 나가는 <b>마지막 문</b>.
             //   이 도구의 모든 INSERT(부모 행·산출 자식 행)가 여기를 지난다. 앞단(소스 읽기·
             //   ConvertScalar)에서 이미 정규화되지만, 값 결정 분기가 하나 늘 때마다 우회로가
             //   하나 생기는 구조를 두지 않으려고 여기서 한 번 더 건다 — 비용은 타입 검사 한 번이다.
-            cmd.Parameters.AddWithValue("@p" + i, LegacyText.NormalizeValue(vals[i]) ?? DBNull.Value);
+            var p = cmd.Parameters.AddWithValue("@p" + i, LegacyText.NormalizeValue(vals[i]) ?? DBNull.Value);
+            // [찾기:시각정밀도] 같은 이유로 시각 타입도 여기서 고정한다 — 타입을 비우면
+            //   DateTime 이 SqlDbType.DateTime 으로 추론돼 datetime2(7) 열에 1/300초로 깎여 들어간다(SqlTime).
+            SqlTime.CoerceDateTime2(p);
+        }
         var id = await cmd.ExecuteScalarAsync(ct);
         return Convert.ToInt64(id);
     }

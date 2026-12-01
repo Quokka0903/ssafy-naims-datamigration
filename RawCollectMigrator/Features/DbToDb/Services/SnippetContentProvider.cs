@@ -49,6 +49,9 @@ public sealed partial class SnippetContentProvider
         // 공통 산출
         "BIN_NUM", "FRAME_NUM", "FREQ_MIN", "FREQ_MAX", "RESOLUTION", "GRAM_TYPE",
         "SNIPPET_START_DATETIME", "SNIPPET_END_DATETIME", "SAMPLING_RATE",
+        // [찾기:음원구간] 음원 구간의 절대 시각. 2026-11-05 에 옛 열(A_START/END_MILLISEC·MICROSEC)이
+        //   삭제되고 이 datetime2(7) 열로 갈렸다. NB 는 접미 없음, AI·TR 은 _KST 다(이름 비대칭).
+        "A_START_DATETIME", "A_END_DATETIME", "A_START_DATETIME_KST", "A_END_DATETIME_KST",
         // 영상자료(STD_REFERENCE_DATA): IMG_FILENAME 이 가리키는 실제 이미지 바이트
         "FILE_DATA",
         // [NAIMS-ISSUE:FLAG-FILE] 국가 국기(STD_COUNTRY_CODES): FLAG_FILENAME 이 가리키는 이미지 바이트.
@@ -201,6 +204,10 @@ public sealed partial class SnippetContentProvider
         IReadOnlyDictionary<string, object?> row, out object? value)
     {
         EnsureFiles(plan, row);
+
+        // [찾기:음원구간] 음원 구간 시각도 행 파생이다(이 행의 NDID·DET_DATE·wav 길이에서 나온다).
+        if (SnippetAudioRegion.IsColumn(tc.Name))
+            return TryAudioRegionTime(tc.Name, row, out value);
 
         // 행 파생 컬럼: 캐시하지 않고 이 행의 DET_DATE/NO_FRAME 으로 매번 계산
         switch (tc.Name.ToUpperInvariant())

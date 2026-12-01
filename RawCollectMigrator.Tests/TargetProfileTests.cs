@@ -369,4 +369,87 @@ public sealed class TargetProfileTests
         Assert.Null(MigrationRules.ValueTransform(table, column));
         Assert.NotNull(MigrationRules.EnumDomain(table, column));
     }
+
+    // ══════════ [찾기:시각열] 발췌 단주기 시각 열 꼴 ══════════
+    /// <summary>
+    /// 2026-11-05 에 NAIMS2 가 자정 offset μs 열을 지우고 절대 시각 <c>datetime2(7)</c> 열로 바꿨다.
+    /// <b>어느 쪽 이름을 코드에 박으면 박지 않은 환경에서 INSERT 자체가 실패한다</b> —
+    /// 11-04 의 <c>PROCESSING_STATE → OPERATION_STATE</c> 사고와 같은 유형이고,
+    /// 11-30 에 실제로 신세대 이름을 박아 구세대 타겟을 깨뜨렸다. 그래서 두 꼴을 시험으로 지킨다.
+    ///
+    /// <para>세대 프로브(묶음 1~7)로는 이 삭제를 가릴 수 없다 — 그래서 판정이 세대와 <b>따로</b> 있다.</para>
+    /// </summary>
+    [Theory]
+    [InlineData("PREC_SRC_SS_SIG_EVENT")]
+    [InlineData("PREC_SRC_SS_SIG_SEGMENT")]
+    public void Ss_time_columns_absolute_kind(string table)
+    {
+        var p = TargetProfile.ForGeneration(SchemaGeneration.Final1, SsTimeColumnKind.Absolute);
+
+        Assert.Equal("START_DATETIME", p.SsTimeColumn(table, start: true));
+        Assert.Equal("END_DATETIME", p.SsTimeColumn(table, start: false));
+        Assert.True(p.SsTimeIsAbsolute(table));
+    }
+
+    [Theory]
+    [InlineData("PREC_SRC_SS_SIG_EVENT")]
+    [InlineData("PREC_SRC_SS_SIG_SEGMENT")]
+    public void Ss_time_columns_day_offset_kind(string table)
+    {
+        var p = TargetProfile.ForGeneration(SchemaGeneration.Legacy0, SsTimeColumnKind.DayOffsetMicros);
+
+        Assert.Equal("START_MICROSEC", p.SsTimeColumn(table, start: true));
+        Assert.Equal("END_MICROSEC", p.SsTimeColumn(table, start: false));
+        Assert.False(p.SsTimeIsAbsolute(table));
+    }
+
+    /// <summary>세대만 주면 꼴을 추정한다 — 실행 경로는 ProbeAsync 로 재지만, 오프라인 기본값도 뜻이 맞아야 한다.</summary>
+    [Theory]
+    [InlineData(SchemaGeneration.Final1, "START_DATETIME")]
+    [InlineData(SchemaGeneration.Legacy0, "START_MICROSEC")]
+    public void Ss_time_columns_default_follows_generation(SchemaGeneration gen, string expected)
+    {
+        Assert.Equal(expected,
+            TargetProfile.ForGeneration(gen).SsTimeColumn("PREC_SRC_SS_SIG_EVENT", start: true));
+    }
+
+    /// <summary>
+    /// 두 꼴이 다 있는 중간 상태는 <b>가정하지 않고 중단</b>한다(세대가 섞였을 때와 같은 태도).
+    /// 유니크 인덱스가 삭제 전/후로 다른 열에 걸려 있어 한쪽만 채우면 반대쪽에서 실패한다.
+    /// </summary>
+    [Fact]
+    public void Ss_time_columns_both_kinds_present_throws_with_fix()
+    {
+        var p = TargetProfile.ForGeneration(SchemaGeneration.Final1, SsTimeColumnKind.Both);
+
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => p.SsTimeColumn("PREC_SRC_SS_SIG_EVENT", start: true));
+        Assert.Contains("50_DropLegacyTimeColumns", ex.Message);      // 무엇을 하면 되는지 말해야 한다
+
+        Assert.Throws<InvalidOperationException>(
+            () => p.SsTimeIsAbsolute("PREC_SRC_SS_SIG_EVENT"));       // 값 바인딩 쪽도 같이 막힌다
+    }
+
+    /// <summary>재지 않은 표는 조용히 한쪽을 돌려주지 않는다 — 그러면 그 환경에서 INSERT 가 터진다.</summary>
+    [Fact]
+    public void Ss_time_columns_unprobed_table_throws()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => TargetProfile.ForGeneration(SchemaGeneration.Final1)
+                               .SsTimeColumn("RAW_SCHANNEL_SS_EVENT", start: true));
+        Assert.Contains("ssTimeColumns.tables", ex.Message);
+    }
+
+    /// <summary>SSOT 선언이 소스가 재는 표와 같아야 한다(한쪽만 늘어나면 조용히 구멍이 난다).</summary>
+    [Fact]
+    public void Ss_time_columns_ssot_declares_both_tables()
+    {
+        var spec = MigrationRules.Model.SsTimeColumns;
+        Assert.True(spec.IsComplete, "mapping_rules.json 의 ssTimeColumns 선언이 불완전합니다.");
+        Assert.Equal(SsTimeTablesExpected.OrderBy(x => x), spec.Tables.OrderBy(x => x));
+    }
+
+    /// <summary>소스(<c>ExtractRowInserter</c>)가 시각 열 꼴을 묻는 표. SSOT 와 같아야 한다.</summary>
+    private static readonly string[] SsTimeTablesExpected =
+        { "PREC_SRC_SS_SIG_EVENT", "PREC_SRC_SS_SIG_SEGMENT" };
 }

@@ -68,12 +68,13 @@ VALUES
 
         cmd.Parameters.AddWithValue("@name", TruncateText(row.MissionName, 150));
         cmd.Parameters.AddWithValue("@sigType", 1);
-        cmd.Parameters.AddWithValue("@recDt", recDt);
+        // [찾기:시각정밀도] 시각은 datetime2(7) 로 명시해 넘긴다 — 타입을 비우면 1/300초로 깎인다(SqlTime).
+        SqlTime.AddDateTime2(cmd, "@recDt", recDt);
         cmd.Parameters.AddWithValue("@recSys", recSys);
         cmd.Parameters.AddWithValue("@recVessel", recVessel);
-        cmd.Parameters.AddWithValue("@impDt", now);
+        SqlTime.AddDateTime2(cmd, "@impDt", now);
         cmd.Parameters.AddWithValue("@missOp", (object)DBNull.Value);
-        cmd.Parameters.AddWithValue("@missDt", missDt);
+        SqlTime.AddDateTime2(cmd, "@missDt", missDt);
         // [찾기:세대] 종전 0-based 리터럴을 세대 규약으로 환산한다.
         //   묶음 5 A: PROCESSING_STATE 0->1 / B: ACCESS_LEVEL 0->1 (신세대).
         //   구세대에서는 Transform 이 아무것도 하지 않으므로 0 그대로 들어간다.
@@ -84,7 +85,7 @@ VALUES
         cmd.Parameters.AddWithValue("@fileSize", TruncateText(FormatBytesShort(row.TotalSizeBytes), 10));
         cmd.Parameters.AddWithValue("@linkPath", 0);         // enum int (기본값 0, 필요 시 조정)
         cmd.Parameters.AddWithValue("@linkMedia", "Y");      // varchar(1) 'Y' 고정
-        cmd.Parameters.AddWithValue("@chngDt", now);
+        SqlTime.AddDateTime2(cmd, "@chngDt", now);
         cmd.Parameters.AddWithValue("@comment", (object)TruncateText(row.MissionFolderPath, 1000));
         cmd.Parameters.AddWithValue("@deleted",
             (short)Convert.ToInt16(profile.Transform("RAW_COLLECT_SIG", "DELETED", 0) ?? (short)0));
@@ -124,7 +125,7 @@ VALUES
         cmd.Parameters.AddWithValue("@seaArea", profile.SeaAreaCode(alg?.MissionSeaArea));
         var p = cmd.Parameters.Add("@data", System.Data.SqlDbType.VarBinary, -1);
         p.Value = algBytes;
-        cmd.Parameters.AddWithValue("@chngDt", DateTime.Now);
+        SqlTime.AddDateTime2(cmd, "@chngDt", DateTime.Now);
         cmd.Parameters.AddWithValue("@deleted",
             (short)Convert.ToInt16(profile.Transform("RAW_COLLECT_SUPPLEMENT", "DELETED", 0) ?? (short)0));
         cmd.Parameters.AddWithValue("@isTraining", profile.Default("IS_TRAINING") ?? 0);
@@ -173,7 +174,7 @@ VALUES
         pWav.Value = wavBytes;
         cmd.Parameters.AddWithValue("@sr", sampleRate);
         cmd.Parameters.AddWithValue("@lenSec", lengthSec);
-        cmd.Parameters.AddWithValue("@chngDt", DateTime.Now);
+        SqlTime.AddDateTime2(cmd, "@chngDt", DateTime.Now);
         // [찾기:세대] 묶음 5 A: RAW_SCHANNEL_INFO.PROCESSING_STATE 는 0->2 다(1->? 가 아니다 —
         //   종전 1 은 이 열에서 쓰이지 않아 규칙이 금지값으로 잡는다).
         cmd.Parameters.AddWithValue("@procState",

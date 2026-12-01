@@ -21,7 +21,8 @@ namespace RawCollectMigrator.Features.DbToDb.Services.Spectrogram;
 ///       + BinResolution(double) + StartFreq(double) + EndFreq(double)
 ///   + 프레임마다 [ TS16(16B) + Amplitude float[BinCount] ]   ← frame-major
 ///
-/// TS16 은 ushort 8개: Year, Month, DayOfWeek, Day, Hour, Minute, Second, Millisecond (UTC).
+/// TS16 은 ODBC SQL_TIMESTAMP_STRUCT 다 — 연·월·일·시·분·초(각 uint16) + fraction(uint32 나노초).
+/// [찾기:그램시각] 정본·종전 레이아웃 차이는 <see cref="RawCollectMigrator.Features.DbToDb.Models.GramTimestamp"/> 참조.
 /// 프레임 타임스탬프는 원본과 같이 시작~끝을 균등 보간해 기록한다
 /// (StftGram 이 프레임별 시각을 따로 갖지 않기 때문).
 ///
@@ -46,9 +47,12 @@ public static class SpectrogramS0Codec
         startUtc = EnsureUtc(startUtc);
         endUtc = EnsureUtc(endUtc);
 
-        long stepTicks = 0;
+        // [찾기:그램시각] 간격을 먼저 구해 누적하지 않고 비례 계산한다 — 누적은 나눗셈 나머지가 쌓여
+        //   마지막 프레임이 끝 시각에 못 미친다(100 ns 단위가 정본이 된 뒤로는 눈에 보인다).
+        long spanTicks = 0;
         if (sp.FrameCount > 1 && startUtc != default && endUtc != default && endUtc > startUtc)
-            stepTicks = (endUtc.Ticks - startUtc.Ticks) / (sp.FrameCount - 1);
+            spanTicks = endUtc.Ticks - startUtc.Ticks;
+        int lastFrame = sp.FrameCount - 1;
 
         // 빈 간격(주파수 해상도). 원본은 double 로 기록한다.
         double binRes = sp.BinCount > 1 ? (sp.EndFreq - sp.StartFreq) / (sp.BinCount - 1) : 0.0;
@@ -68,8 +72,8 @@ public static class SpectrogramS0Codec
 
         for (int f = 0; f < sp.FrameCount; f++)
         {
-            var ts = stepTicks > 0 && startUtc != default
-                ? startUtc.AddTicks(stepTicks * f)
+            var ts = spanTicks > 0 && lastFrame > 0 && startUtc != default
+                ? startUtc.AddTicks(spanTicks * f / lastFrame)
                 : startUtc;
             WriteTimestamp16(bw, ts);
 
@@ -82,19 +86,12 @@ public static class SpectrogramS0Codec
         return ms.ToArray();
     }
 
-    /// <summary>TS16: ushort 8개(Year, Month, DayOfWeek, Day, Hour, Minute, Second, Millisecond).</summary>
+    /// <summary>
+    /// TS16: ODBC <c>SQL_TIMESTAMP_STRUCT</c>. [찾기:그램시각] 레이아웃은
+    /// <see cref="RawCollectMigrator.Features.DbToDb.Models.GramTimestamp"/> 하나만 쓴다.
+    /// </summary>
     private static void WriteTimestamp16(BinaryWriter bw, DateTime dtUtc)
-    {
-        dtUtc = EnsureUtc(dtUtc);
-        bw.Write((ushort)dtUtc.Year);
-        bw.Write((ushort)dtUtc.Month);
-        bw.Write((ushort)dtUtc.DayOfWeek);
-        bw.Write((ushort)dtUtc.Day);
-        bw.Write((ushort)dtUtc.Hour);
-        bw.Write((ushort)dtUtc.Minute);
-        bw.Write((ushort)dtUtc.Second);
-        bw.Write((ushort)dtUtc.Millisecond);
-    }
+        => RawCollectMigrator.Features.DbToDb.Models.GramTimestamp.Write(bw, EnsureUtc(dtUtc));
 
     private static DateTime EnsureUtc(DateTime dt) => dt.Kind switch
     {
