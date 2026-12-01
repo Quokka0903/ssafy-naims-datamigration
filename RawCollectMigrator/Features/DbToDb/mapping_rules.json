@@ -667,6 +667,13 @@
     }
   },
   "_columnAliasByTableNote": "261103 묶음 2·3 거리단위 개명. aliases 는 전역이라 AI_SNIPPET.DISTANCE_KM→DET_DISTANCE_M 과 NB_SNIPPET.DISTANCE_KM→DISTANCE_M 을 동시에 표현할 수 없다. 그래서 표별로 둔다.",
+  "foreignTargetDatabases": [
+    {
+      "name": "NAIMS2_QA",
+      "reason": "AIATUSW 동적 QA(NAIMS_QA_Macro)의 고정 자료 DB — 개발 DB 사본이고 QA 회차마다 기준 백업(F:\\zq\\db\\NAIMS2_QA_base_261114.bak)으로 SINGLE_USER·REPLACE 복원된다. 이관하면 QA 기준선을 오염시키고 복원이 이관 세션을 끊는다(2026-12-01 확인)."
+    }
+  ],
+  "_foreignTargetDatabasesNote": "NAIMS2 스키마라 표 모양으로는 우리 시험 DB 와 구별되지 않는 남의 DB. 연결 탐색의 DB 목록에서 고를 수 없고, 이관 직전 세대 실측(TargetProfile.ProbeAsync)에서도 막힌다.",
   "schemaGeneration": {
     "probes": [
       {

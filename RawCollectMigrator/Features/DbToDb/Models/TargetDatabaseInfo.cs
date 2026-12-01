@@ -7,6 +7,8 @@ public enum TargetDatabaseKind
     System,
     /// <summary>NAIMS2 표(세대 프로브 표)가 하나도 없다.</summary>
     NotNaims2,
+    /// <summary>NAIMS2 스키마지만 남의 DB(mapping_rules.json foreignTargetDatabases) — 타겟 금지.</summary>
+    Foreign,
     /// <summary>NAIMS2 · 261103 종합묶음 1~7 적용(신세대).</summary>
     Final1,
     /// <summary>NAIMS2 · 묶음 미적용(구세대).</summary>
@@ -36,6 +38,7 @@ public sealed record TargetDatabaseInfo(
     {
         TargetDatabaseKind.System => "시스템 DB — 타겟 불가",
         TargetDatabaseKind.NotNaims2 => "NAIMS2 아님 — 타겟 불가",
+        TargetDatabaseKind.Foreign => "다른 용도 DB — 타겟 불가: " + (ForeignReason(Name) ?? ""),
         TargetDatabaseKind.Final1 => "NAIMS2 · 신세대(Final1)",
         TargetDatabaseKind.Legacy0 => "NAIMS2 · 구세대(Legacy0)",
         _ => $"NAIMS2 · 세대 섞임(프로브 {ProbeColumnsPresent}/{ProbeCount}) — 타겟 불가",
@@ -53,8 +56,14 @@ public sealed record TargetDatabaseInfo(
     {
         if (DbToDbOptions.ProtectedDatabases.Contains(name ?? "")) return TargetDatabaseKind.System;
         if (probeTablesPresent <= 0) return TargetDatabaseKind.NotNaims2;
+        if (ForeignReason(name) != null) return TargetDatabaseKind.Foreign;
         if (probeCount > 0 && probeColumnsPresent == probeCount) return TargetDatabaseKind.Final1;
         if (probeColumnsPresent == 0) return TargetDatabaseKind.Legacy0;
         return TargetDatabaseKind.Mixed;
     }
+
+    /// <summary>규칙 파일(foreignTargetDatabases)에 이름이 있으면 그 사유, 없으면 null.</summary>
+    public static string? ForeignReason(string? name) =>
+        MigrationRules.Model.ForeignTargetDatabases
+            .FirstOrDefault(f => f.Name.Equals(name ?? "", StringComparison.OrdinalIgnoreCase))?.Reason;
 }

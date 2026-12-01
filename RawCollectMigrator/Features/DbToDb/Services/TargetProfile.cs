@@ -112,11 +112,14 @@ public sealed class TargetProfile
     {
         var (probeTables, _, _) = await TargetDatabaseCatalog.CountAsync(cn, null, ct);
         var kind = TargetDatabaseInfo.Classify(cn.Database, probeTables, 0, probeCount);
-        if (kind is not (TargetDatabaseKind.System or TargetDatabaseKind.NotNaims2)) return;
+        if (kind is not (TargetDatabaseKind.System or TargetDatabaseKind.NotNaims2 or TargetDatabaseKind.Foreign)) return;
 
-        var why = kind == TargetDatabaseKind.System ? "시스템 DB 입니다" : "NAIMS2 표가 하나도 없습니다";
-        var msg = $"타겟 DB '{cn.Database}' 는 NAIMS2 DB 가 아닙니다({why}). " +
-                  "접속문자열의 Database= 를 NAIMS2 DB 로 지정하세요 — [연결 탐색]에서 서버를 고르면 DB 목록이 나옵니다.";
+        var msg = kind == TargetDatabaseKind.Foreign
+            ? $"타겟 DB '{cn.Database}' 는 이관 타겟으로 쓰지 않는 DB 입니다 — {TargetDatabaseInfo.ForeignReason(cn.Database)} " +
+              "우리 전용 시험 DB 를 지정하세요(mapping_rules.json foreignTargetDatabases)."
+            : $"타겟 DB '{cn.Database}' 는 NAIMS2 DB 가 아닙니다(" +
+              (kind == TargetDatabaseKind.System ? "시스템 DB 입니다" : "NAIMS2 표가 하나도 없습니다") + "). " +
+              "접속문자열의 Database= 를 NAIMS2 DB 로 지정하세요 — [연결 탐색]에서 서버를 고르면 DB 목록이 나옵니다.";
         log?.Invoke("[세대] 중단 — " + msg);
         throw new TargetNotNaims2Exception(msg, Array.Empty<GenerationProbeResult>());
     }

@@ -81,6 +81,8 @@ public static partial class EndpointDiscovery
             ep.State = ProbeState.Connected;
             ep.Version = FirstLine(Convert.ToString(v) ?? "");
             ep.Detail = "접속 성공 · " + ep.Version;
+            var summary = await SummarizeAsync(ep, mode, connStr, cn, user, ct);
+            if (summary.Length > 0) ep.Detail += " · " + summary;
         }
         catch (SqlException sx) { Classify(ep, hostKey, sx.Number, sx.Message); }
         catch (OracleException ox) { Classify(ep, hostKey, -ox.Number, ox.Message); }

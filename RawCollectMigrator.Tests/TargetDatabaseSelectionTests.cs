@@ -41,7 +41,17 @@ public class TargetDatabaseSelectionTests
         Assert.Equal(expected, TargetDatabaseInfo.Classify("NAIMS2_X", tables, columns, 4));
     }
 
+    [Fact]
+    public void Foreign_naims2_database_from_rules_is_blocked_with_its_reason()
+    {
+        // NAIMS2_QA 는 AIATUSW QA 고정 자료 DB 다 — 표 모양은 우리 시험 DB 와 같아서 이름으로만 가른다.
+        Assert.Equal(TargetDatabaseKind.Foreign, TargetDatabaseInfo.Classify("naims2_qa", 4, 4, 4));
+        Assert.Contains("AIATUSW", TargetDatabaseInfo.ForeignReason("NAIMS2_QA"));
+        Assert.Null(TargetDatabaseInfo.ForeignReason("NAIMS2_DBMig_Test"));
+    }
+
     [Theory]
+    [InlineData(TargetDatabaseKind.Foreign, false)]
     [InlineData(TargetDatabaseKind.Final1, true)]
     [InlineData(TargetDatabaseKind.Legacy0, true)]
     [InlineData(TargetDatabaseKind.Mixed, false)]

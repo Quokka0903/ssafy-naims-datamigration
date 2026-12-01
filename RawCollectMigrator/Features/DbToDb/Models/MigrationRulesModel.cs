@@ -31,6 +31,9 @@ public sealed class MigrationRulesModel
     public Dictionary<string, Dictionary<string, string>> ColumnAliasByTable { get; set; } = new();
 
     [JsonPropertyName("schemaGeneration")] public RuleSchemaGeneration SchemaGeneration { get; set; } = new();
+
+    /// <summary>NAIMS2 스키마지만 타겟으로 쓰면 안 되는 DB — <see cref="RuleForeignTarget"/> 참조.</summary>
+    [JsonPropertyName("foreignTargetDatabases")] public List<RuleForeignTarget> ForeignTargetDatabases { get; set; } = new();
     [JsonPropertyName("valueTransforms")] public List<RuleValueTransform> ValueTransforms { get; set; } = new();
 
     /// <summary>규격 enum 열의 값 영역. 세대와 무관하다 — <see cref="RuleEnumDomain"/> 참조.</summary>
