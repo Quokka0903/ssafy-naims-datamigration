@@ -47,7 +47,8 @@ public sealed class DbToDbPreflight
         (rep.SourceOk, rep.SourceMsg) = await TestConnAsync(_opt.SourceKind, _opt.SourceMode, _opt.SourceConnStr, ct);
         _log($"[소스] {(rep.SourceOk ? "OK" : "실패")} — {rep.SourceMsg}");
         (rep.TargetOk, rep.TargetMsg) = await TestConnAsync(DbProviderKind.MsSql, DbConnectionMode.Direct, _opt.TargetConnStr, ct);
-        _log($"[타겟] {(rep.TargetOk ? "OK" : "실패")} — {rep.TargetMsg}");
+        // [찾기:타겟판정] 어느 DB 에 붙었는지 반드시 찍는다 — 서버 버전만 보여서는 master 에 붙은 것을 모른다.
+        _log($"[타겟] {(rep.TargetOk ? "OK" : "실패")} — DB={DbToDbOptions.DatabaseOf(_opt.TargetConnStr)} · {rep.TargetMsg}");
     }
 
     /// <summary>①-b 타겟 스키마 세대(타겟에 붙었을 때만).</summary>
@@ -68,7 +69,7 @@ public sealed class DbToDbPreflight
                 : "Legacy0 — 묶음 미적용(구세대)";
         }
         catch (OperationCanceledException) { throw; }
-        catch (MixedSchemaGenerationException ex)
+        catch (TargetSchemaException ex)
         {
             rep.GenerationOk = false;
             rep.GenerationMsg = ex.Message;

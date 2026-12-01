@@ -77,7 +77,7 @@ public static class ExtractPreflightChecker
                        (pfProfile.Generation == SchemaGeneration.Final1
                         ? "(261103 종합묶음 1~7 적용됨)" : "(묶음 미적용 — 구세대)"));
         }
-        catch (MixedSchemaGenerationException ex)
+        catch (TargetSchemaException ex)
         {
             rep.Errors.Add(ex.Message);
             return false;

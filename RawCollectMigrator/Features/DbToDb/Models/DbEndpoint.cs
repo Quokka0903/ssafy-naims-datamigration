@@ -74,8 +74,13 @@ public sealed class DbEndpoint : INotifyPropertyChanged
     /// <param name="user">계정(비우면 템플릿).</param>
     /// <param name="password">비밀번호(비우면 템플릿).</param>
     /// <param name="integrated">MsSQL 통합 인증 사용 여부.</param>
+    /// <param name="database">
+    /// MsSQL 데이터베이스. 비우면 <c>Database=</c> 를 아예 넣지 않는다(계정 기본 DB 로 붙는다 — 접속 시험·DB 목록 조회용).
+    /// [찾기:DB선택] 예전에는 여기에 <c>master</c> 를 박아, 서버만 고르면 타겟이 master 가 됐다(2026-12-01 매핑 붕괴).
+    /// 타겟으로 쓸 때는 <see cref="Services.TargetDatabaseCatalog"/> 로 고른 DB 이름을 넘긴다.
+    /// </param>
     public string BuildConnectionString(
-        DbConnectionMode mode, string user = "", string password = "", bool integrated = false)
+        DbConnectionMode mode, string user = "", string password = "", bool integrated = false, string database = "")
     {
         if (Kind == DbProviderKind.Oracle)
         {
@@ -93,14 +98,15 @@ public sealed class DbEndpoint : INotifyPropertyChanged
             ? $"{Host}\\{Instance}"
             : $"{Host},{(Port > 0 ? Port : 1433)}";
 
+        string db = database.Length > 0 ? $"Database={database};" : "";
         if (mode == DbConnectionMode.Odbc)
         {
-            if (Dsn.Length > 0) return $"DSN={Dsn};Uid={user};Pwd={password};";
+            if (Dsn.Length > 0) return $"DSN={Dsn};Uid={user};Pwd={password};" + db;
             var auth = integrated ? "Trusted_Connection=Yes;" : $"Uid={user};Pwd={password};";
-            return $"Driver={{ODBC Driver 17 for SQL Server}};Server={server};Database=master;{auth}TrustServerCertificate=Yes;";
+            return $"Driver={{ODBC Driver 17 for SQL Server}};Server={server};{db}{auth}TrustServerCertificate=Yes;";
         }
         var a = integrated ? "Trusted_Connection=True;" : $"User Id={user};Password={password};";
-        return $"Server=tcp:{server};Database=master;{a}Encrypt=True;TrustServerCertificate=True;Connect Timeout=5;";
+        return $"Server=tcp:{server};{db}{a}Encrypt=True;TrustServerCertificate=True;Connect Timeout=5;";
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

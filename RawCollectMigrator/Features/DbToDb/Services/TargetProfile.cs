@@ -121,6 +121,8 @@ public sealed class TargetProfile
         await using var cn = new SqlConnection(targetConnStr);
         await cn.OpenAsync(ct);
 
+        await EnsureNaims2Async(cn, spec.Probes.Count, log, ct);
+
         foreach (var p in spec.Probes)
         {
             ct.ThrowIfCancellationRequested();
@@ -241,6 +243,27 @@ public sealed class TargetProfile
         cmd.Parameters.Add(new SqlParameter("@t", table));
         cmd.Parameters.Add(new SqlParameter("@c", column));
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) > 0;
+    }
+
+    // [찾기:타겟판정]
+    /// <summary>
+    /// 세대를 재기 전에 "NAIMS2 DB 인가" 부터 본다. 표가 없는 DB(master 등)를 프로브 0/4 로 읽으면
+    /// 구세대로 오판한다(2026-12-01 실측) — 규칙은 <see cref="TargetDatabaseInfo.Classify"/> 하나다.
+    /// </summary>
+    private static async Task EnsureNaims2Async(SqlConnection cn, int probeCount, Action<string>? log, CancellationToken ct)
+    {
+        var (probeTables, _, _) = await TargetDatabaseCatalog.CountAsync(cn, null, ct);
+        var kind = TargetDatabaseInfo.Classify(cn.Database, probeTables, 0, probeCount);
+        if (kind is not (TargetDatabaseKind.System or TargetDatabaseKind.NotNaims2 or TargetDatabaseKind.Foreign)) return;
+
+        var msg = kind == TargetDatabaseKind.Foreign
+            ? $"타겟 DB '{cn.Database}' 는 이관 타겟으로 쓰지 않는 DB 입니다 — {TargetDatabaseInfo.ForeignReason(cn.Database)} " +
+              "우리 전용 시험 DB 를 지정하세요(mapping_rules.json foreignTargetDatabases)."
+            : $"타겟 DB '{cn.Database}' 는 NAIMS2 DB 가 아닙니다(" +
+              (kind == TargetDatabaseKind.System ? "시스템 DB 입니다" : "NAIMS2 표가 하나도 없습니다") + "). " +
+              "접속문자열의 Database= 를 NAIMS2 DB 로 지정하세요 — [연결 탐색]에서 서버를 고르면 DB 목록이 나옵니다.";
+        log?.Invoke("[세대] 중단 — " + msg);
+        throw new TargetNotNaims2Exception(msg, Array.Empty<GenerationProbeResult>());
     }
 
     // ── 세대별 기본값 ─────────────────────────────────────────────
