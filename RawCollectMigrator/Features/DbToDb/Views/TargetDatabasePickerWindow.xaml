@@ -1,0 +1,57 @@
+﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.Views.TargetDatabasePickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="🗄 타겟 DB 선택 — 이관할 NAIMS2 DB 를 고릅니다"
+        Width="860" Height="520" WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="{Binding Header}" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
+
+        <Border Grid.Row="1" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                Padding="10,8" Margin="0,0,0,10" CornerRadius="3">
+            <TextBlock TextWrapping="Wrap" Foreground="#ccccdd">
+                서버 안의 DB 를 읽어 <Bold>NAIMS2 인지 · 어느 세대인지</Bold> 판정했습니다(읽기 전용).
+                <LineBreak/>
+                서버만 고르고 DB 를 지정하지 않으면 시스템 DB(master)에 붙어 매핑이 전부 무너집니다 — 반드시 DB 를 고르세요.
+            </TextBlock>
+        </Border>
+
+        <DataGrid Grid.Row="2" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Rows}"
+                  SelectedItem="{Binding Selected}" AutoGenerateColumns="False" CanUserAddRows="False"
+                  IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="DB"        Binding="{Binding Name}"                Width="*"    MinWidth="200"/>
+                <DataGridTextColumn Header="판정"      Binding="{Binding Verdict}"             Width="Auto" MinWidth="260"/>
+                <DataGridTextColumn Header="세대 프로브" Binding="{Binding ProbeColumnsPresent}" Width="Auto" MinWidth="80"/>
+                <DataGridTextColumn Header="프로브 표"  Binding="{Binding ProbeTablesPresent}"  Width="Auto" MinWidth="70"/>
+                <DataGridTextColumn Header="사용자 표"  Binding="{Binding UserTableCount}"      Width="Auto" MinWidth="70"/>
+            </DataGrid.Columns>
+            <DataGrid.RowStyle>
+                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding CanUseAsTarget}" Value="False">
+                            <Setter Property="Foreground" Value="#8888a0"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DataGrid.RowStyle>
+        </DataGrid>
+
+        <Grid Grid.Row="3" Margin="0,10,0,0">
+            <TextBlock Text="{Binding Status}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                       Foreground="#8888a0" FontSize="11" TextWrapping="Wrap" Margin="0,0,260,0"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="이 DB 를 타겟으로" Command="{Binding OkCommand}" Width="150" Margin="0,0,8,0"/>
+                <Button Content="취소" Command="{Binding CancelCommand}" Width="100"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

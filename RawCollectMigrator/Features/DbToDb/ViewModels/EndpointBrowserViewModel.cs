@@ -20,6 +20,7 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
 {
     private readonly IDialogService _dialogs;
     private readonly Func<string> _password;
+    private readonly Func<string, string, string?>? _pickDatabase;
     private CancellationTokenSource? _cts;
     private string _status = "대기";
     private double _progress;
@@ -32,10 +33,16 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
 
     /// <param name="dialogs">메시지 창구.</param>
     /// <param name="password">창의 비밀번호 칸을 읽는 함수.</param>
-    public EndpointBrowserViewModel(IDialogService dialogs, Func<string> password)
+    /// <param name="pickDatabase">
+    /// [찾기:DB선택] 서버 접속문자열·표기를 받아 그 안의 DB 하나를 고르게 하는 함수(취소면 null).
+    /// 타겟은 서버가 아니라 DB 까지 정해야 한다 — 비우면 [타겟으로 사용]이 막힌다.
+    /// </param>
+    public EndpointBrowserViewModel(IDialogService dialogs, Func<string> password,
+                                    Func<string, string, string?>? pickDatabase = null)
     {
         _dialogs = dialogs;
         _password = password;
+        _pickDatabase = pickDatabase;
         Header = $"연결 탐색 — 이 앱은 {OdbcCatalog.Bitness} 프로세스입니다 " +
                  "(같은 비트수의 ODBC 드라이버만 실제 접속에 쓸 수 있습니다)";
         Subnets = EndpointDiscovery.LocalSubnets().ToList();
@@ -318,7 +325,18 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
             return;
         }
 
-        PickedTarget = ep.BuildConnectionString(DbConnectionMode.Direct, User.Trim(), _password(), Integrated);
+        // [찾기:DB선택] 서버만으로는 타겟이 정해지지 않는다. 예전에는 여기서 Database=master 로 닫혀
+        //   매핑이 22개 표 전부 무너졌다(2026-12-01). 서버 안의 DB 를 판정과 함께 보여 주고 고르게 한다.
+        if (_pickDatabase == null)
+        {
+            _dialogs.ShowWarning("DB 선택 창이 연결되지 않았습니다 — 타겟 DB 를 고를 수 없습니다.", "타겟으로 사용");
+            return;
+        }
+        var serverConn = ep.BuildConnectionString(DbConnectionMode.Direct, User.Trim(), _password(), Integrated);
+        var db = _pickDatabase(serverConn, ep.Target);
+        if (string.IsNullOrEmpty(db)) return;   // 취소 — 탐색 창은 그대로 둔다
+
+        PickedTarget = ep.BuildConnectionString(DbConnectionMode.Direct, User.Trim(), _password(), Integrated, db);
         Close(true);
     }
 }
