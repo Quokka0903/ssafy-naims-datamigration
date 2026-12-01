@@ -15,6 +15,11 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- NAIMS2 디자인 표준 글꼴(Pretendard Regular · Medium, SIL OFL 1.1 — Themes/Fonts/FONT_LICENSE.md).
+         저장소에 든 파일을 앱 리소스로 넣는다 — 빌드·실행 PC 에 글꼴 설치가 필요 없다. -->
+    <Resource Include="Themes\Fonts\*.otf" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- 매핑 규칙 단일 원본(SSOT). Python 문서 파이프라인과 공유. 출력 폴더로 복사. -->
     <None Update="Features\DbToDb\mapping_rules.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

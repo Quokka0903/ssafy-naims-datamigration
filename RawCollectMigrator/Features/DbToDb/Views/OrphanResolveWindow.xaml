@@ -1,58 +1,48 @@
 ﻿<Window x:Class="RawCollectMigrator.Features.DbToDb.Views.OrphanResolveWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="🔗 고아 레코드 해결 — 붙일 부모를 고르거나 버립니다"
+        Title="고아 레코드 해결 — 붙일 부모를 고르거나 버립니다"
         Width="1180" Height="760" WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}">
-    <Grid Margin="14">
+        Style="{StaticResource Popup.Window}">
+    <!-- [디자인 표준 §5] 팝업 틀 = Popup.Window(제목줄 · 닫기 · 구분선). 본문 안쪽 16, 하단 버튼 가운데 · 부정 버튼 왼쪽 -->
+    <Grid Margin="16,14,16,0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Text="{Binding Header}" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="{Binding Header}" Style="{StaticResource Label_16_Medium}" Foreground="{DynamicResource DialogTitleForeground}" Margin="0,0,0,8"/>
 
-        <Border Grid.Row="1" Background="{StaticResource PanelBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                Padding="10,8" Margin="0,0,0,10" CornerRadius="3">
-            <StackPanel>
-                <TextBlock TextWrapping="Wrap" Foreground="#ccccdd">
-                    부모를 찾지 못한 행입니다. 소스 FK 가 0(참조 없음)이거나, 부모가 지워졌는데 자식만 남은 경우입니다.
-                    <LineBreak/>
-                    <Bold>기본은 '버림'</Bold> 입니다. 살릴 행만 부모를 골라 주세요 — 고른 행은 그 부모 밑으로 이관됩니다.
-                </TextBlock>
-                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                    <TextBlock Text="테이블" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <ComboBox Width="260" ItemsSource="{Binding Tables}" SelectedItem="{Binding SelectedTable}"/>
-                    <TextBlock Text="보기" VerticalAlignment="Center" Margin="16,0,6,0"/>
-                    <ComboBox Width="130" SelectedIndex="{Binding FilterIndex}">
-                        <ComboBoxItem Content="전체"/>
-                        <ComboBoxItem Content="버림만"/>
-                        <ComboBoxItem Content="연결됨만"/>
-                    </ComboBox>
-                    <TextBlock Text="선택 행 일괄 →" VerticalAlignment="Center" Margin="20,0,6,0"/>
-                    <ComboBox Width="240" ItemsSource="{Binding BulkCandidates}" SelectedItem="{Binding BulkParent}"
-                              DisplayMemberPath="Label" ToolTip="선택한 행 전부를 이 부모로 연결합니다."/>
-                    <Button Content="일괄 연결" Command="{Binding BulkAssignCommand}" CommandParameter="{Binding SelectedItems, ElementName=Grid}" Margin="6,0,0,0" Padding="10,3"/>
-                    <Button Content="일괄 버림" Command="{Binding BulkDiscardCommand}" CommandParameter="{Binding SelectedItems, ElementName=Grid}" Margin="6,0,0,0" Padding="10,3"/>
-                </StackPanel>
+        <StackPanel Grid.Row="1" Margin="0,0,0,12">
+            <TextBlock TextWrapping="Wrap" Style="{StaticResource Label_14_Regular}">
+                부모를 찾지 못한 행입니다. 소스 FK 가 0(참조 없음)이거나, 부모가 지워졌는데 자식만 남은 경우입니다.
+                <LineBreak/>
+                <Run FontWeight="Medium" Foreground="{DynamicResource DialogTitleForeground}">기본은 '버림'</Run> 입니다. 살릴 행만 부모를 골라 주세요 — 고른 행은 그 부모 밑으로 이관됩니다.
+            </TextBlock>
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <TextBlock Text="테이블" Style="{StaticResource Text.Key}" Margin="0,0,8,0"/>
+                <ComboBox Width="260" ItemsSource="{Binding Tables}" SelectedItem="{Binding SelectedTable}"/>
+                <TextBlock Text="보기" Style="{StaticResource Text.Key}" Margin="16,0,8,0"/>
+                <ComboBox Width="130" SelectedIndex="{Binding FilterIndex}">
+                    <ComboBoxItem Content="전체"/>
+                    <ComboBoxItem Content="버림만"/>
+                    <ComboBoxItem Content="연결됨만"/>
+                </ComboBox>
+                <Border Style="{StaticResource Region.Divider.V}" Margin="16,0"/>
+                <TextBlock Text="선택 행 일괄 →" Style="{StaticResource Text.Key}" Margin="0,0,8,0"/>
+                <ComboBox Width="240" ItemsSource="{Binding BulkCandidates}" SelectedItem="{Binding BulkParent}"
+                          DisplayMemberPath="Label" ToolTip="선택한 행 전부를 이 부모로 연결합니다."/>
+                <Button Content="일괄 연결" Command="{Binding BulkAssignCommand}" CommandParameter="{Binding SelectedItems, ElementName=Grid}" Margin="8,0,0,0"/>
+                <Button Content="일괄 버림" Command="{Binding BulkDiscardCommand}" CommandParameter="{Binding SelectedItems, ElementName=Grid}" Margin="8,0,0,0"/>
             </StackPanel>
-        </Border>
+        </StackPanel>
 
-        <!-- 공용 DetailGrid 스타일은 RowHeight=24 라 콤보(기본 22 + 여백)가 잘린다.
-             이 창은 셀 안에 편집 컨트롤이 들어가므로 행 높이를 콤보에 맞춰 덮어쓴다. -->
+        <!-- 셀 안에 콤보(32)가 들어가므로 표준 셀 높이 40 그대로 담긴다 — 행 높이를 따로 정하지 않는다 -->
         <DataGrid Grid.Row="2" x:Name="Grid" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Rows}"
-                  AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
-                  SelectionMode="Extended" HeadersVisibility="Column"
-                  RowHeight="34" MinRowHeight="34" VerticalGridLinesBrush="Transparent">
-            <DataGrid.CellStyle>
-                <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
-                    <Setter Property="VerticalContentAlignment" Value="Center"/>
-                    <Setter Property="Padding" Value="4,0"/>
-                </Style>
-            </DataGrid.CellStyle>
+                  IsReadOnly="False" SelectionMode="Extended">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="소스 테이블" Binding="{Binding SourceTable}" IsReadOnly="True" Width="Auto" MinWidth="130"/>
                 <DataGridTextColumn Header="소스 PK"     Binding="{Binding SourcePk}"    IsReadOnly="True" Width="Auto" MinWidth="80"/>
@@ -66,32 +56,28 @@
                             <ComboBox ItemsSource="{Binding Candidates}"
                                       SelectedItem="{Binding Chosen, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                       DisplayMemberPath="Label"
-                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                      VerticalAlignment="Center" MinHeight="26"
-                                      Padding="6,2" Margin="2,0"
+                                      HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                       ToolTip="{Binding Chosen.Label}"/>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
             </DataGrid.Columns>
             <DataGrid.RowStyle>
-                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                <Style TargetType="DataGridRow" BasedOn="{StaticResource GridRowStyle}">
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding IsDiscarded}" Value="True">
-                            <Setter Property="Foreground" Value="#8888a0"/>
+                            <Setter Property="Foreground" Value="{DynamicResource W2.TextSub.787878}"/>
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </DataGrid.RowStyle>
         </DataGrid>
 
-        <Grid Grid.Row="3" Margin="0,10,0,0">
-            <TextBlock Text="{Binding Summary}" HorizontalAlignment="Left" VerticalAlignment="Center"
-                       Foreground="#8888a0" FontSize="11" TextWrapping="Wrap"/>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="저장하고 닫기" Command="{Binding SaveCommand}" Width="140" Margin="0,0,8,0"/>
-                <Button Content="취소" Command="{Binding CancelCommand}" Width="100"/>
-            </StackPanel>
-        </Grid>
+        <TextBlock Grid.Row="3" Text="{Binding Summary}" Style="{StaticResource Text.Help}" Margin="0,8,0,0"/>
+
+        <StackPanel Grid.Row="4" Style="{StaticResource Popup.Footer}">
+            <Button Style="{StaticResource Btn.Pop.Sec}" Content="취소" Command="{Binding CancelCommand}"/>
+            <Button Style="{StaticResource Btn.Pop.Go}" Content="저장하고 닫기" Command="{Binding SaveCommand}"/>
+        </StackPanel>
     </Grid>
 </Window>

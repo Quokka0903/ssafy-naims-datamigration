@@ -25,7 +25,11 @@ public partial class MigrationResultWindow : Window
     private DataGrid? _srcGrid, _tgtGrid;
     private bool _syncing;
 
-    private static readonly Brush HoverBrush = new SolidColorBrush(Color.FromRgb(0x3f, 0x5f, 0x3f));
+    // [디자인 표준 §7] 코드가 칠하는 색도 테마 키에서 읽는다(Themes/Naims2.Colors.xaml). 키가 없을 때만 같은 값으로 폴백.
+    private static readonly Brush HoverBrush = ThemeBrush("W2.PairHover.3F5F3F", 0x3f, 0x5f, 0x3f);
+
+    private static Brush ThemeBrush(string key, byte r, byte g, byte b) =>
+        Application.Current?.TryFindResource(key) as Brush ?? new SolidColorBrush(Color.FromRgb(r, g, b));
 
     /// <param name="report">방금 끝난 이관의 테이블별 집계(ID 짝 포함).</param>
     /// <param name="opt">실행에 쓴 옵션 — 레코드·행수 재조회용 접속 정보를 재사용한다.</param>
@@ -110,7 +114,7 @@ public partial class MigrationResultWindow : Window
     /// <summary>지금 칠해 둔 것들. 무엇을 칠했든 같은 방법으로 되돌린다.</summary>
     private readonly List<Control> _painted = new();
 
-    private static readonly Brush RowHoverBrush = new SolidColorBrush(Color.FromRgb(0x2c, 0x3a, 0x2c));
+    private static readonly Brush RowHoverBrush = ThemeBrush("W2.PairHover.2C3A2C", 0x2c, 0x3a, 0x2c);
 
     /// <summary>좌우 짝 그리드. 두 탭 어느 쪽이든 알아본다.</summary>
     private DataGrid? PeerOf(DataGrid? g) =>

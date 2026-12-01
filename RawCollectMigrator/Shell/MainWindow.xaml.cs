@@ -12,7 +12,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        ViewModel = new MainWindowViewModel(new WpfDialogService(() => this),
+        SourceInitialized += (_, _) => Infrastructure.DarkTitleBar.Apply(this);
+        ViewModel =new MainWindowViewModel(new WpfDialogService(() => this),
                                             () => CollectionTab.ViewModel.IsRunning);
         DataContext = ViewModel;
 

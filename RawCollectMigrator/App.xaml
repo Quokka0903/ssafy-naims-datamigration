@@ -6,13 +6,15 @@
     <Application.Resources>
         <ResourceDictionary>
             <!--
-              [찾기:NAIMS2디자인] 디자인 시스템 = NAIMS2 ComponentKit 이식본.
-                Naims2.Colors.xaml   색·타이포 토큰 (+ 기존 키 별칭: BgBrush/PanelBrush/…)
-                Naims2.Controls.xaml 컨트롤 스타일 (Button/TextBox/ComboBox/DataGrid/Tab/…)
-              병합 순서가 중요하다 — Controls 가 Colors 의 토큰을 StaticResource 로 참조한다.
+              [찾기:NAIMS2디자인] 디자인 = NAIMS2 UI 컴포넌트 디자인 표준(260128_svn/docs/standards/UI_COMPONENT_DESIGN_STANDARD.md), 다크 단일.
+                Naims2.Colors.xaml   역할 색 · 글꼴 · 치수 토큰 (AIATUSW style.dark.xaml 과 같은 키 · 같은 값)
+                Naims2.Roles.xaml    역할 스타일 — Btn.* · TabItem.D1~D3 · TabControl.Area · Region.Frame/Box · Label_* · Popup.Window
+                Naims2.Controls.xaml 키 없는 컨트롤의 기본 모양 (버튼 = Btn.Sec, 표 = 셀 40 · 머리 20, …)
+              병합 순서가 중요하다 — 뒤 사전이 앞 사전의 스타일을 BasedOn(StaticResource) 한다.
             -->
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Themes/Naims2.Colors.xaml"/>
+                <ResourceDictionary Source="Themes/Naims2.Roles.xaml"/>
                 <ResourceDictionary Source="Themes/Naims2.Controls.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
@@ -26,18 +28,11 @@
           BasedOn 이 없으면 위의 암묵적 DataGrid 스타일이 통째로 무시되어
           CanUserResizeColumns 같은 설정을 잃는다(컬럼 폭 조절 불가). 반드시 상속시킨다.
         -->
-        <Style x:Key="DetailGrid" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+        <Style x:Key="DetailGrid" TargetType="DataGrid" BasedOn="{StaticResource DataGrid_General}">
             <Setter Property="AutoGenerateColumns" Value="False"/>
-            <Setter Property="HeadersVisibility" Value="Column"/>
             <Setter Property="IsReadOnly" Value="True"/>
             <Setter Property="CanUserAddRows" Value="False"/>
-            <Setter Property="RowHeight" Value="24"/>
-            <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
-            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
-            <Setter Property="Background" Value="{StaticResource BrushBGDeep}"/>
-            <Setter Property="RowBackground" Value="{StaticResource BrushBGBase}"/>
-            <Setter Property="AlternatingRowBackground" Value="{StaticResource BrushBGSubtle}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <!-- 행 높이는 표준 셀 스타일(40)이 정한다 — RowHeight 를 적지 않는다(표준 §2.6 금지: 셀이 잘린다) -->
 
             <!-- 사용자가 폭을 직접 조절할 수 있어야 한다(헤더 경계 드래그, 더블클릭 = 내용 맞춤) -->
             <Setter Property="CanUserResizeColumns" Value="True"/>
@@ -48,19 +43,19 @@
             <Setter Property="EnableColumnVirtualization" Value="False"/>
         </Style>
 
-        <!-- 보조정보(.alg) key/value 라벨 -->
+        <!-- 보조정보(.alg) key/value 라벨 — 항목명은 하늘색 라벨(SkyBlueFont), 값은 본문 글자. 원문 필드명이 섞여 고정폭 글꼴 -->
         <Style x:Key="AlgKey" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource BrushTextHelp}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SkyBlueFont}"/>
             <Setter Property="FontFamily" Value="{StaticResource FontFamily_Mono}"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Margin" Value="0,3,10,3"/>
+            <Setter Property="Margin" Value="0,4,8,4"/>
         </Style>
         <Style x:Key="AlgVal" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource DialogMessageForeground}"/>
             <Setter Property="FontFamily" Value="{StaticResource FontFamily_Mono}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Margin" Value="0,3,0,3"/>
+            <Setter Property="Margin" Value="0,4,16,4"/>
         </Style>
 
         <!--
@@ -70,9 +65,9 @@
         <DataTemplate x:Key="SupplementDetailTemplate">
             <Grid>
                 <!-- 파싱 실패/미존재 안내 -->
-                <TextBlock Text="(보조정보.alg 없음 또는 파싱 실패)" Foreground="{StaticResource BrushTextHelp}" Margin="4">
+                <TextBlock Text="(보조정보.alg 없음 또는 파싱 실패)" Margin="12">
                     <TextBlock.Style>
-                        <Style TargetType="TextBlock">
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Help}">
                             <Setter Property="Visibility" Value="Collapsed"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding}" Value="{x:Null}">
@@ -83,10 +78,11 @@
                     </TextBlock.Style>
                 </TextBlock>
 
-                <TabControl Background="{StaticResource BgBrush}"
-                            BorderBrush="{StaticResource BorderBrush}">
+                <!-- 이 템플릿은 늘 다른 탭 영역 안에 놓인다(수집 원음 행 상세 · 발췌 원음 상세) — 셋째 단 D3.
+                     D3 선택 탭 면은 투명이라 어느 본문 위에서도 본문과 한 면이 된다. -->
+                <TabControl Margin="4" ItemContainerStyle="{StaticResource TabItem.D3}">
                     <TabControl.Style>
-                        <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+                        <Style TargetType="TabControl" BasedOn="{StaticResource TabControl.Area}">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding}" Value="{x:Null}">
                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -122,7 +118,7 @@
                                 <TextBlock Grid.Row="1" Grid.Column="0" Text="진수계급 (DetVesselClass)" Style="{StaticResource AlgKey}"/>
                                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MissionInfo.DetVesselClass}" Style="{StaticResource AlgVal}"/>
                                 <TextBlock Grid.Row="1" Grid.Column="2" Text="↳ RECORDING_SYSTEM 매핑"   Style="{StaticResource AlgKey}"/>
-                                <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding MissionInfo.RecordingSystemMapped}" Style="{StaticResource AlgVal}" Foreground="{StaticResource BrushSuccess}"/>
+                                <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding MissionInfo.RecordingSystemMapped}" Style="{StaticResource AlgVal}" Foreground="{DynamicResource W2.StatusTealText.3CCFB4}"/>
 
                                 <TextBlock Grid.Row="2" Grid.Column="0" Text="임무 시작일 (MissionDateFr)" Style="{StaticResource AlgKey}"/>
                                 <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MissionInfo.MissionDateFr}" Style="{StaticResource AlgVal}"/>
@@ -132,7 +128,7 @@
                                 <TextBlock Grid.Row="3" Grid.Column="0" Text="임무 해역 (MissionSeaArea)" Style="{StaticResource AlgKey}"/>
                                 <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding MissionInfo.MissionSeaArea}" Style="{StaticResource AlgVal}"/>
                                 <TextBlock Grid.Row="3" Grid.Column="2" Text="SetCount (세트 수)"          Style="{StaticResource AlgKey}"/>
-                                <TextBlock Grid.Row="3" Grid.Column="3" Text="{Binding SetCount}"           Style="{StaticResource AlgVal}" Foreground="{StaticResource BrushSuccess}"/>
+                                <TextBlock Grid.Row="3" Grid.Column="3" Text="{Binding SetCount}"           Style="{StaticResource AlgVal}" Foreground="{DynamicResource W2.StatusTealText.3CCFB4}"/>
 
                                 <TextBlock Grid.Row="4" Grid.Column="0" Text="임무 요약 (MissionSummary)"  Style="{StaticResource AlgKey}"/>
                                 <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding MissionInfo.MissionSummary}" Style="{StaticResource AlgVal}"/>
@@ -286,47 +282,6 @@
             </Grid>
         </DataTemplate>
 
-        <!-- TabControl 다크 테마 -->
-        <Style TargetType="TabControl">
-            <Setter Property="Background" Value="{StaticResource BgBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
-            <Setter Property="Padding" Value="0"/>
-        </Style>
-        <Style TargetType="TabItem">
-            <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-            <Setter Property="Padding" Value="16,8"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Border"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1,1,1,0"
-                                Padding="{TemplateBinding Padding}"
-                                Margin="0,0,2,0">
-                            <ContentPresenter ContentSource="Header"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="#3a4a70"/>
-                                <Setter Property="Foreground" Value="White"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="#3a3a55"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

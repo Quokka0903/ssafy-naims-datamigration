@@ -7,7 +7,8 @@
         Height="920" Width="1560"
         xmlns:startup="clr-namespace:RawCollectMigrator.Features.Startup.Views"
         xmlns:collection="clr-namespace:RawCollectMigrator.Features.Collection.Views"
-        Background="{StaticResource BgBrush}">
+        Background="{DynamicResource BrushMainViewBackground}"
+        FontFamily="{DynamicResource FontFamily_Default}">
     <Grid>
         <!-- ══════════ 작업 화면 (연결 설정 완료 후 표시) ══════════ -->
         <Grid Visibility="{Binding IsWorkspaceVisible, Converter={StaticResource BoolToVisibility}}">
@@ -17,46 +18,43 @@
             </Grid.RowDefinitions>
 
             <!-- [찾기:접속바] 지금 어디에 붙어 있는지를 항상 보이게 둔다.
-                 접속·경로는 AppSession 한 곳에만 있고, 바꾸려면 [연결 설정] 으로 돌아간다. -->
-            <Border Grid.Row="0" Background="{StaticResource BrushBGDeep}"
-                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1"
-                    Padding="14,8">
+                 접속·경로는 AppSession 한 곳에만 있고, 바꾸려면 [연결 설정] 으로 돌아간다.
+                 [디자인 표준] GNB 와 같은 바탕의 띠 — 아래 GNB 줄과 한 덩어리로 보인다(선은 GNB 아래 한 줄뿐, §3.1 B안). -->
+            <Border Grid.Row="0" Background="{DynamicResource BrushGNBTabBackgroundNormal}" Padding="16,8,8,4">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="{Binding ConnectionSummary}" VerticalAlignment="Center"
-                               FontFamily="{StaticResource FontFamily_Mono}" FontSize="11"
+                               FontFamily="{StaticResource FontFamily_Mono}" FontSize="12"
                                TextTrimming="CharacterEllipsis"
-                               Foreground="{StaticResource BrushTextInfo}"/>
-                    <Button Grid.Column="1" Content="⚙ 연결 설정" Command="{Binding OpenSetupCommand}"
-                            Width="120" Margin="12,0,0,0"/>
+                               Foreground="{DynamicResource SkyBlueFont}"/>
+                    <Button Grid.Column="1" Content="⚙ 연결 설정" Command="{Binding OpenSetupCommand}" Margin="16,0,0,0"/>
                 </Grid>
             </Border>
 
-            <TabControl Grid.Row="1" Background="{StaticResource BgBrush}"
-                        BorderBrush="{StaticResource BorderBrush}"
-                        Foreground="{StaticResource TextBrush}">
+            <!-- GNB(D1) — 작업 셋. 선택 탭 면 = 바로 아래 화면 루트 바탕 -->
+            <TabControl Grid.Row="1" Style="{StaticResource TabControl.Gnb}">
 
         <!-- ═════════════════════════════════════════════════════════════ -->
         <!-- 탭 1 : 수집 원음 자료 → RAW_COLLECT_SIG/SUPPLEMENT/SCHANNEL_INFO -->
         <!-- ═════════════════════════════════════════════════════════════ -->
-        <TabItem Header="📦  수집 원음 자료">
+        <TabItem Header="수집 원음 자료">
             <collection:CollectionView x:Name="CollectionTab"/>
         </TabItem>
 
         <!-- ═════════════════════════════════════════════════════════════ -->
         <!-- 탭 2 : 발췌 원음 자료 (협대역원음자료 / 단주기원음자료)          -->
         <!-- ═════════════════════════════════════════════════════════════ -->
-        <TabItem Header="🎧  발췌 원음 자료">
+        <TabItem Header="발췌 원음 자료">
             <extract:ExtractRawView x:Name="ExtractTab"/>
         </TabItem>
 
         <!-- ═════════════════════════════════════════════════════════════ -->
         <!-- 탭 3 : DB → DB 마이그레이션                                      -->
         <!-- ═════════════════════════════════════════════════════════════ -->
-        <TabItem Header="🗄️  DB → DB 마이그레이션">
+        <TabItem Header="DB → DB 마이그레이션">
             <dbdb:DbToDbView x:Name="DbToDbTab"/>
             </TabItem>
             </TabControl>
