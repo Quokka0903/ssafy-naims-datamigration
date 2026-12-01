@@ -18,7 +18,8 @@ namespace RawCollectMigrator.Features.DbToDb.Services;
 //        비워 두고 시작 화면에서 1회 입력받아 DPAPI 로만 저장한다. [찾기:비밀번호저장]
 //    · 파라미터 표기  : ParamMarker() — ODBC '?' / Oracle ':name' / MsSQL '@name'
 //    · 방언 차이      : QuoteIdent()·QuoteColumn()(식별자 인용), RowCountSql/TopRowsSql(ROWNUM vs TOP), ColumnsSql(all_tab_columns vs information_schema)
-//  ▶ 주의: 12c 소스는 ODP.NET Core(19c+ 전용)로 '다이렉트' 불가 → 반드시 'ODBC'.
+//  ▶ Oracle 접속 방식: ODBC 가 기본, 다이렉트(관리형)는 폴백이다(2026-12-01 사용자 결정 — AppSession.SourceMode 기본값과 같다).
+//    12c 다이렉트도 접속된다(2026-08-19 실측) — 아래 DefaultOracleSource 주석 참조.
 // ════════════════════════════════════════════════════════════════════════════
 
 /// <summary>
@@ -215,10 +216,10 @@ SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH, IS_NULLABLE, ORDINAL_PO
     //   예전 주석은 "ODP.NET Core 는 19c+ 만 지원 → 12c 는 ODBC 만 가능" 이라고 단정했으나,
     //   Oracle.ManagedDataAccess 로 12.2.0.1 에 접속해 LEGACYNAIMS 42 테이블 조회까지 확인했다.
     //   (서비스명 LegacyNaims / NAIMS12 양쪽 모두 성공)
-    //   ★ 다이렉트를 기본으로 쓴다 — 관리형 드라이버 DLL 하나면 되고 Oracle 클라이언트·DSN 등록·
-    //     비트수 일치가 전혀 필요 없다. ODBC 는 그 셋이 모두 맞아야 하고, 하나라도 어긋나면
-    //     IM002 로 막힌다(현장에서 진단하기 가장 어려운 실패 유형).
-    /// <summary>Oracle 소스 다이렉트(Easy Connect) 기본값 — 관리형 드라이버, 클라이언트 설치 불필요.</summary>
+    //   ★ 기본은 ODBC 다(현장 운영 기본 — 2026-12-01 사용자 결정, AppSession.SourceMode 기본값).
+    //     다이렉트는 <b>폴백</b>이다: 관리형 드라이버 DLL 하나면 되고 Oracle 클라이언트·DSN 등록·
+    //     비트수 일치가 필요 없어, ODBC 가 그 셋 중 하나라도 어긋나 IM002 로 막힐 때 [다이렉트로 전환]으로 쓴다.
+    /// <summary>Oracle 소스 다이렉트(Easy Connect) 템플릿 — ODBC 가 막혔을 때의 폴백. 관리형 드라이버, 클라이언트 설치 불필요.</summary>
     public const string DefaultOracleSource =
         "User Id=LEGACYNAIMS;Password=naims2!;Data Source=localhost:1522/LegacyNaims;";
 

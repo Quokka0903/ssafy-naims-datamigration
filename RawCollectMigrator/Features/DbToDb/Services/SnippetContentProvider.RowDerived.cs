@@ -271,13 +271,12 @@ public sealed partial class SnippetContentProvider
         var sp = _spectro.Generate(_audioPath);
         if (sp.IsEmpty) return null;
 
-        // 그램 구간 시각: 소스 DET_DATE 를 시작점으로 삼고 원음 길이만큼 이어붙인다.
-        var start = row.GetValueOrDefault("DET_DATE") is DateTime d && d != default
-            ? DateTime.SpecifyKind(d, DateTimeKind.Utc)
-            : DateTime.UtcNow;
-        var end = _wav.IsValid && _wav.AudioLengthSec > 0
-            ? start.AddSeconds(_wav.AudioLengthSec)
-            : start;
+        // [찾기:그램시각] 그램 구간 시각은 TR 스펙트로그램(TryTrSpectrogramBlob)과 <b>같은 길</b>로 정한다 —
+        //   SnippetStart(NDID → DET_DATE 의 날짜(자리표시자 거름) + A_START_TIME → 그램 헤더)와 SnippetLengthSec.
+        //   종전에는 DET_DATE 를 거름 없이 썼고(1970-01-01 자리표시자가 그대로 시각이 됐다) 없으면 DateTime.UtcNow
+        //   (이관한 순간)를 넣었다 — 없는 시각을 지어낸 것이다. 2026-12-01 사용자 결정 「TR 과 같게」.
+        var start = DateTime.SpecifyKind(SnippetStart(row), DateTimeKind.Utc);
+        var end = start.AddSeconds(SnippetLengthSec(row));
 
         double binRes = sp.BinCount > 1 ? (sp.EndFreq - sp.StartFreq) / (sp.BinCount - 1) : 0.0;
 
