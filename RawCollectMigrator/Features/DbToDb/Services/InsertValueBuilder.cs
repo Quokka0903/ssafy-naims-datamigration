@@ -46,6 +46,9 @@ internal sealed class InsertValueBuilder
 
     private readonly HashSet<string> _todWarned = new(StringComparer.Ordinal);
 
+    // [찾기:음원구간] 아래 단위 변환(초→ms·µs)이 겨냥했던 타겟 열 A_START/END_MILLISEC·MICROSEC 는
+    //   2026-11-05 에 삭제됐고, SSOT 규칙표에 ×1000·µs 문구를 쓰는 규칙은 현재 없다. 기계는 남겨 두지만
+    //   시각 열에는 더 닿지 않는다 — 음원 구간 시각은 SnippetContentProvider 가 절대 시각으로 낸다.
     // [NAIMS-ISSUE:TIME-OF-DAY-UNIT] A_START_MICROSEC 은 "자정 이후" 마이크로초다(Unix 시각 아님).
     //   정본 근거: AIATUSW GramForPreciseSSEventSpectroGramViewModel.cs:924
     //     n64StartMicroSec = Hour*3600000000 + Minute*60000000 + Second*1000000 + Millisecond*1000

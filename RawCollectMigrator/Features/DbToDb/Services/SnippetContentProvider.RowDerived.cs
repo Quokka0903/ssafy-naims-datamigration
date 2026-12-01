@@ -89,6 +89,44 @@ public sealed partial class SnippetContentProvider
         return d > 0 && d < 24 * 60 * 60 ? d : 0;
     }
 
+    // [찾기:음원구간] [NAIMS-ISSUE:SNIPPET-ABS-TIME]
+    /// <summary>
+    /// 이 행에 <b>음원 구간</b>이라고 말할 수 있는 근거가 있는가 — 원음 wav 또는 NDID 구간.
+    ///
+    /// <para>타겟 <c>A_START/END_DATETIME</c>(AI·TR 은 <c>*_KST</c>)은 <b>음원 구간의 절대 시각</b>이다.
+    /// 클라이언트 쪽 정의가 분명하다(260128_svn <c>Model/StdClassfDB/NBSnippet.cs</c>):
+    /// <c>StartOffsetMilliseconds = round((A_START_DATETIME − SNIPPET_START_DATETIME).TotalMilliseconds)</c>
+    /// — 즉 기준점이 같은 행의 <c>SNIPPET_START_DATETIME</c> 이고, 저 열은 그 기준점 + 상대 ms 다.</para>
+    ///
+    /// <para><b>레거시 행은 구간이 하나뿐이다.</b> AAS 는 NDID <c>factchunk.start_time</c> 을 DB
+    /// <c>a_start_time</c> 에 <b>그대로</b> 옮긴다(<c>ModelDBManage.cpp:1246</c>) — 음원 구간의 시작이
+    /// 곧 스니펫의 시작이다. 그래서 상대 offset 은 0 이고 절대 시각은 스니펫 시각과 같다.
+    /// 이것이 D1-b(옛 <c>*_MILLISEC</c> 에 무엇을 넣나)의 답이기도 하다: ×1000 은 애초에 틀렸고,
+    /// 넣을 값은 "스니펫 시작 기준 0" 이었다.</para>
+    ///
+    /// <para>신규 <c>NAIMS1_AUDIO_START_MS</c>/<c>_END_MS</c> 는 <b>비워 둔다</b>(nullable).
+    /// 클라이언트 주석이 "원음 좌표가 <b>없는</b> 기존 자료는 null 로 유지한다" 고 정의한 열이고,
+    /// 레거시는 그램 구간과 음원 구간이 같아 <b>독립 좌표가 없다</b>. 0 을 넣으면 "좌표가 있다" 는
+    /// 거짓말이 된다. <c>A_*_MILLISEC_FOR_NAIMS1</c> 는 NOT NULL·DEFAULT 0 이고 구간이 하나뿐이라
+    /// 0 이 사실이므로 그대로 둔다.</para>
+    /// </summary>
+    private bool HasAudioRegion => _wav.IsValid || _ndid is not null;
+
+    /// <summary>
+    /// [찾기:음원구간] 음원 구간 시각 열의 값. 구간이 하나뿐이라 스니펫 시각과 같은 값이다
+    /// (근거는 <see cref="HasAudioRegion"/>). 음원 근거가 없으면 채우지 않는다 — 전부 nullable 이라
+    /// NULL 로 남고, 그것이 "모른다" 의 정직한 표현이다(클라이언트도 NULL 을 미설정으로 읽는다).
+    /// </summary>
+    private bool TryAudioRegionTime(string name, IReadOnlyDictionary<string, object?> row, out object? value)
+    {
+        value = null;
+        if (!HasAudioRegion) return false;
+
+        var start = SnippetStart(row);
+        value = SnippetAudioRegion.IsStart(name) ? start : start.AddSeconds(SnippetLengthSec(row));
+        return true;
+    }
+
     // [NAIMS-ISSUE:SNIPPET-ABS-TIME]
     /// <summary>
     /// 이 행의 그램 blob(R8 66B)을 만든다. 헤더에 시각이 없으면 <b>행의 시각</b>을 넣는다.
@@ -157,6 +195,7 @@ public sealed partial class SnippetContentProvider
                 if (!_wav.IsValid && !_emptyOnMissing) return false;
                 value = start.AddSeconds(SnippetLengthSec(row));
                 return true;
+
 
             case "CLASSIFI_NB_GRAM_SNIPPET_FILE":
             case "GRAM_FILE":
@@ -232,13 +271,12 @@ public sealed partial class SnippetContentProvider
         var sp = _spectro.Generate(_audioPath);
         if (sp.IsEmpty) return null;
 
-        // 그램 구간 시각: 소스 DET_DATE 를 시작점으로 삼고 원음 길이만큼 이어붙인다.
-        var start = row.GetValueOrDefault("DET_DATE") is DateTime d && d != default
-            ? DateTime.SpecifyKind(d, DateTimeKind.Utc)
-            : DateTime.UtcNow;
-        var end = _wav.IsValid && _wav.AudioLengthSec > 0
-            ? start.AddSeconds(_wav.AudioLengthSec)
-            : start;
+        // [찾기:그램시각] 그램 구간 시각은 TR 스펙트로그램(TryTrSpectrogramBlob)과 <b>같은 길</b>로 정한다 —
+        //   SnippetStart(NDID → DET_DATE 의 날짜(자리표시자 거름) + A_START_TIME → 그램 헤더)와 SnippetLengthSec.
+        //   종전에는 DET_DATE 를 거름 없이 썼고(1970-01-01 자리표시자가 그대로 시각이 됐다) 없으면 DateTime.UtcNow
+        //   (이관한 순간)를 넣었다 — 없는 시각을 지어낸 것이다. 2026-12-01 사용자 결정 「TR 과 같게」.
+        var start = DateTime.SpecifyKind(SnippetStart(row), DateTimeKind.Utc);
+        var end = start.AddSeconds(SnippetLengthSec(row));
 
         double binRes = sp.BinCount > 1 ? (sp.EndFreq - sp.StartFreq) / (sp.BinCount - 1) : 0.0;
 

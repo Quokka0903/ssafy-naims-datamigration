@@ -2,6 +2,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Threading;
 
 namespace RawCollectMigrator;
@@ -25,6 +26,10 @@ public partial class App : Application
         // [찾기:접속설정] 지난 실행의 접속·경로 설정을 복원한다(비밀번호는 저장 옵션에 따름).
         //   검증 상태는 복원하지 않는다 — 매 실행마다 시작 화면에서 다시 확인해야 한다.
         Infrastructure.AppSession.Load();
+
+        // [찾기:팝업틀] Popup.Window 스타일의 닫기(×) 단추가 보내는 명령을 모든 창에서 받는다.
+        CommandManager.RegisterClassCommandBinding(typeof(Window),
+            new CommandBinding(SystemCommands.CloseWindowCommand, (s, _) => ((Window)s).Close()));
 
         base.OnStartup(e);
     }

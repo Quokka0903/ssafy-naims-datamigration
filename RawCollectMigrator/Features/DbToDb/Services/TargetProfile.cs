@@ -25,19 +25,84 @@ public sealed class TargetProfile
 {
     private readonly List<GenerationProbeResult> _probes = new();
 
-    private TargetProfile(SchemaGeneration generation, IEnumerable<GenerationProbeResult> probes)
+    /// <summary>표 → 시각 열 꼴. 프로브로 잰 결과(<see cref="SsTimeColumnsFor"/>).</summary>
+    private readonly Dictionary<string, SsTimeColumnKind> _ssTime =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private TargetProfile(SchemaGeneration generation, IEnumerable<GenerationProbeResult> probes,
+                          IEnumerable<KeyValuePair<string, SsTimeColumnKind>>? ssTime = null)
     {
         Generation = generation;
         _probes.AddRange(probes);
+        if (ssTime == null) return;
+        foreach (var (table, kind) in ssTime) _ssTime[table] = kind;
     }
 
     public SchemaGeneration Generation { get; }
 
     public IReadOnlyList<GenerationProbeResult> Probes => _probes;
 
-    /// <summary>프로브를 돌리지 않고 세대를 지정한다(단위시험·오프라인 전용).</summary>
-    public static TargetProfile ForGeneration(SchemaGeneration generation) =>
-        new(generation, Array.Empty<GenerationProbeResult>());
+    /// <summary>
+    /// 프로브를 돌리지 않고 세대를 지정한다(단위시험·오프라인 전용).
+    /// </summary>
+    /// <param name="generation">가정할 세대.</param>
+    /// <param name="ssTime">
+    /// 시각 열 꼴([찾기:시각열]). 주지 않으면 세대에서 추정한다 — Final1 → 절대 · Legacy0 → 자정 offset μs.
+    /// <b>추정일 뿐이다</b>: 실제 삭제 여부는 세대와 독립이므로(묶음 프로브가 보지 않는다)
+    /// 실행 경로는 반드시 <see cref="ProbeAsync"/> 로 재서 쓴다.
+    /// </param>
+    public static TargetProfile ForGeneration(SchemaGeneration generation, SsTimeColumnKind? ssTime = null)
+    {
+        var kind = ssTime ?? (generation == SchemaGeneration.Final1
+            ? SsTimeColumnKind.Absolute
+            : SsTimeColumnKind.DayOffsetMicros);
+        var spec = MigrationRules.Model.SsTimeColumns;
+        var map = spec.Tables.Select(t => new KeyValuePair<string, SsTimeColumnKind>(t, kind));
+        return new TargetProfile(generation, Array.Empty<GenerationProbeResult>(), map);
+    }
+
+    // ── 시각 열 꼴 ────────────────────────────────────────────────
+
+    /// <summary>
+    /// 이 표의 시각 열 꼴 — [찾기:시각열].
+    /// 선언에 없는 표를 물으면 예외다 — <b>재지 않은 것에 답하지 않는다</b>
+    /// (조용히 한쪽을 돌려주면 그 환경에서 INSERT 가 터진다).
+    /// </summary>
+    public SsTimeColumnKind SsTimeColumnsFor(string table)
+    {
+        if (_ssTime.TryGetValue(table, out var kind)) return kind;
+        throw new InvalidOperationException(
+            $"{table} 의 시각 열 꼴을 재지 않았습니다 — 타겟에 그 표가 없거나(프로브가 건너뜀), " +
+            "mapping_rules.json 의 ssTimeColumns.tables 에 선언이 없습니다. " +
+            "표가 실재하는 타겟에 TargetProfile.ProbeAsync 로 다시 재십시오.");
+    }
+
+    /// <summary>
+    /// 이 표에서 쓸 시각 열 이름([찾기:시각열]). <paramref name="start"/> 가 거짓이면 끝 열.
+    /// 두 꼴이 다 있으면(<see cref="SsTimeColumnKind.Both"/>) <b>중단한다</b> — 그 이유는 enum 주석에 있다.
+    /// </summary>
+    public string SsTimeColumn(string table, bool start)
+    {
+        var spec = MigrationRules.Model.SsTimeColumns;
+        var names = SsTimeColumnsFor(table) switch
+        {
+            SsTimeColumnKind.Absolute => spec.Absolute,
+            SsTimeColumnKind.DayOffsetMicros => spec.DayOffsetMicros,
+            _ => throw new InvalidOperationException(
+                $"{table} 에 시각 열 두 꼴이 다 있습니다({spec.Absolute[0]} · {spec.DayOffsetMicros[0]}) — " +
+                "옛 열을 지우는 단계가 끝나지 않은 중간 상태입니다. 어느 쪽이 정본인지 스키마로는 알 수 없어 중단합니다. " +
+                "NAIMS2 의 dbdd_align_261105/50_DropLegacyTimeColumns.sql 을 끝까지 적용한 뒤 다시 시도하십시오."),
+        };
+        return start ? names[0] : names[1];
+    }
+
+    /// <summary>이 표의 시각 열이 <b>절대 시각(datetime2)</b> 인가. 거짓이면 자정 offset μs(bigint).</summary>
+    public bool SsTimeIsAbsolute(string table)
+    {
+        // Both 면 아래 호출이 중단 메시지와 함께 예외를 던진다 — 판정을 한 자리에 모아 둔다.
+        _ = SsTimeColumn(table, start: true);
+        return SsTimeColumnsFor(table) == SsTimeColumnKind.Absolute;
+    }
 
     /// <summary>
     /// 타겟 DB 에 프로브 컬럼이 실재하는지 재어 세대를 판정한다.
@@ -55,6 +120,8 @@ public sealed class TargetProfile
 
         await using var cn = new SqlConnection(targetConnStr);
         await cn.OpenAsync(ct);
+
+        await EnsureNaims2Async(cn, spec.Probes.Count, log, ct);
 
         foreach (var p in spec.Probes)
         {
@@ -75,15 +142,18 @@ public sealed class TargetProfile
         foreach (var r in results)
             log?.Invoke($"    {(r.Present ? "있음" : "없음")}  {r.Table}.{r.Column}  [묶음 {r.Bundle}]");
 
+        // [찾기:시각열] 시각 열 꼴은 세대와 <b>따로</b> 잰다 — 묶음 프로브가 2026-11-05 삭제를 보지 않는다.
+        var ssTime = await ProbeSsTimeColumnsAsync(cn, log, ct);
+
         if (present == results.Count)
         {
             log?.Invoke("[세대] Final1 — 261103 종합묶음 1~7 적용됨");
-            return new TargetProfile(SchemaGeneration.Final1, results);
+            return new TargetProfile(SchemaGeneration.Final1, results, ssTime);
         }
         if (present == 0)
         {
             log?.Invoke("[세대] Legacy0 — 묶음 미적용(구세대)");
-            return new TargetProfile(SchemaGeneration.Legacy0, results);
+            return new TargetProfile(SchemaGeneration.Legacy0, results, ssTime);
         }
 
         // 섞임. 어느 묶음이 빠졌는지 번호로 알려 준다 — "이관해 보고 깨지면 안다" 가 되지 않게.
@@ -98,7 +168,102 @@ public sealed class TargetProfile
         if (spec.OnMixed.Equals("fail", StringComparison.OrdinalIgnoreCase))
             throw new MixedSchemaGenerationException(msg, results);
 
-        return new TargetProfile(SchemaGeneration.Legacy0, results);
+        return new TargetProfile(SchemaGeneration.Legacy0, results, ssTime);
+    }
+
+    // [찾기:시각열]
+    /// <summary>
+    /// 표마다 시각 열 꼴을 <b>열 실재로</b> 잰다(세대와 독립). 한 표에 두 꼴이 다 있으면
+    /// <see cref="SsTimeColumnKind.Both"/> — 둘 다 채워야 유니크 인덱스를 양쪽 다 만족한다.
+    /// 어느 쪽도 없으면 그 표는 이관 대상이 아니거나 스키마가 깨진 것이므로 예외로 드러낸다.
+    /// </summary>
+    private static async Task<List<KeyValuePair<string, SsTimeColumnKind>>> ProbeSsTimeColumnsAsync(
+        SqlConnection cn, Action<string>? log, CancellationToken ct)
+    {
+        var spec = MigrationRules.Model.SsTimeColumns;
+        var map = new List<KeyValuePair<string, SsTimeColumnKind>>();
+        if (!spec.IsComplete)
+        {
+            log?.Invoke("[시각열] mapping_rules.json 의 ssTimeColumns 선언이 비어 있어 프로브를 건너뜁니다.");
+            return map;
+        }
+
+        foreach (var table in spec.Tables)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            // 표 자체가 없는 타겟도 있다(부분 시뮬레이션 DB 는 표가 30개뿐이다 — 실측).
+            //   그 표에 넣을 일이 없으므로 여기서 막지 않고 비워 둔다. 정말 넣으려 하면
+            //   SsTimeColumnsFor 가 "재지 않았다" 로 멈춘다 — 조용히 한쪽을 고르지는 않는다.
+            if (!await TableExistsAsync(cn, table, ct))
+            {
+                log?.Invoke($"[시각열] {table} — 타겟에 표가 없어 건너뜁니다.");
+                continue;
+            }
+
+            bool hasAbs = await ColumnExistsAsync(cn, table, spec.Absolute[0], ct);
+            bool hasUs = await ColumnExistsAsync(cn, table, spec.DayOffsetMicros[0], ct);
+
+            if (!hasAbs && !hasUs)
+                throw new InvalidOperationException(
+                    $"{table} 에 시각 열이 없습니다 — {spec.Absolute[0]} 도 {spec.DayOffsetMicros[0]} 도 없습니다. " +
+                    "표는 있는데 두 꼴 다 없으므로 스키마가 온전하지 않습니다(열 이름을 확인하십시오).");
+
+            var kind = hasAbs && hasUs ? SsTimeColumnKind.Both
+                     : hasAbs ? SsTimeColumnKind.Absolute
+                     : SsTimeColumnKind.DayOffsetMicros;
+            map.Add(new KeyValuePair<string, SsTimeColumnKind>(table, kind));
+
+            log?.Invoke(kind switch
+            {
+                SsTimeColumnKind.Absolute => $"[시각열] {table} — 절대 시각({spec.Absolute[0]}/{spec.Absolute[1]})",
+                SsTimeColumnKind.DayOffsetMicros => $"[시각열] {table} — 자정 offset μs({spec.DayOffsetMicros[0]}/{spec.DayOffsetMicros[1]}), 11-05 삭제 미적용",
+                _ => $"[시각열] {table} — 두 꼴이 다 있음 → 둘 다 채운다(유니크 인덱스가 양쪽에 걸릴 수 있다)",
+            });
+        }
+        return map;
+    }
+
+    private static async Task<bool> TableExistsAsync(SqlConnection cn, string table, CancellationToken ct)
+    {
+        await using var cmd = cn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM sys.tables WHERE name = @t";
+        cmd.Parameters.Add(new SqlParameter("@t", table));
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) > 0;
+    }
+
+    private static async Task<bool> ColumnExistsAsync(
+        SqlConnection cn, string table, string column, CancellationToken ct)
+    {
+        await using var cmd = cn.CreateCommand();
+        cmd.CommandText =
+            "SELECT COUNT(*) FROM sys.columns c " +
+            "JOIN sys.tables t ON t.object_id = c.object_id " +
+            "WHERE t.name = @t AND c.name = @c";
+        cmd.Parameters.Add(new SqlParameter("@t", table));
+        cmd.Parameters.Add(new SqlParameter("@c", column));
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) > 0;
+    }
+
+    // [찾기:타겟판정]
+    /// <summary>
+    /// 세대를 재기 전에 "NAIMS2 DB 인가" 부터 본다. 표가 없는 DB(master 등)를 프로브 0/4 로 읽으면
+    /// 구세대로 오판한다(2026-12-01 실측) — 규칙은 <see cref="TargetDatabaseInfo.Classify"/> 하나다.
+    /// </summary>
+    private static async Task EnsureNaims2Async(SqlConnection cn, int probeCount, Action<string>? log, CancellationToken ct)
+    {
+        var (probeTables, _, _) = await TargetDatabaseCatalog.CountAsync(cn, null, ct);
+        var kind = TargetDatabaseInfo.Classify(cn.Database, probeTables, 0, probeCount);
+        if (kind is not (TargetDatabaseKind.System or TargetDatabaseKind.NotNaims2 or TargetDatabaseKind.Foreign)) return;
+
+        var msg = kind == TargetDatabaseKind.Foreign
+            ? $"타겟 DB '{cn.Database}' 는 이관 타겟으로 쓰지 않는 DB 입니다 — {TargetDatabaseInfo.ForeignReason(cn.Database)} " +
+              "우리 전용 시험 DB 를 지정하세요(mapping_rules.json foreignTargetDatabases)."
+            : $"타겟 DB '{cn.Database}' 는 NAIMS2 DB 가 아닙니다(" +
+              (kind == TargetDatabaseKind.System ? "시스템 DB 입니다" : "NAIMS2 표가 하나도 없습니다") + "). " +
+              "접속문자열의 Database= 를 NAIMS2 DB 로 지정하세요 — [연결 탐색]에서 서버를 고르면 DB 목록이 나옵니다.";
+        log?.Invoke("[세대] 중단 — " + msg);
+        throw new TargetNotNaims2Exception(msg, Array.Empty<GenerationProbeResult>());
     }
 
     // ── 세대별 기본값 ─────────────────────────────────────────────

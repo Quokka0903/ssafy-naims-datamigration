@@ -16,6 +16,11 @@ public sealed partial class MigrationSession
         var g = new GateScore { Name = "G1 연결 점검" };
         g.Add("소스 연결", p.SourceOk ? "성공" : "실패", "성공", p.SourceOk, true, p.SourceMsg);
         g.Add("타겟 연결", p.TargetOk ? "성공" : "실패", "성공", p.TargetOk, true, p.TargetMsg);
+        // [찾기:타겟판정] 접속이 되는 것과 "이관할 NAIMS2 DB 인 것" 은 다르다. 2026-12-01 에 타겟이 master 인 채로
+        //   G1 이 통과했고, 매핑이 22개 표 전부 무너진 뒤에야 G2 에서 막혔다. 세대 판정까지 G1 에서 막는다.
+        if (p.TargetOk)
+            g.Add("타겟 DB 판정", p.GenerationOk ? p.GenerationMsg : "이관 불가", "NAIMS2 · 세대 판정됨",
+                  p.GenerationOk, true, p.GenerationOk ? "" : p.GenerationMsg);
         g.Add("이름 복호화", p.CanDecrypt ? $"가능({p.DecryptMode})" : $"불가({p.DecryptMode})", "가능",
               p.CanDecrypt, true,
               p.CanDecrypt ? p.DecryptMsg

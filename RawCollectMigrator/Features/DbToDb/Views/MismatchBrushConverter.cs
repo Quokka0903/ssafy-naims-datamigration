@@ -42,9 +42,10 @@ public sealed class MismatchBrushConverter : IMultiValueConverter
     //   그래서 어긋나지 않은 칸에는 <테마의 평상시 글자색>을 명시적으로 돌려준다.
     //   같은 것을 보는 두 화면(테이블별 대조 / 레코드 매칭)의 글자색이 달라서는 안 된다.
     private static Brush? s_normalFg;
+    //   키 = NAIMS2 디자인 표준 표 본문 글자(DataGridColumnOddFont_Normal, 다크 #CACACA).
     private static Brush NormalForeground =>
-        s_normalFg ??= Application.Current?.TryFindResource("BrushTextPrimary") as Brush
-                      ?? Frozen(0xd2, 0xd2, 0xe0);
+        s_normalFg ??= Application.Current?.TryFindResource("DataGridColumnOddFont_Normal") as Brush
+                      ?? Frozen(0xCA, 0xCA, 0xCA);
 
     private static SolidColorBrush Frozen(byte r, byte g, byte b)
     {
@@ -63,7 +64,8 @@ public sealed class MismatchBrushConverter : IMultiValueConverter
         {
             "fg" => CellForeground,
             // 색을 못 보는 사람도, 색이 뭉개진 화면에서도 알아볼 수 있게 굵기로 한 번 더 말한다.
-            "bold" => FontWeights.Bold,
+            // Medium — 앱 글꼴(Pretendard)에 Bold 가 없어 Bold 는 합성 굵힘이 된다(디자인 표준 §6).
+            "bold" => FontWeights.Medium,
             _ => CellBackground,
         };
     }

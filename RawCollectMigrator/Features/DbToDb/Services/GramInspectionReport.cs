@@ -12,9 +12,10 @@ namespace RawCollectMigrator.Features.DbToDb.Services;
 /// </summary>
 public static class GramInspectionReport
 {
-    private const string Red = "#ff6666";
-    private const string Green = "#88cc88";
-    private const string Orange = "#ffaa44";
+    // 결과 줄의 상태 글자색 — NAIMS2 디자인 표준 다크 상태색(Themes/Naims2.Colors.xaml 의 W2.Status*Text 와 같은 값).
+    private const string Red = "#FF7B7B";     // W2.StatusRedOrangeText.FF7B7B
+    private const string Green = "#3CCFB4";   // W2.StatusTealText.3CCFB4
+    private const string Orange = "#FF9900";  // W2.StatusOrangeText.FF9900
 
     /// <summary>분석 결과 줄. 경로가 비었거나 파일이 없거나 분석이 실패하면 오류 한 줄.</summary>
     public static List<InspectionLine> Build(string path)

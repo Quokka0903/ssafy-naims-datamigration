@@ -13,7 +13,8 @@ public partial class EndpointBrowserWindow : Window
     {
         InitializeComponent();
         // 비밀번호는 바인딩하지 않는다(PasswordBox 는 보안상 바인딩을 막아 두었다) — 필요할 때 읽어 건넨다.
-        ViewModel = new EndpointBrowserViewModel(new WpfDialogService(() => this), () => PwdBox.Password);
+        ViewModel = new EndpointBrowserViewModel(new WpfDialogService(() => this), () => PwdBox.Password,
+            (serverConn, label) => TargetDatabasePickerWindow.Pick(this, serverConn, label));
         PwdBox.Password = ViewModel.InitialPassword;
         DialogViewModel.Attach(this, ViewModel);
         Loaded += async (_, _) => await ViewModel.ScanLocalCommand.ExecuteAsync();

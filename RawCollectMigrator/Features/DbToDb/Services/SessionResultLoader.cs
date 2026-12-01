@@ -53,7 +53,12 @@ public static class SessionResultLoader
                     if (first is { Length: > 0 }) summary += " · " + first.Trim();
                 }
 
-                list.Add(new SessionInfo(dir, id, Directory.GetCreationTime(dir), rec, committed, summary));
+                // 시각은 세션 ID(yyyyMMdd_HHmmss)에서 읽는다 — 폴더 생성 시각은 복사·이동하면 바뀐다
+                //   (2026-12-01 실측: 복사한 세션 37개가 전부 복사 시각으로 보였다). ID 가 아니면 폴더 시각.
+                var when = DateTime.TryParseExact(id, "yyyyMMdd_HHmmss", null,
+                               System.Globalization.DateTimeStyles.None, out var parsed)
+                    ? parsed : Directory.GetCreationTime(dir);
+                list.Add(new SessionInfo(dir, id, when, rec, committed, summary));
             }
             catch { /* 한 폴더가 깨져도 나머지 목록은 보여야 한다 */ }
         }

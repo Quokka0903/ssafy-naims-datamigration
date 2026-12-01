@@ -667,6 +667,13 @@
     }
   },
   "_columnAliasByTableNote": "261103 묶음 2·3 거리단위 개명. aliases 는 전역이라 AI_SNIPPET.DISTANCE_KM→DET_DISTANCE_M 과 NB_SNIPPET.DISTANCE_KM→DISTANCE_M 을 동시에 표현할 수 없다. 그래서 표별로 둔다.",
+  "foreignTargetDatabases": [
+    {
+      "name": "NAIMS2_QA",
+      "reason": "AIATUSW 동적 QA(NAIMS_QA_Macro)의 고정 자료 DB — 개발 DB 사본이고 QA 회차마다 기준 백업(F:\\zq\\db\\NAIMS2_QA_base_261114.bak)으로 SINGLE_USER·REPLACE 복원된다. 이관하면 QA 기준선을 오염시키고 복원이 이관 세션을 끊는다(2026-12-01 확인)."
+    }
+  ],
+  "_foreignTargetDatabasesNote": "NAIMS2 스키마라 표 모양으로는 우리 시험 DB 와 구별되지 않는 남의 DB. 연결 탐색의 DB 목록에서 고를 수 없고, 이관 직전 세대 실측(TargetProfile.ProbeAsync)에서도 막힌다.",
   "schemaGeneration": {
     "probes": [
       {
@@ -696,6 +703,12 @@
     ],
     "onMixed": "fail",
     "note": "프로브 전부 있으면 Final1, 전부 없으면 Legacy0, 섞이면 중단한다(묶음 번호를 함께 알린다)."
+  },
+  "ssTimeColumns": {
+    "tables": [ "PREC_SRC_SS_SIG_EVENT", "PREC_SRC_SS_SIG_SEGMENT" ],
+    "absolute": [ "START_DATETIME", "END_DATETIME" ],
+    "dayOffsetMicros": [ "START_MICROSEC", "END_MICROSEC" ],
+    "note": "발췌 단주기 이벤트·세그먼트의 시각 열. 2026-11-05 에 NAIMS2 가 자정 offset μs 열을 지우고 절대 시각 datetime2(7) 열로 바꿨다(dbdd_align_261105/50_DropLegacyTimeColumns.sql). 세대 프로브(묶음 1~7)는 이 삭제를 보지 않으므로 'Final1 인데 옛 열이 아직 있는' 중간 상태가 실재할 수 있다 → TargetProfile 이 표마다 열 실재를 직접 재어 이름·단위를 고른다. 둘 다 있으면 둘 다 채운다(유니크 인덱스가 삭제 전에는 START_MICROSEC, 뒤에는 START_DATETIME 에 걸려 있어 한쪽만 채우면 중복 키로 실패한다). 어느 한쪽을 코드에 박으면 박지 않은 환경에서 INSERT 자체가 실패한다 — 11-04 PROCESSING_STATE→OPERATION_STATE 사고와 같은 유형이다."
   },
   "valueTransforms": [
     {
@@ -1102,5 +1115,5 @@
       "note": "묶음 7. varchar NULL(실측)"
     }
   ],
-  "_timeColumnNote": "A_START/END_MILLISEC·MICROSEC 는 D1-b 가 종결될 때까지 채우지 않는다. 타겟 A_START_MILLISEC 는 '그램 첫 행 기준 상대 ms'(클라이언트 기입부 실측)이고, 레거시 A_START_TIME 은 AAS 코드상 epoch 초(CTime)·실데이터상 자정 이후 초로 엇갈린다. 어느 쪽도 오프셋이 아니므로 ×1000 은 틀렸다. 세 열 모두 nullable/DEFAULT 0 이라 비워도 INSERT 는 통과한다. AI/TR 의 A_START_MICROSEC 는 NAIMS2 클라이언트가 기입하지 않는다(실측: 참조 0건)."
+  "_timeColumnNote": "[D1-b 종결 2026-11-30] 옛 A_START/END_MILLISEC·MICROSEC 는 2026-11-05 에 삭제됐다(NAIMS2 dbdd_align_261105/50_DropLegacyTimeColumns.sql, 14표 28열). 대체 열은 절대 시각 datetime2(7) 다 — NB=A_START/END_DATETIME, AI·TR=A_START/END_DATETIME_KST(이름 비대칭). 클라이언트 정의(NBSnippet.cs): StartOffsetMilliseconds = (A_START_DATETIME − SNIPPET_START_DATETIME) ms, 곧 기준점이 SNIPPET_START_DATETIME 이다. 레거시는 구간이 하나뿐이고(AAS ModelDBManage.cpp:1246 이 NDID factchunk.start_time 을 a_start_time 에 그대로 옮긴다) 음원 구간 = 스니펫 전체이므로, 상대 offset 은 0 이고 절대 시각은 스니펫 시각과 같다 → SnippetContentProvider 가 SNIPPET_START/END_DATETIME 과 같은 값으로 채운다([찾기:음원구간]). ×1000 규칙은 애초에 근거가 없었고 이제 대상 열도 없다. 신규 NAIMS1_AUDIO_START_MS·END_MS 는 비워 둔다(nullable) — 클라이언트가 '원음 좌표가 없는 기존 자료는 null 로 유지' 로 정의한 열이고 레거시에는 독립 음원 좌표가 없다. A_*_MILLISEC_FOR_NAIMS1(NOT NULL·DEFAULT 0)은 구간이 하나뿐이라 0 이 사실이므로 그대로 둔다."
 }

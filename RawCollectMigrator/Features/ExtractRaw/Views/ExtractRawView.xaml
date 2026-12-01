@@ -1,130 +1,109 @@
 ﻿<UserControl x:Class="RawCollectMigrator.Features.ExtractRaw.Views.ExtractRawView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="{StaticResource BgBrush}">
-    <Grid Margin="12">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- [디자인 표준] 화면 루트 바탕 위: 틀(작업 조건) · 틀(진행) · 탭 영역(D2 — 협대역 / 단주기).
+         탭 영역 안 항목은 탭 영역 선에서 16(선 1 + 15), 표는 6. 행 상세 안 탭은 D3. -->
+    <Grid Margin="0,2,0,0">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Text="🎧 발췌 원음 자료 → DB 마이그레이션"
-                       FontSize="18" FontWeight="Bold"/>
-            <Border Grid.Column="1" Background="#553322" BorderBrush="#aa5522" BorderThickness="1"
-                    Padding="10,4" CornerRadius="3">
-                <TextBlock Text="🚧 이관 대상: 원음 + 보조정보 + (단주기) 이벤트/세그먼트 인덱스. 행 더블클릭 = 파싱 결과."
-                           Foreground="#ffcc88" FontSize="12" FontWeight="SemiBold"/>
-            </Border>
-        </Grid>
+        <!-- 작업 조건 · 실행 -->
+        <Border Grid.Row="0" Style="{StaticResource Region.Frame}">
+            <StackPanel Margin="14">
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="발췌 원음 자료 → DB 마이그레이션" Style="{StaticResource Text.RegionTitle}"/>
+                    <TextBlock Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
+                               Style="{StaticResource Label_12_Regular}" Foreground="{DynamicResource W2.StatusOrangeText.FF9900}"
+                               Text="이관 대상: 원음 + 보조정보 + (단주기) 이벤트/세그먼트 인덱스. 행 더블클릭 = 파싱 결과."/>
+                </Grid>
 
-        <!-- [NAIMS-ISSUE:TARGET-CONNSTR] 적재 대상은 이 화면이 갖지 않는다.
-             AppSession(시작 화면)의 값을 쓰며, 상단 접속 바에서 확인·변경한다. -->
-        <Border Grid.Row="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="1" Padding="12,8" Margin="0,0,0,8">
-            <TextBlock Text="{Binding TargetInfo}" FontSize="11"
-                       FontFamily="{StaticResource FontFamily_Mono}"
-                       Foreground="{StaticResource BrushTextHelp}" TextWrapping="Wrap"/>
-        </Border>
+                <!-- [NAIMS-ISSUE:TARGET-CONNSTR] 적재 대상은 이 화면이 갖지 않는다.
+                     AppSession(시작 화면)의 값을 쓰며, 상단 접속 바에서 확인·변경한다. -->
+                <TextBlock Text="{Binding TargetInfo}" FontSize="12" Margin="0,0,0,12"
+                           FontFamily="{StaticResource FontFamily_Mono}"
+                           Foreground="{DynamicResource W2.TextSub.929292}" TextWrapping="Wrap"/>
 
-        <!-- 이관 실행 바 -->
-        <Border Grid.Row="2" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="1" Padding="10,6" Margin="0,0,0,8">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Region.Divider}" Margin="0,0,0,12"/>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal">
-                    <TextBlock Text="이관 대상:" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                    <TextBlock Text="{Binding MigTargetInfo}" VerticalAlignment="Center"
-                               Foreground="{StaticResource BrushTextHelp}" FontSize="11" Margin="8,0,0,0"/>
-                    <CheckBox Content=" 중복 건너뛰기" IsChecked="{Binding SkipDuplicates}"
-                              Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" Margin="16,0,0,0"
-                              ToolTip="PREC_SRC_SIG_NAME 이 이미 존재하면 이관하지 않습니다."/>
-                </StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button Style="{StaticResource PrimaryButton}" Content="🩺 사전 점검" Command="{Binding PreflightCommand}"
-                            Padding="12,5"/>
-                    <Button Style="{StaticResource WarningButton}" Content="🧪 시험 실행" Command="{Binding DryRunCommand}" Margin="6,0,0,0"
-                            Padding="12,5"/>
-                    <Button Style="{StaticResource SuccessButton}" Content="▶ 이관 실행" Command="{Binding RunCommand}" Margin="6,0,0,0"
-                            Padding="14,5"/>
-                    <Button Style="{StaticResource DangerButton}" Content="■ 취소" Command="{Binding CancelCommand}" Margin="6,0,0,0"
-                            Padding="10,5"/>
-                </StackPanel>
-            </Grid>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal">
+                        <TextBlock Text="이관 대상" Style="{StaticResource Text.Key}"/>
+                        <TextBlock Text="{Binding MigTargetInfo}" Style="{StaticResource Label_12_Regular}" Margin="8,0,0,0"/>
+                        <CheckBox Content="중복 건너뛰기" IsChecked="{Binding SkipDuplicates}" Margin="16,0,0,0"
+                                  ToolTip="PREC_SRC_SIG_NAME 이 이미 존재하면 이관하지 않습니다."/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <Button Content="🩺 사전 점검" Command="{Binding PreflightCommand}"/>
+                        <Button Content="🧪 시험 실행" Command="{Binding DryRunCommand}" Margin="8,0,0,0"/>
+                        <Button Style="{StaticResource Btn.Go}" Content="▶ 이관 실행" Command="{Binding RunCommand}" Margin="8,0,0,0"/>
+                        <!-- 취소는 되돌림 — 일반(표준 §4.1) -->
+                        <Button Content="■ 취소" Command="{Binding CancelCommand}" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
         </Border>
 
         <!-- 진행 표시 -->
-        <Border Grid.Row="3" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}"
-                BorderThickness="1" Padding="10,5" Margin="0,0,0,8">
-            <Grid>
+        <Border Grid.Row="1" Style="{StaticResource Region.Frame}">
+            <Grid Margin="14,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding ProgressText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                <ProgressBar Grid.Column="1" Value="{Binding ProgressValue, Mode=OneWay}" Minimum="0" Maximum="100" Height="18"
-                             Background="{StaticResource BrushBGDeep}" Foreground="{StaticResource BrushPrimary}"/>
-                <TextBlock Grid.Column="2" Text="{Binding ProgressPercent}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <TextBlock Grid.Column="0" Text="{Binding ProgressText}" Style="{StaticResource Label_14_Regular}" Margin="0,0,16,0"/>
+                <ProgressBar Grid.Column="1" Value="{Binding ProgressValue, Mode=OneWay}" Minimum="0" Maximum="100" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding ProgressPercent}" Style="{StaticResource Label_14_Regular}" Margin="16,0,0,0"/>
             </Grid>
         </Border>
 
-        <TabControl Grid.Row="4" Background="{StaticResource BgBrush}"
-                    BorderBrush="{StaticResource BorderBrush}">
+        <!-- 협대역 / 단주기 — 이 화면의 둘째 단(D2), 선택 탭 면 = 탭 영역 본문(화면 루트 바탕과 같은 #383838 → OnFrame) -->
+        <TabControl Grid.Row="2" Margin="2,4,2,2">
 
             <!-- ══════════ 협대역 ══════════ -->
             <TabItem Header="협대역원음자료  (Signal.wav + 보조정보.alg)">
-                <Grid Margin="8">
+                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Border Grid.Row="0" Background="{StaticResource PanelBrush}"
-                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                            Padding="10" Margin="0,0,0,6">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="협대역 경로:" VerticalAlignment="Center"/>
-                            <TextBox Grid.Column="1" Text="{Binding Nb.Path, UpdateSourceTrigger=PropertyChanged}" Margin="6,0"/>
-                            <Button Grid.Column="2" Content="📁 변경" Command="{Binding Nb.PickFolderCommand}" Width="80"/>
-                            <Button Style="{StaticResource PrimaryButton}" Grid.Column="3" Content="🔍 스캔" Command="{Binding Nb.ScanCommand}" Margin="6,0,0,0"
-                                   />
-                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                <CheckBox IsChecked="{Binding Nb.IncludeEmpty}" Content=" 빈 폴더 포함"
-                                          Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"/>
-                                <Button Content="✅ 전체 선택" Command="{Binding Nb.SelectAllCommand}" Margin="12,0,0,0" Padding="10,4"
-                                        ToolTip="현재 목록에서 이관 가능한 항목을 모두 선택합니다."/>
-                                <Button Content="❌ 전체 해제" Command="{Binding Nb.SelectNoneCommand}" Margin="4,0,0,0" Padding="10,4"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+                    <Grid Grid.Row="0" Margin="15,14,15,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="협대역 경로" Style="{StaticResource Text.Key}"/>
+                        <TextBox Grid.Column="1" Text="{Binding Nb.Path, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,0,0"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                            <Button Content="📁 변경" Command="{Binding Nb.PickFolderCommand}"/>
+                            <Button Style="{StaticResource Btn.Main}" Content="🔍 스캔" Command="{Binding Nb.ScanCommand}" Margin="8,0,0,0"/>
+                            <CheckBox IsChecked="{Binding Nb.IncludeEmpty}" Content="빈 폴더 포함" Margin="16,0,0,0"/>
+                            <Button Content="✅ 전체 선택" Command="{Binding Nb.SelectAllCommand}" Margin="16,0,0,0"
+                                    ToolTip="현재 목록에서 이관 가능한 항목을 모두 선택합니다."/>
+                            <Button Content="❌ 전체 해제" Command="{Binding Nb.SelectNoneCommand}" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </Grid>
 
-                    <Border Grid.Row="1" Background="{StaticResource PanelBrush}" Padding="8,4" Margin="0,0,0,4">
-                        <TextBlock Text="{Binding Nb.Summary}" FontSize="12"/>
-                    </Border>
+                    <TextBlock Grid.Row="1" Text="{Binding Nb.Summary}" Style="{StaticResource Label_14_Regular}" Margin="15,0,15,8"/>
 
-                    <DataGrid Grid.Row="2" ItemsSource="{Binding Nb.View}" AutoGenerateColumns="False" CanUserAddRows="False"
+                    <DataGrid Grid.Row="2" Margin="5,0,5,5" ItemsSource="{Binding Nb.View}" AutoGenerateColumns="False" CanUserAddRows="False"
                               IsReadOnly="True" SelectionMode="Single"
                               RowDetailsVisibilityMode="Collapsed"
                               PreviewMouseDoubleClick="OnRowDoubleClick">
@@ -153,16 +132,14 @@
 
                         <DataGrid.RowDetailsTemplate>
                             <DataTemplate>
-                                <Border Background="{StaticResource BrushBGSubtle}" Padding="12"
-                                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1">
-                                    <Grid>
+                                <Border Style="{StaticResource Region.Box}" Margin="8">
+                                    <Grid Margin="4">
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto"/>
                                             <RowDefinition Height="Auto"/>
                                         </Grid.RowDefinitions>
-                                        <TextBlock Grid.Row="0" Text="📄 보조정보.alg 파싱 결과"
-                                                   FontWeight="Bold" Foreground="{StaticResource AccentBrush}"
-                                                   Margin="0,0,0,6"/>
+                                        <TextBlock Grid.Row="0" Text="보조정보.alg 파싱 결과" Style="{StaticResource Label_14_Medium}"
+                                                   Foreground="{DynamicResource SkyBlueFont}" Margin="10,8,0,8"/>
                                         <ContentControl Grid.Row="1" Height="360"
                                                         Content="{Binding Supplement}"
                                                         ContentTemplate="{StaticResource SupplementDetailTemplate}"/>
@@ -176,44 +153,34 @@
 
             <!-- ══════════ 단주기 ══════════ -->
             <TabItem Header="단주기원음자료  (Signal_*.wav + SPSlist + 이벤트리스트.lst + 보조정보.alg)">
-                <Grid Margin="8">
+                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Border Grid.Row="0" Background="{StaticResource PanelBrush}"
-                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                            Padding="10" Margin="0,0,0,6">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="120"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="단주기 경로:" VerticalAlignment="Center"/>
-                            <TextBox Grid.Column="1" Text="{Binding Sd.Path, UpdateSourceTrigger=PropertyChanged}" Margin="6,0"/>
-                            <Button Grid.Column="2" Content="📁 변경" Command="{Binding Sd.PickFolderCommand}" Width="80"/>
-                            <Button Style="{StaticResource PrimaryButton}" Grid.Column="3" Content="🔍 *.sd 스캔" Command="{Binding Sd.ScanCommand}" Margin="6,0,0,0"
-                                   />
-                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                                <CheckBox IsChecked="{Binding Sd.IncludeEmpty}" Content=" 빈 폴더 포함"
-                                          Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"/>
-                                <Button Content="✅ 전체 선택" Command="{Binding Sd.SelectAllCommand}" Margin="12,0,0,0" Padding="10,4"
-                                        ToolTip="현재 목록에서 이관 가능한 항목을 모두 선택합니다."/>
-                                <Button Content="❌ 전체 해제" Command="{Binding Sd.SelectNoneCommand}" Margin="4,0,0,0" Padding="10,4"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+                    <Grid Grid.Row="0" Margin="15,14,15,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="단주기 경로" Style="{StaticResource Text.Key}"/>
+                        <TextBox Grid.Column="1" Text="{Binding Sd.Path, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,0,0"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                            <Button Content="📁 변경" Command="{Binding Sd.PickFolderCommand}"/>
+                            <Button Style="{StaticResource Btn.Main}" Content="🔍 *.sd 스캔" Command="{Binding Sd.ScanCommand}" Margin="8,0,0,0"/>
+                            <CheckBox IsChecked="{Binding Sd.IncludeEmpty}" Content="빈 폴더 포함" Margin="16,0,0,0"/>
+                            <Button Content="✅ 전체 선택" Command="{Binding Sd.SelectAllCommand}" Margin="16,0,0,0"
+                                    ToolTip="현재 목록에서 이관 가능한 항목을 모두 선택합니다."/>
+                            <Button Content="❌ 전체 해제" Command="{Binding Sd.SelectNoneCommand}" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </Grid>
 
-                    <Border Grid.Row="1" Background="{StaticResource PanelBrush}" Padding="8,4" Margin="0,0,0,4">
-                        <TextBlock Text="{Binding Sd.Summary}" FontSize="12"/>
-                    </Border>
+                    <TextBlock Grid.Row="1" Text="{Binding Sd.Summary}" Style="{StaticResource Label_14_Regular}" Margin="15,0,15,8"/>
 
-                    <DataGrid Grid.Row="2" ItemsSource="{Binding Sd.View}" AutoGenerateColumns="False" CanUserAddRows="False"
+                    <DataGrid Grid.Row="2" Margin="5,0,5,5" ItemsSource="{Binding Sd.View}" AutoGenerateColumns="False" CanUserAddRows="False"
                               IsReadOnly="True" SelectionMode="Single"
                               RowDetailsVisibilityMode="Collapsed"
                               PreviewMouseDoubleClick="OnRowDoubleClick">
@@ -245,29 +212,25 @@
 
                         <DataGrid.RowDetailsTemplate>
                             <DataTemplate>
-                                <Border Background="{StaticResource BrushBGSubtle}" Padding="12"
-                                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,1">
-                                    <TabControl Background="{StaticResource BgBrush}"
-                                                BorderBrush="{StaticResource BorderBrush}"
-                                                Height="420">
+                                <!-- 행 상세 = 상자 하나 + 그 안 탭(D3) -->
+                                <Border Style="{StaticResource Region.Box}" Margin="8">
+                                    <TabControl Margin="4" Height="420" ItemContainerStyle="{StaticResource TabItem.D3}">
 
                                         <!-- 보조정보 (공용 템플릿) -->
-                                        <TabItem Header="📄 보조정보.alg">
+                                        <TabItem Header="보조정보.alg">
                                             <ContentControl Content="{Binding Supplement}"
                                                             ContentTemplate="{StaticResource SupplementDetailTemplate}"/>
                                         </TabItem>
 
                                         <!-- SPSlist 파싱 결과 -->
-                                        <TabItem Header="🔷 SPSlist">
-                                            <Grid Margin="6">
+                                        <TabItem Header="SPSlist">
+                                            <Grid Margin="4">
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto"/>
                                                     <RowDefinition Height="*"/>
                                                 </Grid.RowDefinitions>
-                                                <TextBlock Grid.Row="0" Text="{Binding SpsSummary}"
-                                                           Foreground="{StaticResource BrushTextHelp}" FontSize="11" Margin="2,0,0,6"/>
-                                                <DataGrid Grid.Row="1" ItemsSource="{Binding SpsEvents}"
-                                                          Style="{StaticResource DetailGrid}">
+                                                <TextBlock Grid.Row="0" Text="{Binding SpsSummary}" Style="{StaticResource Text.Help}" Margin="12,8,0,8"/>
+                                                <DataGrid Grid.Row="1" ItemsSource="{Binding SpsEvents}" Style="{StaticResource DetailGrid}">
                                                     <DataGrid.Columns>
                                                         <DataGridTextColumn Header="#"         Binding="{Binding Index}"         Width="Auto" MinWidth="80"/>
                                                         <DataGridTextColumn Header="EvtID"     Binding="{Binding EventID}"       Width="Auto" MinWidth="80"/>
@@ -281,21 +244,19 @@
                                         </TabItem>
 
                                         <!-- 이벤트리스트.lst 파싱 결과 -->
-                                        <TabItem Header="🔶 이벤트리스트.lst">
-                                            <Grid Margin="6">
+                                        <TabItem Header="이벤트리스트.lst">
+                                            <Grid Margin="4">
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto"/>
                                                     <RowDefinition Height="Auto"/>
                                                     <RowDefinition Height="*"/>
                                                 </Grid.RowDefinitions>
 
-                                                <Border Grid.Row="0" Background="{StaticResource BrushBGDeep}" Padding="10" Margin="0,0,0,6">
-                                                    <TextBlock Text="{Binding LstHeaderSummary}"
-                                                               FontFamily="Consolas" FontSize="11" Foreground="#c0c0c0"/>
-                                                </Border>
+                                                <TextBlock Grid.Row="0" Text="{Binding LstHeaderSummary}" Margin="12,8,12,4"
+                                                           FontFamily="{StaticResource FontFamily_Mono}" FontSize="12"
+                                                           Foreground="{DynamicResource W2.TextBody.CACACA}"/>
 
-                                                <TextBlock Grid.Row="1" Text="{Binding LstSummary}"
-                                                           Foreground="{StaticResource BrushTextHelp}" FontSize="11" Margin="2,0,0,6"/>
+                                                <TextBlock Grid.Row="1" Text="{Binding LstSummary}" Style="{StaticResource Text.Help}" Margin="12,0,0,8"/>
 
                                                 <DataGrid Grid.Row="2" ItemsSource="{Binding LstEvents}"
                                                           Style="{StaticResource DetailGrid}"
@@ -311,33 +272,29 @@
                                                     </DataGrid.Columns>
                                                     <DataGrid.RowDetailsTemplate>
                                                         <DataTemplate>
-                                                            <Border Background="{StaticResource BrushBGDeep}" Padding="8">
-                                                                <Grid>
-                                                                    <Grid.RowDefinitions>
-                                                                        <RowDefinition Height="Auto"/>
-                                                                        <RowDefinition Height="Auto"/>
-                                                                    </Grid.RowDefinitions>
-                                                                    <TextBlock Grid.Row="0" Text="  ↳ 세그먼트 목록"
-                                                                               FontWeight="Bold" Foreground="{StaticResource BrushSuccess}" Margin="0,0,0,4"/>
-                                                                    <DataGrid Grid.Row="1" ItemsSource="{Binding Segments}"
-                                                                              Style="{StaticResource DetailGrid}"
-                                                                              RowHeight="22" MaxHeight="200"
-                                                                              Background="#101020" RowBackground="{StaticResource BrushBGDeep}"
-                                                                              AlternatingRowBackground="{StaticResource BrushBGSubtle}">
-                                                                        <DataGrid.Columns>
-                                                                            <DataGridTextColumn Header="#"          Binding="{Binding Index}"           Width="Auto" MinWidth="80"/>
-                                                                            <DataGridTextColumn Header="SegID"      Binding="{Binding SegmentID}"       Width="Auto" MinWidth="80"/>
-                                                                            <DataGridTextColumn Header="Type"       Binding="{Binding DetTypeText}"     Width="Auto" MinWidth="80"/>
-                                                                            <DataGridTextColumn Header="Frames"     Binding="{Binding FrameCount}"      Width="Auto" MinWidth="80"/>
-                                                                            <DataGridTextColumn Header="StartFreq"  Binding="{Binding StartFreqText}"   Width="Auto" MinWidth="80"/>
-                                                                            <DataGridTextColumn Header="EndFreq"    Binding="{Binding EndFreqText}"     Width="Auto" MinWidth="80"/>
-                                                                            <DataGridTextColumn Header="CenterFreq" Binding="{Binding CenterFreqText}"  Width="Auto" MinWidth="80"/>
-                                                                            <DataGridTextColumn Header="BandWidth"  Binding="{Binding BandWidthText}"   Width="Auto" MinWidth="80"/>
-                                                                            <DataGridTextColumn Header="Snippet"    Binding="{Binding SnippetFileName}" Width="*" MinWidth="200"/>
-                                                                        </DataGrid.Columns>
-                                                                    </DataGrid>
-                                                                </Grid>
-                                                            </Border>
+                                                            <!-- 선택 행 아래 세그먼트 목록 — 묶음(제목 + 내용, 테두리 없음) -->
+                                                            <Grid Margin="24,4,8,8">
+                                                                <Grid.RowDefinitions>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                </Grid.RowDefinitions>
+                                                                <TextBlock Grid.Row="0" Text="↳ 세그먼트 목록" Style="{StaticResource Label_14_Medium}"
+                                                                           Foreground="{DynamicResource SkyBlueFont}" Margin="0,0,0,6"/>
+                                                                <DataGrid Grid.Row="1" ItemsSource="{Binding Segments}"
+                                                                          Style="{StaticResource DetailGrid}" MaxHeight="200">
+                                                                    <DataGrid.Columns>
+                                                                        <DataGridTextColumn Header="#"          Binding="{Binding Index}"           Width="Auto" MinWidth="80"/>
+                                                                        <DataGridTextColumn Header="SegID"      Binding="{Binding SegmentID}"       Width="Auto" MinWidth="80"/>
+                                                                        <DataGridTextColumn Header="Type"       Binding="{Binding DetTypeText}"     Width="Auto" MinWidth="80"/>
+                                                                        <DataGridTextColumn Header="Frames"     Binding="{Binding FrameCount}"      Width="Auto" MinWidth="80"/>
+                                                                        <DataGridTextColumn Header="StartFreq"  Binding="{Binding StartFreqText}"   Width="Auto" MinWidth="80"/>
+                                                                        <DataGridTextColumn Header="EndFreq"    Binding="{Binding EndFreqText}"     Width="Auto" MinWidth="80"/>
+                                                                        <DataGridTextColumn Header="CenterFreq" Binding="{Binding CenterFreqText}"  Width="Auto" MinWidth="80"/>
+                                                                        <DataGridTextColumn Header="BandWidth"  Binding="{Binding BandWidthText}"   Width="Auto" MinWidth="80"/>
+                                                                        <DataGridTextColumn Header="Snippet"    Binding="{Binding SnippetFileName}" Width="*" MinWidth="200"/>
+                                                                    </DataGrid.Columns>
+                                                                </DataGrid>
+                                                            </Grid>
                                                         </DataTemplate>
                                                     </DataGrid.RowDetailsTemplate>
                                                 </DataGrid>

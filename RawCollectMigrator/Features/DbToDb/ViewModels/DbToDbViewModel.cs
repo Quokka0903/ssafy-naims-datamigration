@@ -50,7 +50,6 @@ public sealed partial class DbToDbViewModel : ObservableObject
             $"소스 ({DbProvider.DisplayName(SourceKind)} · {DbProvider.ModeName(SourceMode)})"));
         TestTargetCommand = new AsyncRelayCommand(() => TestConnAsync(
             DbProviderKind.MsSql, DbConnectionMode.Direct, DstConn, "타겟 (NAIMS2 / MsSQL)"));
-        OpenPastResultCommand = new RelayCommand(OpenPastResult);
         LoadClassesCommand = new AsyncRelayCommand(LoadClassListAsync);
         SelectAllClassesCommand = new RelayCommand(() => SetAllClasses(true), () => ClassItems.Count > 0);
         ClearClassesCommand = new RelayCommand(() => SetAllClasses(false), () => ClassItems.Count > 0);
@@ -73,7 +72,6 @@ public sealed partial class DbToDbViewModel : ObservableObject
 
     public ICommand TestSourceCommand { get; }
     public ICommand TestTargetCommand { get; }
-    public ICommand OpenPastResultCommand { get; }
     public ICommand LoadClassesCommand { get; }
     public ICommand SelectAllClassesCommand { get; }
     public ICommand ClearClassesCommand { get; }
@@ -239,33 +237,18 @@ public sealed partial class DbToDbViewModel : ObservableObject
 
     // [찾기:사후조회]
     /// <summary>
-    /// 지난 세션 폴더를 골라 결과 창을 다시 연다.
+    /// 지난 세션 폴더 하나의 결과 창을 다시 연다.
+    ///
+    /// [찾기:사후조회] 2026-12-01 — 진입점이 DB→DB 화면의 버튼(파일 고르기 창)에서 최상단 「지난 이관 결과」 탭
+    /// (세션 목록에서 고르기, <see cref="PastResultsViewModel"/>)으로 옮겨졌다. 되살리는 규칙은 여기 한 곳이다.
     ///
     /// 이관 결과를 "돌린 직후" 에만 볼 수 있으면, 확인이 필요할 때는 이미 창이 닫혀 있다.
     /// 필요한 기록은 세션 폴더에 이미 다 있으므로(06_mapping_records.json) 그것으로 되살린다.
     /// DB 를 다시 읽는 것이 아니라 그때 무슨 일이 있었는지를 읽는 것이라, 그 뒤 DB 가 바뀌어도
     /// 당시 짝이 그대로 나온다 — 대조는 지금 DB 를 조회해 하므로 차이가 있으면 그대로 보인다.
     /// </summary>
-    private void OpenPastResult()
+    public void OpenPastSession(string dir)
     {
-        var usable = SessionResultLoader.List(SessionResultLoader.DefaultLogsRoot).Where(s => s.HasRecords).ToList();
-        if (usable.Count == 0)
-        {
-            _dialogs.ShowInfo(
-                "되살릴 수 있는 세션이 없습니다.\n\n" +
-                "커밋까지 끝난 세션만 레코드 짝(06_mapping_records.json)을 남깁니다. " +
-                "리허설만 한 세션은 대조할 짝이 없어 결과 창을 열 수 없습니다.",
-                "지난 이관 결과");
-            return;
-        }
-
-        var file = _dialogs.PickOpenFile(
-            "세션 폴더의 06_mapping_records.json 을 고르세요",
-            "레코드 매핑 (06_mapping_records.json)|06_mapping_records.json|모든 파일 (*.*)|*.*",
-            usable[0].Dir, "06_mapping_records.json");
-        if (file == null) return;
-
-        var dir = Path.GetDirectoryName(file) ?? "";
         var rep = SessionResultLoader.Load(dir, out var err);
         if (rep == null)
         {

@@ -2,10 +2,12 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:db="clr-namespace:RawCollectMigrator.Features.DbToDb.Views"
-        Title="✅ 실제 이관 결과 — 소스 ↔ 타겟 레코드 대조"
-        Height="780" Width="1400"
-        Background="{StaticResource BgBrush}"
+        Title="실제 이관 결과 — 소스 ↔ 타겟 레코드 대조"
+        Height="820" Width="1420"
+        Style="{StaticResource Popup.Window}"
         WindowStartupLocation="CenterOwner">
+    <!-- [디자인 표준 §5] 팝업 틀 = Popup.Window. 위 탭 = D2(선택 면 = 팝업 본문), 테이블별 대조의 왼쪽 목록은
+         세로 선택 목록(표 선택색) — 표준에 세로 탭 꼴이 없어 목록 선택 모양을 쓴다. -->
 
     <Window.Resources>
         <!-- [찾기:불일치셀] 어긋난 셀만 진한 빨강 + 보색 글자. 판단은 대조할 때 이미 끝났고 여기서는 읽기만 한다. -->
@@ -14,22 +16,22 @@
         <!-- 일치하지 않는 레코드 = 옅은 빨강. 어느 값이 어긋났는지는 셀 색이 따로 말한다.
              '확인불가/키중복' 은 '다르다' 가 아니라 '모른다' 라 호박색으로 갈라 둔다 —
              못 맞춰 본 것을 틀린 것으로 세면 진짜 불일치가 묻힌다. -->
-        <Style x:Key="MatchRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+        <Style x:Key="MatchRow" TargetType="DataGridRow" BasedOn="{StaticResource GridRowStyle}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding [판정]}" Value="불일치">
-                    <Setter Property="Background" Value="#2B1D1D"/>
+                    <Setter Property="Background" Value="{DynamicResource W2.StateFill.2B1D1D}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding [판정]}" Value="소스에만">
-                    <Setter Property="Background" Value="#2B1D1D"/>
+                    <Setter Property="Background" Value="{DynamicResource W2.StateFill.2B1D1D}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding [판정]}" Value="타겟에만">
-                    <Setter Property="Background" Value="#2B1D1D"/>
+                    <Setter Property="Background" Value="{DynamicResource W2.StateFill.2B1D1D}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding [판정]}" Value="확인불가">
-                    <Setter Property="Background" Value="#2A261B"/>
+                    <Setter Property="Background" Value="{DynamicResource W2.StateFill.2A261B}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding [판정]}" Value="키중복">
-                    <Setter Property="Background" Value="#2A261B"/>
+                    <Setter Property="Background" Value="{DynamicResource W2.StateFill.2A261B}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -77,25 +79,23 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#3a6090"/>
-                    <Setter Property="Foreground" Value="White"/>
-                    <Setter Property="TextElement.Foreground" Value="White"/>
+                    <Setter Property="Background" Value="{DynamicResource DataGridFocusMainBG_Select}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource DataGridFocusMainFont_Select}"/>
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource DataGridFocusMainFont_Select}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
-        <!-- [찾기:미리보기] 행 아래 인라인 전시 -->
+        <!-- [찾기:미리보기] 행 아래 인라인 전시 — 그램을 담는 칸 = GramBG(§2.2) -->
         <DataTemplate x:Key="PreviewPanelTpl">
             <StackPanel Margin="0,0,16,10" MaxWidth="660">
-                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#ccccdd" FontSize="11"/>
-                <TextBlock Text="{Binding Caption}" Foreground="#9999b0" FontSize="10"
-                           TextWrapping="Wrap" Margin="0,1,0,3"/>
-                <TextBlock Text="{Binding Error}" Foreground="#ff9a8a" FontSize="10"
-                           TextWrapping="Wrap" Margin="0,0,0,3"
+                <TextBlock Text="{Binding Title}" Style="{StaticResource Label_12_Regular}" FontWeight="Medium"/>
+                <TextBlock Text="{Binding Caption}" Style="{StaticResource Text.Help}" FontSize="11" Margin="0,2,0,4"/>
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource W2.StatusRedOrangeText.FF7B7B}" FontSize="11"
+                           TextWrapping="Wrap" Margin="0,0,0,4"
                            Visibility="{Binding ErrorVisibility}"/>
                 <!-- 눈금은 읽으라고 그린 것이라 축소하지 않는다(Stretch=None). 넘치면 가로로 민다. -->
-                <Border Background="#14141a" BorderBrush="#2a2a36" BorderThickness="1"
-                        Visibility="{Binding ImageVisibility}" HorizontalAlignment="Left">
+                <Border Background="{DynamicResource GramBG}" Visibility="{Binding ImageVisibility}" HorizontalAlignment="Left">
                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                                   MaxWidth="640" MaxHeight="330">
                         <Image Source="{Binding Image}" Stretch="None"
@@ -105,46 +105,62 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- 클릭한 행에 파란 테두리. 셀 포커싱(매핑 동기화)은 그대로 두고 '행 표시' 만 얹는다. -->
-        <Style x:Key="PickRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+        <!-- 클릭한 행 표시 — 강조색 테두리(선택·활성 표시에만 쓰는 #3E77C5, §2.1) + 포커스 밖 선택 면. 셀 포커싱(매핑 동기화)은 그대로 -->
+        <Style x:Key="PickRow" TargetType="DataGridRow" BasedOn="{StaticResource GridRowStyle}">
             <Setter Property="BorderThickness" Value="0"/>
             <Style.Triggers>
                 <Trigger Property="DetailsVisibility" Value="Visible">
-                    <Setter Property="BorderBrush" Value="#4A9EFF"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource BrushButtonSecondaryBGNormal}"/>
                     <Setter Property="BorderThickness" Value="2"/>
-                    <Setter Property="Background" Value="#1B2740"/>
+                    <Setter Property="Background" Value="{DynamicResource DataGridFocusSubBG_Select}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
-        <!-- 좌측 세로 탭용 TabItem 스타일. 앱 기본 템플릿은 상단 탭 전용(하단 테두리 없음)이라 따로 정의한다. -->
+        <!-- 왼쪽 세로 목록 항목 — 표의 선택 모양(평상 투명 · 올림 포커스 밖 선택 면 · 선택 #3D5F8E) -->
         <Style x:Key="SideTab" TargetType="TabItem">
-            <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource DataGridColumnOddFont_Normal}"/>
+            <Setter Property="FontFamily" Value="{DynamicResource FontFamily_Default}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Border"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1"
-                                Padding="10,6"
-                                Margin="0,0,4,2">
-                            <ContentPresenter ContentSource="Header"
-                                              HorizontalAlignment="Left"
-                                              VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        <Border x:Name="Bd" Background="Transparent" Padding="10,8"
+                                BorderBrush="{DynamicResource BrushRegionRule}" BorderThickness="0,0,0,1">
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="#3a4a70"/>
-                                <Setter Property="Foreground" Value="White"/>
-                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="#3a3a55"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DataGridFocusSubBG_Select}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DataGridFocusMainBG_Select}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource DataGridFocusMainFont_Select}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 왼쪽 목록 + 오른쪽 내용. 목록 ↔ 상세 가로 4(§2.4) -->
+        <Style x:Key="SideTabControl" TargetType="TabControl">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" MaxWidth="320"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource Region.Box}" Margin="4,4,0,4">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel IsItemsHost="True"/>
+                                </ScrollViewer>
+                            </Border>
+                            <ContentPresenter Grid.Column="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="4,0,0,0"/>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -154,32 +170,39 @@
         <Style x:Key="SyncCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#3a6090"/>
-                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="Background" Value="{DynamicResource DataGridFocusMainBG_Select}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource DataGridFocusMainFont_Select}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
+
+        <!-- 대조 표 위 머리 줄 글자 -->
+        <Style x:Key="PaneHead" TargetType="TextBlock" BasedOn="{StaticResource Label_14_Medium}">
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
     </Window.Resources>
 
-    <Grid Margin="12">
+    <Grid Margin="16,14,16,0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,10">
+        <Grid Grid.Row="0" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0">
-                <TextBlock Text="✅ 실제 이관(커밋) 완료 — 소스 ↔ 타겟 레코드 대조" FontSize="16" FontWeight="Bold"/>
-                <TextBlock Text="{Binding HeaderTotals}" Foreground="{StaticResource BrushTextHelp}" FontSize="12" Margin="0,4,0,0"/>
+                <TextBlock Text="실제 이관(커밋) 완료 — 소스 ↔ 타겟 레코드 대조" Style="{StaticResource Label_16_Medium}"
+                           Foreground="{DynamicResource DialogTitleForeground}"/>
+                <TextBlock Text="{Binding HeaderTotals}" Style="{StaticResource Text.Help}" Margin="0,4,0,0"/>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="표시 행수" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12"/>
-                <ComboBox Width="70" SelectedIndex="{Binding RowLimitIndex}">
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <TextBlock Text="표시 행수" Style="{StaticResource Text.Key}" Margin="0,0,8,0"/>
+                <ComboBox Width="90" SelectedIndex="{Binding RowLimitIndex}">
                     <ComboBoxItem Content="50"/>
                     <ComboBoxItem Content="100"/>
                     <ComboBoxItem Content="300"/>
@@ -188,40 +211,36 @@
             </StackPanel>
         </Grid>
 
-        <TabControl Grid.Row="1" Background="{StaticResource BgBrush}"
-                    BorderBrush="{StaticResource BorderBrush}">
+        <TabControl Grid.Row="1" ItemContainerStyle="{StaticResource TabItem.D2.OnPopup}">
 
             <!-- ① 전체 요약 — 어떤 테이블이 몇 건씩 어떻게 옮겨졌는지 한 눈에 -->
-            <TabItem Header="📊 전체 요약">
-                <Grid Margin="10">
+            <TabItem Header="전체 요약">
+                <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Border Grid.Row="0" Background="{StaticResource PanelBrush}"
-                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                            Padding="10,8" CornerRadius="3" Margin="0,0,0,8">
-                        <StackPanel>
-                            <TextBlock Text="{Binding OverviewTotals}" FontSize="13" FontWeight="Bold" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding OverviewCheck}" Foreground="{StaticResource BrushTextPrimary}" FontSize="12"
-                                       Margin="0,4,0,0" TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </Border>
+                    <StackPanel Grid.Row="0" Margin="15,12,15,10">
+                        <TextBlock Text="{Binding OverviewTotals}" Style="{StaticResource Label_14_Medium}"
+                                   Foreground="{DynamicResource DialogTitleForeground}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding OverviewCheck}" Style="{StaticResource Label_12_Regular}"
+                                   Margin="0,4,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
 
-                    <DataGrid Grid.Row="1" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Overview}">
+                    <DataGrid Grid.Row="1" Margin="5,0,5,0" Style="{StaticResource DetailGrid}" ItemsSource="{Binding Overview}">
                         <DataGrid.RowStyle>
-                            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                            <Style TargetType="DataGridRow" BasedOn="{StaticResource GridRowStyle}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding StateKey}" Value="Error">
-                                        <Setter Property="Foreground" Value="#ff6666"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource W2.StatusRedOrangeText.FF7B7B}"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding StateKey}" Value="Mismatch">
-                                        <Setter Property="Foreground" Value="#ffaa44"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource W2.StatusOrangeText.FF9900}"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding StateKey}" Value="Blocked">
-                                        <Setter Property="Foreground" Value="#ff8888"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource W2.StatusRedOrangeText.FF7B7B}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -241,33 +260,34 @@
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Content="🔄 타겟 행수 새로고침" Command="{Binding RefreshOverviewCommand}" Padding="10,5"/>
-                        <Button Content="💾 CSV 내보내기" Command="{Binding ExportOverviewCommand}" Margin="6,0,0,0" Padding="10,5"/>
-                        <TextBlock x:Name="OverviewHint" Foreground="#8888a0" FontSize="11"
-                                   VerticalAlignment="Center" Margin="12,0,0,0"
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="15,10,15,12">
+                        <Button Content="🔄 타겟 행수 새로고침" Command="{Binding RefreshOverviewCommand}"/>
+                        <Button Content="💾 CSV 내보내기" Command="{Binding ExportOverviewCommand}" Margin="8,0,0,0"/>
+                        <TextBlock x:Name="OverviewHint" Style="{StaticResource Text.Help}"
+                                   VerticalAlignment="Center" Margin="16,0,0,0"
                                    Text="검산: 소스 = 적재 + 재사용 + 건너뜀. 불일치·오류 행은 색으로 표시됩니다."/>
                     </StackPanel>
                 </Grid>
             </TabItem>
 
             <!-- ② 테이블별 소스↔타겟 레코드 대조 -->
-            <TabItem Header="🔍 테이블별 대조">
+            <TabItem Header="테이블별 대조">
         <TabControl x:Name="Tabs"
                     TabStripPlacement="Left"
                     ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
-                    Background="{StaticResource BgBrush}"
-                    BorderBrush="{StaticResource BorderBrush}"
+                    Style="{StaticResource SideTabControl}"
                     ItemContainerStyle="{StaticResource SideTab}">
 
-            <!-- 탭 머리: 상태 아이콘 + 소스 테이블 / → 타겟 테이블 (두 줄) -->
+            <!-- 목록 항목: 상태 아이콘 + 소스 테이블 / → 타겟 테이블 (두 줄) -->
             <TabControl.ItemTemplate>
                 <DataTemplate>
                     <StackPanel Orientation="Horizontal" ToolTip="{Binding Header}">
-                        <TextBlock Text="{Binding StatusIcon}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding StatusIcon}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
                         <StackPanel>
-                            <TextBlock Text="{Binding Result.Source}" FontSize="12" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding TargetLabel}" FontSize="10" Foreground="#8888a0"/>
+                            <TextBlock Text="{Binding Result.Source}" FontSize="13" FontWeight="Medium"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/>
+                            <TextBlock Text="{Binding TargetLabel}" FontSize="11" Foreground="{DynamicResource W2.TextSub.A0A0A0}"/>
                         </StackPanel>
                     </StackPanel>
                 </DataTemplate>
@@ -276,7 +296,7 @@
             <!-- 탭 내용: 건수 요약 + 좌(소스 레코드) ↔ 우(이관 완료 레코드) 대조 + 오류 표본 -->
             <TabControl.ContentTemplate>
                 <DataTemplate>
-                    <Grid Margin="10">
+                    <Grid Margin="8,8,4,4">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
@@ -284,23 +304,17 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <Border Grid.Row="0" Background="{StaticResource PanelBrush}"
-                                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                                Padding="10,8" CornerRadius="3">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Header}" FontSize="14" FontWeight="Bold"/>
-                                <TextBlock Text="{Binding StatsText}" Foreground="{StaticResource BrushTextPrimary}" FontSize="12"
-                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Border>
+                        <StackPanel Grid.Row="0">
+                            <TextBlock Text="{Binding Header}" Style="{StaticResource Label_14_Medium}" Foreground="{DynamicResource DialogTitleForeground}"/>
+                            <TextBlock Text="{Binding StatsText}" Style="{StaticResource Label_12_Regular}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
 
-                        <TextBlock Grid.Row="1" Text="{Binding MappingSummary}"
-                                   Foreground="{StaticResource BrushTextHelp}" FontSize="11" Margin="2,8,0,6" TextWrapping="Wrap"/>
+                        <TextBlock Grid.Row="1" Text="{Binding MappingSummary}" Style="{StaticResource Text.Help}" Margin="0,8,0,8"/>
 
                         <Grid Grid.Row="2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="4"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
 
@@ -310,13 +324,12 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
-                                <DockPanel Grid.Row="0" Margin="2,0,0,4" LastChildFill="False">
-                                    <TextBlock DockPanel.Dock="Left" FontSize="12" FontWeight="SemiBold"
-                                               VerticalAlignment="Center">
-                                        <Run Text="📤 소스 — "/><Run Text="{Binding Result.Source, Mode=OneWay}" Foreground="#ffcc88"/>
+                                <DockPanel Grid.Row="0" Margin="0,0,0,6" LastChildFill="False">
+                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Label_14_Medium}">
+                                        <Run Text="소스 — "/><Run Text="{Binding Result.Source, Mode=OneWay}" Foreground="{DynamicResource W2.StatusOrangeText.FF9900}"/>
                                     </TextBlock>
                                     <Button DockPanel.Dock="Right" Content="🖼 선택 레코드 미리보기"
-                                            Click="OnPreviewSelected" Padding="10,2" FontSize="11"
+                                            Click="OnPreviewSelected"
                                             ToolTip="선택한 행의 국기·영상·그램을 소스/타겟 양쪽 규약으로 그려 봅니다.&#10;행을 클릭하면 표 안에서 바로 펼쳐집니다."/>
                                 </DockPanel>
                                 <DataGrid Grid.Row="1" x:Name="SrcGrid"
@@ -336,8 +349,8 @@
                                           SelectedCellsChanged="OnCellsChanged">
                                     <DataGrid.RowDetailsTemplate>
                                         <DataTemplate>
-                                            <Border Background="#101018" BorderBrush="#4A9EFF"
-                                                    BorderThickness="0,0,0,2" Padding="10,8">
+                                            <Border Background="{DynamicResource GramBG}" BorderBrush="{DynamicResource BrushButtonSecondaryBGNormal}"
+                                                    BorderThickness="0,0,0,2" Padding="12,8">
                                                 <ItemsControl ItemsSource="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=DataContext.SrcPreview}"
                                                               ItemTemplate="{StaticResource PreviewPanelTpl}">
                                                     <ItemsControl.ItemsPanel>
@@ -350,8 +363,7 @@
                                 </DataGrid>
                             </Grid>
 
-                            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch"
-                                          Background="{StaticResource BorderBrush}"/>
+                            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"/>
 
                             <!-- 우: 이관 완료된 타겟 테이블 레코드 -->
                             <Grid Grid.Column="2">
@@ -359,8 +371,8 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
-                                <TextBlock Grid.Row="0" FontSize="12" FontWeight="SemiBold" Margin="6,0,0,4">
-                                    <Run Text="📥 타겟(이관 완료) — "/><Run Text="{Binding Result.Target, Mode=OneWay}" Foreground="#88ccff"/>
+                                <TextBlock Grid.Row="0" Style="{StaticResource PaneHead}" Margin="0,7,0,6">
+                                    <Run Text="타겟(이관 완료) — "/><Run Text="{Binding Result.Target, Mode=OneWay}" Foreground="{DynamicResource SkyBlueFont}"/>
                                 </TextBlock>
                                 <DataGrid Grid.Row="1" x:Name="TgtGrid"
                                           MouseMove="OnGridHoverMove"
@@ -376,12 +388,11 @@
                                           AutoGenerateColumns="True"
                                           CanUserSortColumns="False"
                                           SelectionUnit="Cell" SelectionMode="Single"
-                                          SelectedCellsChanged="OnCellsChanged"
-                                          Margin="6,0,0,0">
+                                          SelectedCellsChanged="OnCellsChanged">
                                     <DataGrid.RowDetailsTemplate>
                                         <DataTemplate>
-                                            <Border Background="#101018" BorderBrush="#4A9EFF"
-                                                    BorderThickness="0,0,0,2" Padding="10,8">
+                                            <Border Background="{DynamicResource GramBG}" BorderBrush="{DynamicResource BrushButtonSecondaryBGNormal}"
+                                                    BorderThickness="0,0,0,2" Padding="12,8">
                                                 <ItemsControl ItemsSource="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=DataContext.TgtPreview}"
                                                               ItemTemplate="{StaticResource PreviewPanelTpl}">
                                                     <ItemsControl.ItemsPanel>
@@ -395,8 +406,9 @@
                             </Grid>
                         </Grid>
 
-                        <Border Grid.Row="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                                Background="#2a2030" Padding="8" Margin="0,8,0,0">
+                        <!-- 오류 표본 — 팝업 오류 색 띠 -->
+                        <Border Grid.Row="3" Background="{DynamicResource BrushPopupErrorBackground}" CornerRadius="4"
+                                Padding="12,8" Margin="0,8,0,0">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Style.Triggers>
@@ -407,12 +419,12 @@
                                 </Style>
                             </Border.Style>
                             <StackPanel>
-                                <TextBlock Text="⚠ 오류 표본" Foreground="{StaticResource ErrBrush}"
-                                           FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                <TextBlock Text="오류 표본" Style="{StaticResource Label_14_Medium}"
+                                           Foreground="{DynamicResource BrushPopupErrorForeground}" Margin="0,0,0,4"/>
                                 <TextBox Text="{Binding ErrorsText, Mode=OneWay}" IsReadOnly="True"
-                                         MaxHeight="100" TextWrapping="Wrap"
+                                         MaxHeight="100" TextWrapping="Wrap" Padding="0"
                                          VerticalScrollBarVisibility="Auto" BorderThickness="0"
-                                         Background="Transparent"/>
+                                         Background="Transparent" Foreground="{DynamicResource DialogTitleForeground}"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -422,41 +434,39 @@
             </TabItem>
 
             <!-- ③ 레코드 매칭 — 짝지어진 레코드를 한 줄에 하나씩, 핵심 필드까지 대조 -->
-            <TabItem Header="🔗 레코드 매칭">
-                <Grid Margin="10">
+            <TabItem Header="레코드 매칭">
+                <Grid Margin="5,0,5,5">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="테이블" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <WrapPanel Orientation="Horizontal" Margin="10,12,10,8">
+                        <TextBlock Text="테이블" Style="{StaticResource Text.Key}" Margin="0,0,8,0"/>
                         <ComboBox Width="300" ItemsSource="{Binding MatchTables}" SelectedItem="{Binding SelectedMatchTable}"
                                   DisplayMemberPath="Header"/>
-                        <TextBlock Text="짝 기준" VerticalAlignment="Center" Margin="16,0,6,0"/>
-                        <ComboBox Width="190"
+                        <TextBlock Text="짝 기준" Style="{StaticResource Text.Key}" Margin="16,0,8,0"/>
+                        <ComboBox Width="200"
                                   SelectedIndex="{Binding MatchModeIndex}"
                                   ToolTip="이번 실행 기록: 이관기가 남긴 (소스 PK → 타겟 RECORD_ID) 짝 — 추정 없음.&#10;DB 간 데이터 비교: 파일명 등 자연키 값으로 맞춤 — 예전에 이관한 DB 를 사후 검증할 때.">
                             <ComboBoxItem Content="이번 실행 기록 (정확)"/>
                             <ComboBoxItem Content="DB 간 데이터 비교"/>
                         </ComboBox>
-                        <TextBlock Text="보기" VerticalAlignment="Center" Margin="16,0,6,0"/>
+                        <TextBlock Text="보기" Style="{StaticResource Text.Key}" Margin="16,0,8,0"/>
                         <ComboBox Width="130"
                                   SelectedIndex="{Binding MatchFilterIndex}">
                             <ComboBoxItem Content="전체"/>
                             <ComboBoxItem Content="문제만"/>
                             <ComboBoxItem Content="일치만"/>
                         </ComboBox>
-                        <Button Content="↻ 다시 대조" Command="{Binding ReloadMatchCommand}" Margin="16,0,0,0" Padding="10,3"/>
-                        <Button Content="TSV 저장" Command="{Binding ExportMatchCommand}" Margin="6,0,0,0" Padding="10,3"/>
-                        <Button Content="🖼 선택 레코드 미리보기" Click="OnPreviewSelectedMatch"
-                                Margin="16,0,0,0" Padding="10,3"
+                        <Button Content="↻ 다시 대조" Command="{Binding ReloadMatchCommand}" Margin="16,0,0,0"/>
+                        <Button Content="TSV 저장" Command="{Binding ExportMatchCommand}" Margin="8,0,0,0"/>
+                        <Button Content="🖼 선택 레코드 미리보기" Click="OnPreviewSelectedMatch" Margin="16,0,0,0"
                                 ToolTip="선택한 행의 국기·영상·그램을 소스/타겟 양쪽 규약으로 그려 봅니다."/>
-                    </StackPanel>
+                    </WrapPanel>
 
-                    <TextBlock Grid.Row="1" Text="{Binding MatchSummary}" Margin="0,0,0,8"
-                               Foreground="#8888a0" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Row="1" Text="{Binding MatchSummary}" Style="{StaticResource Text.Help}" Margin="10,0,10,8"/>
 
                     <!-- [찾기:레코드매칭] 테이블별 대조와 같은 방식 — 좌(소스) ↔ 우(타겟).
                          한 표에 (소스)/(타겟) 열을 번갈아 두면 눈이 가로로 왕복해야 해서
@@ -465,7 +475,7 @@
                     <Grid Grid.Row="2">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="6"/>
+                            <ColumnDefinition Width="4"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
@@ -474,11 +484,11 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Text="{Binding MatchSrcHead}" Margin="2,0,0,4"
-                                       FontSize="12" FontWeight="SemiBold" Foreground="#ffcc88"/>
+                            <TextBlock Grid.Row="0" Text="{Binding MatchSrcHead}" Style="{StaticResource PaneHead}"
+                                       Foreground="{DynamicResource W2.StatusOrangeText.FF9900}"/>
                             <DataGrid Grid.Row="1" x:Name="MatchGrid" ItemsSource="{Binding MatchView}"
-                                          MouseMove="OnGridHoverMove"
-                                          MouseLeave="OnGridHoverLeave"
+                                      MouseMove="OnGridHoverMove"
+                                      MouseLeave="OnGridHoverLeave"
                                       PreviewMouseDoubleClick="OnMatchRowActivated"
                                       ScrollViewer.ScrollChanged="OnMatchScroll"
                                       SelectedCellsChanged="OnMatchCellsChanged"
@@ -488,23 +498,21 @@
                                       CanUserSortColumns="False"
                                       SelectionUnit="Cell" SelectionMode="Single"
                                       RowStyle="{StaticResource MatchRow}"
-                                      CellStyle="{StaticResource MismatchCell}"
-                                      HeadersVisibility="Column"/>
+                                      CellStyle="{StaticResource MismatchCell}"/>
                         </Grid>
 
-                        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch"
-                                      Background="{StaticResource BorderBrush}"/>
+                        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"/>
 
-                        <Grid Grid.Column="2" Margin="6,0,0,0">
+                        <Grid Grid.Column="2">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Text="{Binding MatchTgtHead}" Margin="2,0,0,4"
-                                       FontSize="12" FontWeight="SemiBold" Foreground="#88ccff"/>
+                            <TextBlock Grid.Row="0" Text="{Binding MatchTgtHead}" Style="{StaticResource PaneHead}"
+                                       Foreground="{DynamicResource SkyBlueFont}"/>
                             <DataGrid Grid.Row="1" x:Name="MatchTgtGrid" ItemsSource="{Binding MatchView}"
-                                          MouseMove="OnGridHoverMove"
-                                          MouseLeave="OnGridHoverLeave"
+                                      MouseMove="OnGridHoverMove"
+                                      MouseLeave="OnGridHoverLeave"
                                       PreviewMouseDoubleClick="OnMatchRowActivated"
                                       ScrollViewer.ScrollChanged="OnMatchScroll"
                                       SelectedCellsChanged="OnMatchCellsChanged"
@@ -514,19 +522,18 @@
                                       CanUserSortColumns="False"
                                       SelectionUnit="Cell" SelectionMode="Single"
                                       RowStyle="{StaticResource MatchRow}"
-                                      CellStyle="{StaticResource MismatchCell}"
-                                      HeadersVisibility="Column"/>
+                                      CellStyle="{StaticResource MismatchCell}"/>
                         </Grid>
                     </Grid>
                 </Grid>
             </TabItem>
         </TabControl>
 
-        <Grid Grid.Row="2" Margin="0,10,0,0">
-            <TextBlock HorizontalAlignment="Left" VerticalAlignment="Center"
-                       Foreground="#8888a0" FontSize="11"
-                       Text="셀을 클릭하면 상대편의 매핑 셀이 함께 선택되고, 마우스를 올리면 양쪽이 같이 강조됩니다. 행을 클릭하면 그 행 아래에 국기·영상·그램이 소스/타겟 양쪽 규약으로 펼쳐집니다(더블클릭하면 큰 창)."/>
-            <Button Content="닫기" Command="{Binding CloseCommand}" Width="100" HorizontalAlignment="Right"/>
-        </Grid>
+        <TextBlock Grid.Row="2" Style="{StaticResource Text.Help}" Margin="0,8,0,0"
+                   Text="셀을 클릭하면 상대편의 매핑 셀이 함께 선택되고, 마우스를 올리면 양쪽이 같이 강조됩니다. 행을 클릭하면 그 행 아래에 국기·영상·그램이 소스/타겟 양쪽 규약으로 펼쳐집니다(더블클릭하면 큰 창)."/>
+
+        <StackPanel Grid.Row="3" Style="{StaticResource Popup.Footer}">
+            <Button Style="{StaticResource Btn.Pop.Sec}" Content="닫기" Command="{Binding CloseCommand}"/>
+        </StackPanel>
     </Grid>
 </Window>

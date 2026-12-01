@@ -4,107 +4,200 @@
 
     <!--
       ════════════════════════════════════════════════════════════════════════
-       [가이드:디자인] [GUIDE:DESIGN-TOKENS] [찾기:색토큰] [찾기:NAIMS2디자인]
-       NAIMS2 디자인 시스템 색·타이포 토큰 (다크 테마 확정본).
+       [가이드:디자인] [찾기:색토큰] [찾기:NAIMS2디자인]
+       NAIMS2 디자인 표준 — 다크 단일 테마의 역할 색.
 
-       원본 : F:\JKYi\2024\4_NAIMS\NAIMS-II\ComponentKit\Resources\Colors.xaml
-              (aeon) NAIMS UX 디자인 가이드 UI v1.3 / Figma 최종UI
-       이식 : 원본은 _Light/_Dark 접미사로 양 테마를 함께 두지만, 이 도구는 다크 전용이라
-              다크 값만 확정해 옮겼다. 값은 원본과 1:1 동일하다(임의 조정 금지).
-       ════════════════════════════════════════════════════════════════════════
+       정본 : 260128_svn/docs/standards/UI_COMPONENT_DESIGN_STANDARD.md (2026-11-30 판)
+       값   : 260128_svn/AIATUSW/Resources/Themes/style.dark.xaml + Colors.xaml 을
+              StaticResource 사슬까지 풀어 잰 다크 값(2026-11-30, theme_keys.py 와 같은 방법).
+              키 이름은 AIATUSW 와 같게 둔다 — 표준 문서의 표를 그대로 찾아 쓸 수 있게.
+       이 도구는 다크만 쓴다. 라이트 테마·전환 기구는 두지 않는다(사용자 지시 2026-11-30).
+       화면 XAML 은 색 hex 를 쓰지 않고 여기 키만 쓴다.
+      ════════════════════════════════════════════════════════════════════════
     -->
 
-    <!-- ── Grayscale ── -->
-    <Color x:Key="Gray100">#F5F5F5</Color>
-    <Color x:Key="Gray200">#EEEEEE</Color>
-    <Color x:Key="Gray300">#E0E0E0</Color>
-    <Color x:Key="Gray400">#BDBDBD</Color>
-    <Color x:Key="Gray500">#9E9E9E</Color>
-    <Color x:Key="Gray600">#757575</Color>
-    <Color x:Key="Gray700">#616161</Color>
-    <Color x:Key="Gray800">#424242</Color>
-    <Color x:Key="Gray850">#3C3C3C</Color>
-    <Color x:Key="Gray900">#373737</Color>
+    <!-- ══ 바탕 층위 (표준 §2.2 · §2.4) ═══════════════════════════════════ -->
+    <SolidColorBrush x:Key="BrushMainViewBackground"             Color="#242424"/>  <!-- 창 맨 아래 바탕(화면 루트가 덮는다) -->
+    <SolidColorBrush x:Key="BrushTabMainBackgroundDefaultNormal" Color="#383838"/>  <!-- 화면 루트 바탕 · GNB 선택 탭 면 -->
+    <SolidColorBrush x:Key="BrushMainFrameBackgroundNormal"      Color="#383838"/>  <!-- 틀(Region.Frame) 바탕 -->
+    <SolidColorBrush x:Key="BrushMainFrameStrokeNormal"          Color="#2E2E2E"/>  <!-- 틀 테두리 -->
+    <SolidColorBrush x:Key="BrushSubBackgroundNormal"            Color="#3C3C3C"/>  <!-- 상자(Region.Box) 바탕 -->
+    <SolidColorBrush x:Key="BrushSubFrameStrokeNormal"           Color="#333333"/>  <!-- 상자 테두리 -->
+    <SolidColorBrush x:Key="BrushPopupBodyBackground"            Color="#383838"/>
+    <SolidColorBrush x:Key="BrushPopupOuterBorder"               Color="#767676"/>
+    <SolidColorBrush x:Key="BrushPopupAccent"                    Color="#3E77C5"/>
+    <SolidColorBrush x:Key="BrushPopupSectionHeaderBg"           Color="#2F2F2F"/>
+    <SolidColorBrush x:Key="BrushPopupErrorBackground"           Color="#6A2C2C"/>
+    <SolidColorBrush x:Key="BrushPopupErrorForeground"           Color="#FF8A80"/>
+    <SolidColorBrush x:Key="DialogContainerBG"                   Color="#333333"/>
+    <SolidColorBrush x:Key="DialogContainerBorder"               Color="#505050"/>
+    <SolidColorBrush x:Key="W2.Content.000000"                   Color="#000000"/>  <!-- 그램·영상을 담는 칸 -->
+    <SolidColorBrush x:Key="GramBG"                              Color="#1D1D1D"/>
+    <SolidColorBrush x:Key="GramFont"                            Color="#929292"/>
 
-    <!-- ── Surface (배경) ── -->
-    <Color x:Key="BGBase">#333333</Color>
-    <Color x:Key="BGBase2">#3C3C3C</Color>
-    <Color x:Key="BGSubtle">#373737</Color>
-    <Color x:Key="BGSubtle2">#383838</Color>
-    <Color x:Key="BGDeep">#2C2C2C</Color>
-    <Color x:Key="BGFocusMain">#3D5F8E</Color>
-    <Color x:Key="BGFocusSub">#3C4857</Color>
-    <Color x:Key="BGHoverWhite20">#33FFFFFF</Color>
+    <!-- 구획선 · 가는 선 (§2.4) -->
+    <SolidColorBrush x:Key="BrushRegionDivider" Color="#535353"/>  <!-- 영역·묶음 경계, 제목 밑줄, 세로 구분 -->
+    <SolidColorBrush x:Key="BrushRegionRule"    Color="#464646"/>  <!-- 목록 행·항목 사이 -->
 
-    <!-- ── Border / Divider ── -->
-    <Color x:Key="BorderDefault">#505050</Color>
-    <Color x:Key="BorderSubtle">#333333</Color>
-    <Color x:Key="BorderStrong">#464646</Color>
-    <Color x:Key="Divider">#464646</Color>
-    <Color x:Key="Divider2">#404040</Color>
+    <!-- ══ 글자 ═════════════════════════════════════════════════════════ -->
+    <SolidColorBrush x:Key="DialogTitleForeground"       Color="#FFFFFF"/>  <!-- 제목 -->
+    <SolidColorBrush x:Key="DialogMessageForeground"     Color="#D1D1D1"/>  <!-- 본문 -->
+    <SolidColorBrush x:Key="BrushButtonTitleFontNormal"  Color="#D1D1D1"/>  <!-- Label_* 글자 -->
+    <SolidColorBrush x:Key="BrushButtonTitleFontHover"   Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BrushButtonTitleFontDisabled" Color="#787878"/>
+    <SolidColorBrush x:Key="W2.TextBody.CACACA"          Color="#CACACA"/>  <!-- 입력·표 본문 -->
+    <SolidColorBrush x:Key="W2.TextSub.787878"           Color="#787878"/>  <!-- 흐린 글자(비활성 · 제외 행) -->
+    <!-- 도움말 · 보조 설명. §2.3 「어두운 회색」 갈래(#929292 · #888888 · #787878) 중 가장 밝은 값 —
+         12px 글자가 화면 바탕(#383838)에서 4.5:1 을 넘게(#787878 은 약 3.3:1). 이 도구의 선택이다(AIATUSW 에 같은 역할 키 없음). -->
+    <SolidColorBrush x:Key="W2.TextSub.929292"           Color="#929292"/>
+    <SolidColorBrush x:Key="W2.TextSub.A0A0A0"           Color="#A0A0A0"/>  <!-- 둘째 줄 글자(목록 항목의 부제) -->
+    <SolidColorBrush x:Key="SkyBlueFont"                 Color="#B4DCE9"/>  <!-- 항목명(하늘색 라벨) · 정보 글자 -->
+    <SolidColorBrush x:Key="ProgressRed"                 Color="#FF003D"/>  <!-- 오류 글자 -->
 
-    <!-- ── Text ── -->
-    <Color x:Key="TextPrimary">#CACACA</Color>
-    <Color x:Key="TextStrong">#FFFFFF</Color>
-    <Color x:Key="TextHelp">#787878</Color>
-    <Color x:Key="TextDisabled">#505050</Color>
-    <Color x:Key="TextInfo">#B4DCE9</Color>
-    <Color x:Key="TextHover">#D1D1D1</Color>
+    <!-- 상태·데이터 색 (§2.3 「상태·데이터 색」 — 다크는 원래 색) -->
+    <SolidColorBrush x:Key="W2.StatusTealText.3CCFB4"      Color="#3CCFB4"/>  <!-- 성공·일치 -->
+    <SolidColorBrush x:Key="W2.StatusOrangeText.FF9900"    Color="#FF9900"/>  <!-- 주의 -->
+    <SolidColorBrush x:Key="W2.StatusRedOrangeText.FF7B7B" Color="#FF7B7B"/>  <!-- 불일치·경고 -->
+    <SolidColorBrush x:Key="ProgressGreen"                 Color="#3EC543"/>
+    <!-- 결정 상태 행 채움(해결 창 — 덮어쓰기 · 새 값/대체 파일 · 버림). §2.3 「막대·배지 채움은 원래 색」 → 기존 화면 색 그대로 키로 -->
+    <SolidColorBrush x:Key="W2.StateFill.3E2B1D" Color="#3E2B1D"/>  <!-- 바꿈(덮어쓰기) -->
+    <SolidColorBrush x:Key="W2.StateFill.1F3326" Color="#1F3326"/>  <!-- 새 값 · 대체 파일 -->
+    <SolidColorBrush x:Key="W2.StateFill.3E2222" Color="#3E2222"/>  <!-- 버림 -->
+    <SolidColorBrush x:Key="W2.StateFill.2B1D1D" Color="#2B1D1D"/>  <!-- 이관 결과 매칭 — 불일치 · 한쪽에만 -->
+    <SolidColorBrush x:Key="W2.StateFill.2A261B" Color="#2A261B"/>  <!-- 이관 결과 매칭 — 확인불가 · 키중복 -->
+    <!-- 이관 결과 좌우 대조의 짝 강조(마우스를 올린 셀 · 행과 상대편 짝). 코드(MigrationResultWindow)가 이 키를 읽어 칠한다 -->
+    <SolidColorBrush x:Key="W2.PairHover.3F5F3F" Color="#3F5F3F"/>  <!-- 셀 -->
+    <SolidColorBrush x:Key="W2.PairHover.2C3A2C" Color="#2C3A2C"/>  <!-- 행 -->
 
-    <!-- ── Primary / Accent ── -->
-    <Color x:Key="PrimaryColor">#3E77C5</Color>
-    <Color x:Key="PrimaryHover">#3D5F8E</Color>
-    <Color x:Key="AccentRed">#FF7B7B</Color>
-    <Color x:Key="AccentGreen">#3CCFB4</Color>
-    <Color x:Key="AccentYellow">#FF9900</Color>
-    <Color x:Key="AccentBlue">#B4DCE9</Color>
+    <!-- ══ 버튼 (§4.1 — 일반은 한 벌) ═════════════════════════════════════ -->
+    <SolidColorBrush x:Key="BrushRoleBtnBG"             Color="#454545"/>
+    <SolidColorBrush x:Key="BrushRoleBtnBGHover"        Color="#525252"/>
+    <SolidColorBrush x:Key="BrushRoleBtnBGPress"        Color="#3A3A3A"/>
+    <SolidColorBrush x:Key="BrushRoleBtnBGDisabled"     Color="#303030"/>
+    <SolidColorBrush x:Key="BrushRoleBtnStroke"         Color="Transparent"/>
+    <SolidColorBrush x:Key="BrushRoleBtnStrokeHover"    Color="Transparent"/>
+    <SolidColorBrush x:Key="BrushRoleBtnStrokePress"    Color="Transparent"/>
+    <SolidColorBrush x:Key="BrushRoleBtnStrokeDisabled" Color="Transparent"/>
+    <SolidColorBrush x:Key="BrushRoleBtnFont"           Color="#D1D1D1"/>
+    <SolidColorBrush x:Key="BrushRoleBtnFontHover"      Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BrushRoleBtnFontPress"      Color="#D1D1D1"/>
+    <SolidColorBrush x:Key="BrushRoleBtnFontDisabled"   Color="#787878"/>
+    <SolidColorBrush x:Key="BrushRoleDangerBGHover"     Color="#C0392B"/>
+    <SolidColorBrush x:Key="BrushRoleDangerBGPress"     Color="#8E1F14"/>
 
-    <!-- ════════════════════════════════════════════════════════════
-         브러시 — NAIMS2 이름
-         ════════════════════════════════════════════════════════════ -->
-    <SolidColorBrush x:Key="BrushBGBase"      Color="{StaticResource BGBase}"/>
-    <SolidColorBrush x:Key="BrushBGBase2"     Color="{StaticResource BGBase2}"/>
-    <SolidColorBrush x:Key="BrushBGSubtle"    Color="{StaticResource BGSubtle}"/>
-    <SolidColorBrush x:Key="BrushBGDeep"      Color="{StaticResource BGDeep}"/>
-    <SolidColorBrush x:Key="BrushBGFocusMain" Color="{StaticResource BGFocusMain}"/>
-    <SolidColorBrush x:Key="BrushBGFocusSub"  Color="{StaticResource BGFocusSub}"/>
-    <SolidColorBrush x:Key="BrushHoverWhite"  Color="{StaticResource BGHoverWhite20}"/>
+    <!-- 파랑(진행 올림 · 검색 Main · 하단 다음 단계). 이름이 Secondary 인 것은 AIATUSW 관례다(§2.1 「이름 주의」). -->
+    <SolidColorBrush x:Key="BrushButtonSecondaryBGNormal"   Color="#3E77C5"/>
+    <SolidColorBrush x:Key="BrushButtonSecondaryBGHover"    Color="#3D5F8E"/>
+    <SolidColorBrush x:Key="BrushButtonSecondaryBGPress"    Color="#3D5F8E"/>
+    <SolidColorBrush x:Key="BrushButtonSecondaryFontNormal" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BrushButtonSecondaryFontHover"  Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BrushButtonSecondaryFontPress"  Color="#CCFFFFFF"/>
+    <SolidColorBrush x:Key="BrushButtonSecondaryStrokeHover" Color="#3E77C5"/>
+    <SolidColorBrush x:Key="BrushButtonFooterSecondaryBGNormal"     Color="#3E77C5"/>
+    <SolidColorBrush x:Key="BrushButtonFooterSecondaryBGHover"      Color="#3D5F8E"/>
+    <SolidColorBrush x:Key="BrushButtonFooterSecondaryBGPress"      Color="#3D5F8E"/>
+    <SolidColorBrush x:Key="BrushButtonFooterSecondaryFontNormal"   Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BrushButtonFooterSecondaryFontHover"    Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BrushButtonFooterSecondaryFontPress"    Color="#CCFFFFFF"/>
+    <SolidColorBrush x:Key="BrushButtonFooterSecondaryStrokeNormal" Color="Transparent"/>
+    <SolidColorBrush x:Key="BrushButtonFooterSecondaryStrokeHover"  Color="#3E77C5"/>
+    <SolidColorBrush x:Key="BrushButtonFooterSecondaryStrokePress"  Color="Transparent"/>
 
-    <SolidColorBrush x:Key="BrushBorderDefault" Color="{StaticResource BorderDefault}"/>
-    <SolidColorBrush x:Key="BrushBorderStrong"  Color="{StaticResource BorderStrong}"/>
-    <SolidColorBrush x:Key="BrushDivider"       Color="{StaticResource Divider}"/>
+    <!-- ══ 탭 (§3 — 모양은 탭 8안, 색은 깊이별 다크) ════════════════════════ -->
+    <!-- D1 GNB -->
+    <SolidColorBrush x:Key="BrushGNBTabBackgroundNormal" Color="#333333"/>
+    <SolidColorBrush x:Key="BrushGNBTabBackgroundHover"  Color="#3C3C3C"/>
+    <SolidColorBrush x:Key="BrushGNBTabFontNormal"       Color="#BDBDBD"/>
+    <SolidColorBrush x:Key="BrushGNBTabFontHover"        Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BrushGNBTabFontSelected"     Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BrushGNBTabFontDisabled"     Color="#505050"/>
+    <SolidColorBrush x:Key="BrushGNBTabStrokeSelected"   Color="#505050"/>  <!-- GNB 아래 전체 너비 1px 선 -->
+    <!-- D2 상위 -->
+    <SolidColorBrush x:Key="BrushTitleTabBGNormal"     Color="#3C3C3C"/>
+    <SolidColorBrush x:Key="BrushTitleTabBGHover"      Color="#3C3C3C"/>
+    <SolidColorBrush x:Key="BrushTitleTabBGSelect"     Color="#373737"/>
+    <SolidColorBrush x:Key="BrushTitleTabTextNormal"   Color="#BDBDBD"/>
+    <SolidColorBrush x:Key="BrushTitleTabTextHover"    Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BrushTitleTabTextSelect"   Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BrushTitleTabTextDisabled" Color="#505050"/>
+    <SolidColorBrush x:Key="BrushTitleTabStroke"       Color="#505050"/>
+    <!-- D3 하위 -->
+    <SolidColorBrush x:Key="BrushTabSubBackgroundDefaultNormal"  Color="#00FFFFFF"/>
+    <SolidColorBrush x:Key="BrushTabSubBackgroundDefaultHover"   Color="#0D000000"/>
+    <SolidColorBrush x:Key="BrushTabSubBackgroundSelectNormal"   Color="#00FFFFFF"/>
+    <SolidColorBrush x:Key="BrushTabSubStrokeDefaultNormal"      Color="#535353"/>
+    <SolidColorBrush x:Key="BrushTabSubStrokeSelectNormalBottom" Color="#B4DCE9"/>
+    <SolidColorBrush x:Key="BrushTabSubFontDefaultNormal"        Color="#BDBDBD"/>
+    <SolidColorBrush x:Key="BrushTabSubFontDefaultHover"         Color="#D1D1D1"/>
+    <SolidColorBrush x:Key="BrushTabSubFontSelectNormal"         Color="#B4DCE9"/>
+    <SolidColorBrush x:Key="BrushTabSubFontSelectDisabled"       Color="#505050"/>
+    <!-- 탭 영역 선 -->
+    <SolidColorBrush x:Key="BrushRoleTabLine" Color="#505050"/>
 
-    <SolidColorBrush x:Key="BrushTextPrimary"  Color="{StaticResource TextPrimary}"/>
-    <SolidColorBrush x:Key="BrushTextStrong"   Color="{StaticResource TextStrong}"/>
-    <SolidColorBrush x:Key="BrushTextHelp"     Color="{StaticResource TextHelp}"/>
-    <SolidColorBrush x:Key="BrushTextDisabled" Color="{StaticResource TextDisabled}"/>
-    <SolidColorBrush x:Key="BrushTextInfo"     Color="{StaticResource TextInfo}"/>
+    <!-- ══ 입력 ═════════════════════════════════════════════════════════ -->
+    <SolidColorBrush x:Key="TextBoxBorderBG_Normal"       Color="#303030"/>
+    <SolidColorBrush x:Key="TextBoxBorderBG_Hover"        Color="#3C3C3C"/>
+    <SolidColorBrush x:Key="TextBoxBorderBG_Typing"       Color="#333333"/>
+    <SolidColorBrush x:Key="TextBoxBorderBG_Disabled"     Color="#363636"/>
+    <SolidColorBrush x:Key="TextBoxBorderStroke_Normal"   Color="#484848"/>
+    <SolidColorBrush x:Key="TextBoxBorderStroke_Hover"    Color="#66FFFFFF"/>
+    <SolidColorBrush x:Key="TextBoxBorderStroke_Typing"   Color="#3E77C5"/>
+    <SolidColorBrush x:Key="TextBoxBorderStroke_Disabled" Color="#404040"/>
+    <SolidColorBrush x:Key="TextBoxBorderFont_Normal"     Color="#D1D1D1"/>
+    <SolidColorBrush x:Key="TextBoxBorderFont_Hover"      Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TextBoxBorderFont_Typing"     Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TextBoxBorderFont_Disabled"   Color="#B0B0B0"/>
 
-    <SolidColorBrush x:Key="BrushPrimary"      Color="{StaticResource PrimaryColor}"/>
-    <SolidColorBrush x:Key="BrushPrimaryHover" Color="{StaticResource PrimaryHover}"/>
-    <SolidColorBrush x:Key="BrushDanger"       Color="{StaticResource AccentRed}"/>
-    <SolidColorBrush x:Key="BrushSuccess"      Color="{StaticResource AccentGreen}"/>
-    <SolidColorBrush x:Key="BrushWarning"      Color="{StaticResource AccentYellow}"/>
-    <SolidColorBrush x:Key="BrushInfo"         Color="{StaticResource AccentBlue}"/>
+    <SolidColorBrush x:Key="BrushDropdownButtonBGNormal"       Color="#303030"/>
+    <SolidColorBrush x:Key="BrushDropdownButtonBGHover"        Color="#3E77C5"/>
+    <SolidColorBrush x:Key="BrushDropdownButtonBGSelect"       Color="#3E77C5"/>
+    <SolidColorBrush x:Key="BrushDropdownButtonBGDisabled"     Color="#3D3D3D"/>
+    <SolidColorBrush x:Key="BrushDropdownButtonStrokeNormal"   Color="#565656"/>
+    <SolidColorBrush x:Key="BrushDropdownButtonStrokeHover"    Color="#33FFFFFF"/>
+    <SolidColorBrush x:Key="BrushDropdownButtonFontNormal"     Color="#BDBDBD"/>
+    <SolidColorBrush x:Key="BrushDropdownButtonFontHover"      Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BrushDropdownButtonFontDisabled"   Color="#787878"/>
+    <SolidColorBrush x:Key="BrushDropdownListBGNormal"         Color="#383838"/>
+    <SolidColorBrush x:Key="BrushDropdownListStrokeNormal"     Color="#2E2E2E"/>
 
-    <!-- ════════════════════════════════════════════════════════════
-         기존 키 별칭 — 화면 XAML 을 고치지 않고 색만 NAIMS2 로 바뀌게 한다.
-         (BgBrush/PanelBrush/… 는 이 프로젝트 전 화면이 쓰는 이름이다)
-         ════════════════════════════════════════════════════════════ -->
-    <SolidColorBrush x:Key="BgBrush"     Color="{StaticResource BGBase}"/>
-    <SolidColorBrush x:Key="PanelBrush"  Color="{StaticResource BGSubtle}"/>
-    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderDefault}"/>
-    <SolidColorBrush x:Key="TextBrush"   Color="{StaticResource TextPrimary}"/>
-    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentBlue}"/>
-    <SolidColorBrush x:Key="OkBrush"     Color="{StaticResource AccentGreen}"/>
-    <SolidColorBrush x:Key="WarnBrush"   Color="{StaticResource AccentYellow}"/>
-    <SolidColorBrush x:Key="ErrBrush"    Color="{StaticResource AccentRed}"/>
+    <SolidColorBrush x:Key="CheckBoxBorder_Default_Normal"   Color="#929292"/>
+    <SolidColorBrush x:Key="CheckBoxBorder_Default_Hover"    Color="#3E77C5"/>
+    <SolidColorBrush x:Key="CheckBoxBorder_Default_Disabled" Color="#505050"/>
+    <SolidColorBrush x:Key="CheckBoxBG_Default_Hover"        Color="#333E77C5"/>
+    <SolidColorBrush x:Key="CheckBoxBG_Selected_Normal"      Color="#3E77C5"/>
+    <SolidColorBrush x:Key="CheckBoxBG_Selected_Disabled"    Color="#3D5F8E"/>
+    <SolidColorBrush x:Key="CheckBoxIcon_Selected_Normal"    Color="#FFFFFF"/>
 
-    <!-- ════════════════════════════════════════════════════════════
-         타이포그래피 — ComponentKit Typography.xaml 규격
-         Pretendard 미설치 환경을 대비해 한글 폴백을 함께 지정한다.
-         ════════════════════════════════════════════════════════════ -->
-    <FontFamily x:Key="FontFamily_Default">Pretendard, Malgun Gothic, Segoe UI</FontFamily>
+    <!-- ══ 스크롤 막대 ═══════════════════════════════════════════════════ -->
+    <SolidColorBrush x:Key="ScrollBarTrackBrush"      Color="#333333"/>
+    <SolidColorBrush x:Key="ScrollBarThumbBrush"      Color="#555555"/>
+    <SolidColorBrush x:Key="ScrollBarThumbHoverBrush" Color="#777777"/>
+    <SolidColorBrush x:Key="ScrollBarThumbDragBrush"  Color="#888888"/>
+
+    <!-- ══ 표 (§2.5 · §2.6) ═════════════════════════════════════════════ -->
+    <SolidColorBrush x:Key="DataGridDividerStroke_Normal"  Color="#464646"/>
+    <SolidColorBrush x:Key="DataGridBG_Normal"             Color="#3C3C3C"/>
+    <SolidColorBrush x:Key="DataGridHeaderBG_Normal"       Color="#3C3C3C"/>
+    <SolidColorBrush x:Key="DataGridHeaderFont_Normal"     Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="DataGridFont_Normal"           Color="#BDBDBD"/>
+    <SolidColorBrush x:Key="DataGridColumnOddBG_Normal"    Color="#373737"/>
+    <SolidColorBrush x:Key="DataGridColumnOddFont_Normal"  Color="#CACACA"/>
+    <SolidColorBrush x:Key="DataGridColumnEvenBG_Normal"   Color="#393939"/>
+    <SolidColorBrush x:Key="DataGridColumnEvenFont_Normal" Color="#CACACA"/>
+    <SolidColorBrush x:Key="DataGridFocusMainBG_Select"    Color="#3D5F8E"/>
+    <SolidColorBrush x:Key="DataGridFocusMainFont_Select"  Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="DataGridFocusSubBG_Select"     Color="#3C4857"/>
+    <SolidColorBrush x:Key="DataGridFocusSubFont_Select"   Color="#FFFFFF"/>
+    <sys:Double x:Key="DataGridHeaderCellHeight">20</sys:Double>
+    <Thickness x:Key="DataGridHeaderCellMargin">-1,6,0,6</Thickness>
+    <Thickness x:Key="DataGridHeaderCellMarginFlush">0,6,0,6</Thickness>
+
+    <!-- ══ 글꼴 (§6) ═════════════════════════════════════════════════════
+         Pretendard 를 앱 리소스로 넣어 쓴다(Themes/Fonts, PC 설치 불필요). 폴더 URI + 계열 이름 「Pretendard」 로
+         Regular · Medium 두 굵기가 한 계열로 묶인다 — FontWeight=Medium 이 합성이 아니라 실제 Medium 글꼴로 나온다.
+         Bold 는 없다(합성 굵힘이 된다) — 강조는 Medium. -->
+    <!-- 어셈블리 이름을 적은 pack URI — 다른 프로세스(시험·렌더 하네스)가 이 어셈블리를 올려도 같은 글꼴로 풀린다 -->
+    <FontFamily x:Key="FontFamily_Default">pack://application:,,,/RawCollectMigrator;component/Themes/Fonts/#Pretendard</FontFamily>
     <FontFamily x:Key="FontFamily_Mono">Consolas, D2Coding, Courier New</FontFamily>
 
     <sys:Double x:Key="FontSize_Title1">20</sys:Double>
@@ -115,34 +208,8 @@
     <sys:Double x:Key="FontSize_Body3">13</sys:Double>
     <sys:Double x:Key="FontSize_Caption1">12</sys:Double>
     <sys:Double x:Key="FontSize_Caption2">11</sys:Double>
-    <sys:Double x:Key="FontSize_Button">14</sys:Double>
 
-    <Style x:Key="TextTitle1" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource FontFamily_Default}"/>
-        <Setter Property="FontSize" Value="{StaticResource FontSize_Title1}"/>
-        <Setter Property="FontWeight" Value="Medium"/>
-        <Setter Property="Foreground" Value="{StaticResource BrushTextStrong}"/>
-    </Style>
-    <Style x:Key="TextTitle2" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource FontFamily_Default}"/>
-        <Setter Property="FontSize" Value="{StaticResource FontSize_Title2}"/>
-        <Setter Property="FontWeight" Value="Medium"/>
-        <Setter Property="Foreground" Value="{StaticResource BrushTextStrong}"/>
-    </Style>
-    <Style x:Key="TextTitle3" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource FontFamily_Default}"/>
-        <Setter Property="FontSize" Value="{StaticResource FontSize_Title3}"/>
-        <Setter Property="FontWeight" Value="Medium"/>
-        <Setter Property="Foreground" Value="{StaticResource BrushTextStrong}"/>
-    </Style>
-    <Style x:Key="TextBody" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource FontFamily_Default}"/>
-        <Setter Property="FontSize" Value="{StaticResource FontSize_Body3}"/>
-        <Setter Property="Foreground" Value="{StaticResource BrushTextPrimary}"/>
-    </Style>
-    <Style x:Key="TextCaption" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource FontFamily_Default}"/>
-        <Setter Property="FontSize" Value="{StaticResource FontSize_Caption2}"/>
-        <Setter Property="Foreground" Value="{StaticResource BrushTextHelp}"/>
-    </Style>
+    <!-- 라벨–값 줄 (§6.1) -->
+    <sys:Double x:Key="Form.Control.H">32</sys:Double>
+    <sys:Double x:Key="Form.Control.H.Compact">28</sys:Double>
 </ResourceDictionary>

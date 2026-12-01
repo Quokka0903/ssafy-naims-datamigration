@@ -65,11 +65,12 @@ public static partial class PreviewRenderer
 
             int totalW = AxLeft + plotWidth + AxRight, totalH = AxTop + plotHeight + AxBottom;
             var typeface = new Typeface("Segoe UI");
-            var tick = new Pen(new SolidColorBrush(Color.FromRgb(0x9a, 0x9a, 0xb0)), 1);
-            var axis = new Pen(new SolidColorBrush(Color.FromRgb(0xc8, 0xc8, 0xdc)), 1);
+            // 그램 바탕 · 축 글자 = NAIMS2 디자인 표준 다크 GramBG(#1D1D1D) · GramFont(#929292)
+            var tick = new Pen(new SolidColorBrush(Color.FromRgb(0x92, 0x92, 0x92)), 1);
+            var axis = new Pen(new SolidColorBrush(Color.FromRgb(0x92, 0x92, 0x92)), 1);
             tick.Freeze(); axis.Freeze();
-            var label = new SolidColorBrush(Color.FromRgb(0xc8, 0xc8, 0xdc)); label.Freeze();
-            var bg = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x1a)); bg.Freeze();
+            var label = new SolidColorBrush(Color.FromRgb(0x92, 0x92, 0x92)); label.Freeze();
+            var bg = new SolidColorBrush(Color.FromRgb(0x1d, 0x1d, 0x1d)); bg.Freeze();
 
             var dv = new DrawingVisual();
             RenderOptions.SetBitmapScalingMode(dv, BitmapScalingMode.NearestNeighbor);
@@ -196,11 +197,12 @@ public static partial class PreviewRenderer
         {
             int totalW = AxLeft + width + AxRight, totalH = AxTop + height + AxBottom;
             var typeface = new Typeface("Segoe UI");
-            var tick = new Pen(new SolidColorBrush(Color.FromRgb(0x9a, 0x9a, 0xb0)), 1);
-            var axis = new Pen(new SolidColorBrush(Color.FromRgb(0xc8, 0xc8, 0xdc)), 1);
+            // 그램 바탕 · 축 글자 = NAIMS2 디자인 표준 다크 GramBG(#1D1D1D) · GramFont(#929292)
+            var tick = new Pen(new SolidColorBrush(Color.FromRgb(0x92, 0x92, 0x92)), 1);
+            var axis = new Pen(new SolidColorBrush(Color.FromRgb(0x92, 0x92, 0x92)), 1);
             tick.Freeze(); axis.Freeze();
-            var label = new SolidColorBrush(Color.FromRgb(0xc8, 0xc8, 0xdc)); label.Freeze();
-            var bg = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x1a)); bg.Freeze();
+            var label = new SolidColorBrush(Color.FromRgb(0x92, 0x92, 0x92)); label.Freeze();
+            var bg = new SolidColorBrush(Color.FromRgb(0x1d, 0x1d, 0x1d)); bg.Freeze();
 
             var dv = new DrawingVisual();
             RenderOptions.SetBitmapScalingMode(dv, BitmapScalingMode.NearestNeighbor);

@@ -12,8 +12,8 @@ namespace RawCollectMigrator.Features.DbToDb.Models;
 ///   GramType[2] + StartTS(16) + EndTS(16) + FrameCount(int32 4)
 ///   + IntegralTime(float 4) + BinResolution(double 8) + StartFreq(double 8) + EndFreq(double 8)
 ///
-/// TIMESTAMP(16B) = 8 × UInt16
-///   (year, month, dayOfWeek, day, hour, minute, second, millisecond)
+/// TIMESTAMP(16B) = ODBC SQL_TIMESTAMP_STRUCT — 연·월·일·시·분·초(각 uint16) + fraction(uint32 나노초).
+///   [찾기:그램시각] 레이아웃 정본과 종전(SYSTEMTIME) 과의 차이는 <see cref="GramTimestamp"/> 에 적었다.
 ///
 /// Frame 본문: (TS16 + float[BIN]) × FrameCount  (수동 계열)
 /// 능동 계열(E0~E3)은 별도 고정 헤더 — 여기서는 미지원.
@@ -82,27 +82,12 @@ public sealed class GramHeader66
         catch { return null; }
     }
 
-    public static DateTime ReadTimestamp(BinaryReader br)
-    {
-        ushort y   = br.ReadUInt16();
-        ushort m   = br.ReadUInt16();
-        _          = br.ReadUInt16(); // dayOfWeek
-        ushort d   = br.ReadUInt16();
-        ushort h   = br.ReadUInt16();
-        ushort min = br.ReadUInt16();
-        ushort s   = br.ReadUInt16();
-        ushort ms  = br.ReadUInt16();
-
-        if (y < 1 || y > 9999 || m < 1 || m > 12 || h > 23 || min > 59 || s > 59 || ms > 999)
-            return DateTime.MinValue;
-
-        int daysInMonth;
-        try { daysInMonth = DateTime.DaysInMonth(y, m); }
-        catch (ArgumentOutOfRangeException) { return DateTime.MinValue; }
-        if (d < 1 || d > daysInMonth) return DateTime.MinValue;
-
-        return new DateTime(y, m, d, h, min, s, ms, DateTimeKind.Utc);
-    }
+    /// <summary>
+    /// 16바이트 시각값을 읽는다. [찾기:그램시각] 레이아웃은 <see cref="GramTimestamp"/> 하나뿐이다 —
+    /// NAIMS2 가 261008 에 자동 판별·폴백을 없앴으므로 여기도 정본만 읽는다(옛 레이아웃을
+    /// 섞어 보면 조용히 틀린 시각을 내준다).
+    /// </summary>
+    public static DateTime ReadTimestamp(BinaryReader br) => GramTimestamp.Read(br);
 
     /// <summary>알려진 R8 gram 태그 세트. 매치되지 않으면 레거시/미상.</summary>
     public bool IsKnownR8Tag => GramType switch
