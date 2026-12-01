@@ -19,6 +19,9 @@ public partial class MainWindow : Window
 
         // [찾기:시작화면] 접속·경로 설정을 먼저 받고, 확인된 뒤에야 작업 화면을 연다.
         Setup.StartRequested += (_, _) => EnterWorkspace();
+
+        // [찾기:지난결과탭] 결과 대조는 DB→DB 화면의 지금 접속으로 한다 — 여는 일은 그쪽에 맡긴다.
+        PastResultsTab.Attach(dir => DbToDbTab.ViewModel.OpenPastSession(dir));
     }
 
     public MainWindowViewModel ViewModel { get; }

@@ -30,27 +30,12 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- ══════════ 머리 ══════════ -->
+        <!-- ══════════ 연결 · 파일 경로 (기본 접힘 — 지금 접속은 상단 바에 늘 보인다) ══════════ -->
         <Border Grid.Row="0" Style="{StaticResource Region.Frame}">
-            <Grid Margin="14,12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="DB → DB 마이그레이션 (구 NAIMS 기준식별 → NAIMS2 STD_*)" Style="{StaticResource Text.RegionTitle}"/>
-                <TextBlock Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"
-                           Style="{StaticResource Label_12_Regular}" Foreground="{DynamicResource W2.StatusTealText.3CCFB4}"
-                           Text="실제 이관 지원 — 기준정보·수동신호·능동소나·순간소음·스니펫·영상·무장 (배포·이력 제외)"/>
-            </Grid>
-        </Border>
-
-        <!-- ══════════ 연결 설정 (접기 가능) ══════════ -->
-        <Border Grid.Row="1" Style="{StaticResource Region.Frame}">
-            <Expander x:Name="ConnExpander" IsExpanded="True" Margin="14,8,14,12">
+            <Expander x:Name="ConnExpander" IsExpanded="False" Margin="14,8,14,10">
                 <Expander.Header>
                     <TextBlock Text="연결 · 파일 경로 (시작 화면에서 설정한 값)" Style="{StaticResource Label_14_Medium}"/>
                 </Expander.Header>
@@ -94,8 +79,8 @@
         </Border>
 
         <!-- ══════════ 덤프 복구 패널 (오프라인 DB 반입) [찾기:덤프복구] ══════════ -->
-        <Border Grid.Row="2" Style="{StaticResource Region.Frame}">
-            <Expander x:Name="RestoreExpander" IsExpanded="False" Margin="14,8,14,12">
+        <Border Grid.Row="1" Style="{StaticResource Region.Frame}">
+            <Expander x:Name="RestoreExpander" IsExpanded="False" Margin="14,8,14,10">
                 <Expander.Header>
                     <TextBlock Text="💾 덤프 복구 (오프라인 Oracle .dmp → 대상 스키마)" Style="{StaticResource Label_14_Medium}"/>
                 </Expander.Header>
@@ -163,11 +148,17 @@
             </Expander>
         </Border>
 
-        <!-- ══════════ 이관 실행 패널 ══════════ -->
-        <Border Grid.Row="3" Style="{StaticResource Region.Frame}">
-            <Expander x:Name="RunExpander" IsExpanded="True" Margin="14,8,14,12">
+        <!-- ══════════ 이관 실행 패널 ══════════
+             [찾기:화면정리] 2026-12-01 — 한 화면에 버튼이 너무 많았다. 주 행위(리허설 · 승인 후 실제 이관 · 중지)만
+             상자에 두고, 단계별 실행·진단은 접힌 「고급」 묶음으로 내렸다. 진행 로그는 아래 본문 맨 왼쪽 열로 옮겼다. -->
+        <Border Grid.Row="2" Style="{StaticResource Region.Frame}">
+            <Expander x:Name="RunExpander" IsExpanded="True" Margin="14,8,14,10">
                 <Expander.Header>
-                    <TextBlock Text="▶ 이관 실행" Style="{StaticResource Label_14_Medium}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="▶ 이관 실행" Style="{StaticResource Label_14_Medium}"/>
+                        <TextBlock Text="기준정보·수동신호·능동소나·순간소음·스니펫·영상·무장 — 배포관리·변경이력은 항상 제외"
+                                   Style="{StaticResource Text.Help}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                    </StackPanel>
                 </Expander.Header>
                 <Grid>
                     <Grid.RowDefinitions>
@@ -175,137 +166,150 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="120"/>
                     </Grid.RowDefinitions>
 
-                    <!-- 실행 옵션 바 -->
-                    <WrapPanel Grid.Row="0" Orientation="Horizontal">
-                        <CheckBox Content="배포관리 제외" IsChecked="True" IsEnabled="False" Margin="0,0,16,0"/>
-                        <CheckBox Content="변경이력 제외" IsChecked="True" IsEnabled="False" Margin="0,0,16,0"/>
-                        <Border Style="{StaticResource Region.Divider.V}" Margin="0,0,16,0"/>
+                    <!-- 주 행위 — 상자 하나 -->
+                    <Border Grid.Row="0" Style="{StaticResource Region.Box}" Margin="0,4,0,0">
+                        <Grid Margin="12,10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <WrapPanel Grid.Row="0" Orientation="Horizontal">
+                                <!-- 화면당 주 행위 하나 = 리허설(진행 Btn.Go). 실제 이관은 되돌릴 수 없어 파괴 역할 -->
+                                <Button Style="{StaticResource Btn.Go}" Content="▶ 리허설 (연결→매핑→DryRun→Trial)"
+                                        Command="{Binding RehearsalCommand}"
+                                        ToolTip="연결 점검 · 매핑 리스트 생성 · DryRun · Trial(롤백)까지 한 번에 수행하고 게이트를 채점합니다. 타겟에 영구 반영되지 않습니다."/>
+                                <Button Style="{StaticResource Btn.Del}" Content="⚠ 승인 후 실제 이관"
+                                        Command="{Binding CommitSessionCommand}" Margin="8,0,0,0"
+                                        ToolTip="리허설 뒤 승인 창에서 타겟을 확인하고 커밋 → 검증 → 레코드 매핑까지 진행합니다."/>
+                                <Button Content="■ 중지" Command="{Binding StopCommand}" Margin="8,0,0,0"/>
+                                <Border Style="{StaticResource Region.Divider.V}" Margin="16,0"/>
+                                <CheckBox IsChecked="{Binding SkipDryRun}" Content="DryRun 생략"
+                                          ToolTip="Trial 이 읽기 경로를 포함하므로 시간을 줄이려면 생략할 수 있습니다."/>
+                                <CheckBox IsChecked="{Binding VerifyRerun}" Content="커밋 후 멱등 재검증" Margin="16,0,0,0"
+                                          ToolTip="커밋 후 Trial 을 한 번 더 돌려 '적재 0 / 재사용 전량'인지 확인합니다. 타겟 IDENTITY 를 한 번 더 소비합니다."/>
+                                <Button Content="📁 세션 폴더" Command="{Binding OpenSessionFolderCommand}" Margin="16,0,0,0"/>
+                            </WrapPanel>
+                            <StackPanel Grid.Row="1" Margin="0,8,0,0">
+                                <TextBlock Text="{Binding StepText}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                           FontFamily="{StaticResource FontFamily_Mono}" Foreground="{DynamicResource SkyBlueFont}"/>
+                                <TextBlock Text="{Binding RunStatus}" Style="{StaticResource Label_14_Medium}" Margin="0,4,0,0"
+                                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SkyBlueFont}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- 실행 옵션 — 한 줄 -->
+                    <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,10,0,0">
                         <TextBlock Text="테이블당 행 제한" Style="{StaticResource Text.Key}"/>
-                        <TextBox Text="{Binding MaxRowsText, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="8,0,0,0"
-                                 ToolTip="0 = 전체"/>
-                        <TextBlock Text="(0=전체, 시험 시 3 등)" Style="{StaticResource Text.Help}" VerticalAlignment="Center" Margin="8,0,16,0"/>
-                        <Border Style="{StaticResource Region.Divider.V}" Margin="0,0,16,0"/>
-                        <CheckBox Content="🔓 복호화 불러오기" IsChecked="{Binding UseDecryption}" Margin="0,0,16,0"
+                        <TextBox Text="{Binding MaxRowsText, UpdateSourceTrigger=PropertyChanged}" Width="70" Margin="8,0,0,0"
+                                 ToolTip="0 = 전체 (시험 시 3 등)"/>
+                        <CheckBox Content="🔓 복호화 불러오기" IsChecked="{Binding UseDecryption}" Margin="16,0,0,0"
                                   ToolTip="켬(기본): 현장 암호문을 CRYPTO 로 복호해 이관.&#10;끔: 이미 평문으로 dump 된 소스처럼 복호화하지 않고 이름 컬럼을 원문 그대로 이관(CRYPTO 불필요)."/>
+                        <CheckBox Content="파일 없어도 행 적재" IsChecked="{Binding EmptyOnMissing}" Margin="16,0,0,0"
+                                  ToolTip="켬(기본): 그램·원음·영상 파일이 없으면 blob 을 빈 값으로 두고 행은 넣는다.&#10;끔: 그 행을 통째로 스킵한다(자식·링크가 연쇄로 함께 빠짐)."/>
+                        <Border Style="{StaticResource Region.Divider.V}" Margin="16,0"/>
                         <TextBlock Text="적재 방식" Style="{StaticResource Text.Key}" Margin="0,0,8,0"/>
-                        <ComboBox Width="230" SelectedIndex="{Binding LoadPolicyIndex}"
+                        <ComboBox Width="210" SelectedIndex="{Binding LoadPolicyIndex}"
                                   ToolTip="멱등 보충: 기존 행은 재사용하고 없는 것만 추가.&#10;전량 재구축: 대상 타겟을 비우고 처음부터 넣음 — 키가 없는 테이블도 정확히 이관됨.">
                             <ComboBoxItem Content="멱등 보충 (기존 유지)"/>
                             <ComboBoxItem Content="⚠ 전량 재구축 (타겟 비움)"/>
                         </ComboBox>
                         <TextBox Text="{Binding RebuildConfirm, UpdateSourceTrigger=PropertyChanged}" Width="170" Margin="8,0,0,0"
-                                 IsEnabled="{Binding IsRebuild}"
+                                 Visibility="{Binding IsRebuild, Converter={StaticResource BoolToVisibility}}"
                                  ToolTip="전량 재구축을 실행하려면 지울 데이터베이스 이름을 그대로 입력하세요.&#10;타겟과 글자 그대로 같아야 삭제가 진행됩니다."/>
-                        <CheckBox Content="파일 없어도 행 적재" IsChecked="{Binding EmptyOnMissing}" Margin="16,0,0,0"
-                                  ToolTip="켬(기본): 그램·원음·영상 파일이 없으면 blob 을 빈 값으로 두고 행은 넣는다.&#10;끔: 그 행을 통째로 스킵한다(자식·링크가 연쇄로 함께 빠짐)."/>
                     </WrapPanel>
 
-                    <!-- ══ 이관 범위: CLASS(함정급) 단위 선택 — 상자 ══ -->
-                    <Border Grid.Row="1" Style="{StaticResource Region.Box}" Margin="0,8,0,0">
-                        <Grid Margin="12,8">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-
-                            <!-- 범위 조작 바 -->
-                            <StackPanel Grid.Row="0" Orientation="Horizontal">
-                                <TextBlock Text="이관 범위" Style="{StaticResource Text.Key}"/>
-                                <Button Content="📋 CLASS 목록 불러오기" Command="{Binding LoadClassesCommand}" Margin="8,0,0,0"/>
-                                <Button Content="전체 선택" Command="{Binding SelectAllClassesCommand}" Margin="8,0,0,0"/>
-                                <Button Content="해제" Command="{Binding ClearClassesCommand}" Margin="8,0,0,0"/>
-                                <TextBlock Text="{Binding ClassScopeInfo}" Style="{StaticResource Text.Help}" VerticalAlignment="Center" Margin="16,0,0,0"/>
-                            </StackPanel>
-
-                            <!-- CLASS 체크박스 목록 — 구획선으로 가른다(상자 안 상자 금지) -->
-                            <Border Grid.Row="1" Margin="0,8,0,0" MaxHeight="120" Padding="0,8,0,0"
-                                    BorderBrush="{DynamicResource BrushRegionDivider}" BorderThickness="0,1,0,0"
-                                    Visibility="{Binding HasClassItems, Converter={StaticResource BoolToVisibility}}">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl ItemsSource="{Binding ClassItems}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <WrapPanel Orientation="Horizontal"/>
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                                                          Margin="0,4,16,4" MinWidth="150"/>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </Border>
-                        </Grid>
-                    </Border>
-
-                    <!-- [찾기:원버튼] 세션 실행 — 리허설(①~④) → 승인 → 실제 이관(⑤~⑥) — 상자 -->
-                    <Border Grid.Row="2" Style="{StaticResource Region.Box}" Margin="0,2,0,8">
-                        <StackPanel Margin="12,8">
-                            <StackPanel Orientation="Horizontal">
-                                <!-- 화면당 주 행위 하나 = 리허설(진행 Btn.Go). 실제 이관은 되돌릴 수 없어 파괴 역할(올리면 빨강) -->
-                                <Button Style="{StaticResource Btn.Go}" Content="▶ 리허설 전체 실행 (연결→매핑→DryRun→Trial)"
-                                        Command="{Binding RehearsalCommand}"
-                                        ToolTip="연결 점검 · 매핑 리스트 생성 · DryRun · Trial(롤백)까지 한 번에 수행하고 게이트를 채점합니다. 타겟에 영구 반영되지 않습니다."/>
-                                <Button Style="{StaticResource Btn.Del}" Content="⚠ 승인 후 실제 이관 (커밋→검증→매핑)"
-                                        Command="{Binding CommitSessionCommand}" Margin="8,0,0,0"
-                                        ToolTip="리허설을 통과해야 열립니다. 승인 창에서 타겟 확인 후 진행합니다."/>
-                                <CheckBox IsChecked="{Binding SkipDryRun}" Content="DryRun 생략" Margin="16,0,0,0"
-                                          ToolTip="Trial 이 읽기 경로를 포함하므로 시간을 줄이려면 생략할 수 있습니다."/>
-                                <CheckBox IsChecked="{Binding VerifyRerun}" Content="커밋 후 멱등 재검증" Margin="16,0,0,0"
-                                          ToolTip="커밋 후 Trial 을 한 번 더 돌려 '적재 0 / 재사용 전량'인지 확인합니다. 타겟 IDENTITY 를 한 번 더 소비합니다."/>
-                                <Button Content="📁 세션 폴더" Command="{Binding OpenSessionFolderCommand}" Margin="16,0,0,0"/>
-                            </StackPanel>
-                            <TextBlock Text="{Binding StepText}" Margin="0,8,0,0" FontSize="12"
-                                       FontFamily="{StaticResource FontFamily_Mono}" Foreground="{DynamicResource SkyBlueFont}"/>
+                    <!-- 이관 범위: CLASS(함정급) 단위 선택 -->
+                    <Grid Grid.Row="2" Margin="0,10,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Orientation="Horizontal">
+                            <TextBlock Text="이관 범위" Style="{StaticResource Text.Key}"/>
+                            <Button Content="📋 CLASS 목록" Command="{Binding LoadClassesCommand}" Margin="8,0,0,0"/>
+                            <Button Content="전체 선택" Command="{Binding SelectAllClassesCommand}" Margin="8,0,0,0"/>
+                            <Button Content="해제" Command="{Binding ClearClassesCommand}" Margin="8,0,0,0"/>
+                            <TextBlock Text="{Binding ClassScopeInfo}" Style="{StaticResource Text.Help}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" Margin="16,0,0,0"/>
                         </StackPanel>
-                    </Border>
+                        <Border Grid.Row="1" Margin="0,8,0,0" MaxHeight="72" Padding="0,6,0,0"
+                                BorderBrush="{DynamicResource BrushRegionDivider}" BorderThickness="0,1,0,0"
+                                Visibility="{Binding HasClassItems, Converter={StaticResource BoolToVisibility}}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding ClassItems}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                                      Margin="0,2,16,2" MinWidth="150"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
 
-                    <!-- 실행 버튼 + 상태 (단계별 수동 실행) -->
-                    <WrapPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,8">
-                        <Button Content="🩺 환경 점검" Command="{Binding PreflightCommand}" Margin="0,0,8,0"/>
-                        <Button Content="📂 지난 이관 결과 열기" Command="{Binding OpenPastResultCommand}" Margin="0,0,8,0"
-                                ToolTip="지난 세션 폴더의 기록으로 결과 창을 다시 엽니다.&#10;커밋까지 끝난 세션만 되살릴 수 있습니다."/>
-                        <Button Content="🔐 Oracle 암호화 추출" Command="{Binding OracleCryptoCommand}" Margin="0,0,8,0"
-                                ToolTip="현장 Oracle 접속 시: CLASSES/VESSEL 이름의 복호화 함수를 찾아 이관에 적용"/>
-                        <Border Style="{StaticResource Region.Divider.V}" Margin="8,0,16,0"/>
-                        <Button Content="🔍 미리보기 (DryRun)" Command="{Binding DryRunCommand}" Margin="0,0,8,0"/>
-                        <Button Content="🧪 시험 실행 (롤백)" Command="{Binding TrialCommand}" Margin="0,0,8,0"/>
-                        <Button Style="{StaticResource Btn.Del}" Content="⚠ 실제 이관 (커밋)" Command="{Binding CommitCommand}" Margin="0,0,8,0"/>
-                        <Button Content="■ 중지" Command="{Binding StopCommand}"/>
-                        <TextBlock Text="{Binding RunStatus}" Style="{StaticResource Label_14_Medium}" Margin="16,0,0,0"
-                                   Foreground="{DynamicResource SkyBlueFont}"/>
-                    </WrapPanel>
-
-                    <!-- 복호화 규칙 표시 -->
-                    <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="🔓 복호화 규칙" Style="{StaticResource Text.Key}"/>
-                        <TextBlock Text="{Binding CryptoRuleInfo}" VerticalAlignment="Center" Margin="8,0,0,0"
-                                   Foreground="{DynamicResource W2.TextBody.CACACA}" FontFamily="{StaticResource FontFamily_Mono}" FontSize="12"
-                                   TextWrapping="Wrap"/>
-                    </StackPanel>
-
-                    <!-- 진행 로그 -->
-                    <TextBox Grid.Row="5" x:Name="RunLog" Style="{StaticResource LogBox}"/>
+                    <!-- 단계별 실행 · 진단 — 평소에는 접어 둔다 -->
+                    <Expander Grid.Row="3" IsExpanded="False" Margin="0,10,0,0">
+                        <Expander.Header>
+                            <TextBlock Text="단계별 실행 · 진단 (고급)" Style="{StaticResource Label_14_Regular}"/>
+                        </Expander.Header>
+                        <StackPanel Margin="0,8,0,0">
+                            <WrapPanel Orientation="Horizontal">
+                                <Button Content="🩺 환경 점검" Command="{Binding PreflightCommand}" Margin="0,0,8,0"/>
+                                <Button Content="🔐 Oracle 암호화 추출" Command="{Binding OracleCryptoCommand}" Margin="0,0,8,0"
+                                        ToolTip="현장 Oracle 접속 시: CLASSES/VESSEL 이름의 복호화 함수를 찾아 이관에 적용"/>
+                                <Border Style="{StaticResource Region.Divider.V}" Margin="8,0,16,0"/>
+                                <Button Content="🔍 미리보기 (DryRun)" Command="{Binding DryRunCommand}" Margin="0,0,8,0"/>
+                                <Button Content="🧪 시험 실행 (롤백)" Command="{Binding TrialCommand}" Margin="0,0,8,0"/>
+                                <Button Style="{StaticResource Btn.Del}" Content="⚠ 실제 이관 (커밋)" Command="{Binding CommitCommand}" Margin="0,0,8,0"/>
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <TextBlock Text="🔓 복호화 규칙" Style="{StaticResource Text.Key}"/>
+                                <TextBlock Text="{Binding CryptoRuleInfo}" VerticalAlignment="Center" Margin="8,0,0,0"
+                                           Foreground="{DynamicResource W2.TextBody.CACACA}" FontFamily="{StaticResource FontFamily_Mono}" FontSize="12"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
                 </Grid>
             </Expander>
         </Border>
 
-        <!-- ══════════ 본문: 좌 목록 / 우 워크스페이스 ══════════ -->
-        <Grid Grid.Row="4">
+        <!-- ══════════ 본문: 진행 로그 | 테이블 목록 | 상세 ══════════
+             [찾기:화면정리] 진행 로그를 이 줄 0열로 내리고 목록·상세를 한 칸씩 오른쪽으로 밀었다. 칸 사이는 끌어서 폭 조절. -->
+        <Grid Grid.Row="3">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="340" MinWidth="260"/>
+                <ColumnDefinition Width="440" MinWidth="240"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="320" MinWidth="240"/>
                 <ColumnDefinition Width="4"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- ─── 좌: 테이블 목록 (틀) ─── -->
+            <!-- ─── 0열: 진행 로그 ─── -->
             <Border Grid.Column="0" Style="{StaticResource Region.Frame}" Margin="2,2,0,2">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="진행 로그" Style="{StaticResource Text.RegionTitle}" Margin="14,12,14,8"/>
+                    <TextBox Grid.Row="1" x:Name="RunLog" Style="{StaticResource LogBox}" Margin="4,0,4,4"/>
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="Transparent"/>
+
+            <!-- ─── 2열: 테이블 목록 (틀) ─── -->
+            <Border Grid.Column="2" Style="{StaticResource Region.Frame}" Margin="0,2,0,2">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -368,13 +372,13 @@
             </Border>
 
             <!-- 목록 ↔ 상세 4 — 끌어서 폭을 바꾼다(선 없이 틈) -->
-            <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="Transparent"/>
+            <GridSplitter Grid.Column="3" Width="4" HorizontalAlignment="Stretch" Background="Transparent"/>
 
-            <!-- ─── 우: 선택 테이블 워크스페이스 ─── -->
-            <Grid Grid.Column="2">
+            <!-- ─── 4열: 선택 테이블 워크스페이스 ─── -->
+            <Grid Grid.Column="4">
                 <!-- 미선택 안내 -->
                 <TextBlock Visibility="{Binding Tables.HasSelection, Converter={StaticResource InverseBoolToVisibility}}"
-                           Text="◀ 좌측에서 테이블을 선택하면 컬럼 매핑과 레코드를 확인할 수 있습니다."
+                           Text="◀ 목록에서 테이블을 선택하면 컬럼 매핑과 레코드를 확인할 수 있습니다."
                            Style="{StaticResource Label_14_Regular}" Foreground="{DynamicResource W2.TextSub.929292}"
                            HorizontalAlignment="Center"/>
 
