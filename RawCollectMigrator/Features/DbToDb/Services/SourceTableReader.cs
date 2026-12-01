@@ -39,7 +39,7 @@ internal sealed class SourceTableReader
     /// <summary>
     /// 이 테이블이 현재 소스 종류에서 복호화가 필요한지.
     /// plan.NeedsDecryption 은 MsSQL 기준 고정이라 소스 종류별 판정은 CryptoContext 의 집합으로 한다.
-    /// Oracle 도 CLASSES / VESSEL_DATA / ACTIVE_SONAR / TRANSIENT 전량이 암호화다
+    /// Oracle 도 CLASSES / VESSEL_DATA / ACTIVE_SONAR / TRANSIENT 이름 전량이 RAW 암호화다
     /// (종전 "ACTIVE_SONAR/TRANSIENT 는 평문" 은 DDL 덤프 오판독 — CryptoContext.OracleEncryptedKeys 주석 참조).
     /// </summary>
     internal bool NeedsDecryption(TablePlan plan) =>

@@ -186,7 +186,8 @@ public sealed partial class CryptoContext
 
             Mode = DecryptMode.Blocked;
             Diagnosis =
-                "Oracle 소스: CLASSES / VESSEL_DATA / ACTIVE_SONAR / TRANSIENT 의 이름이 암호화됨(DES, 스키마 CRYPTO 패키지). " +
+                "Oracle 소스: CLASSES / VESSEL_DATA / ACTIVE_SONAR / TRANSIENT 의 이름이 " +
+                "RAW(200) 으로 암호화됨(DES, 스키마 CRYPTO 패키지). " +
                 "[Oracle 암호화 추출] 버튼으로 현장에서 복호화 함수를 찾아 적용하세요.";
             return Mode;
         }
