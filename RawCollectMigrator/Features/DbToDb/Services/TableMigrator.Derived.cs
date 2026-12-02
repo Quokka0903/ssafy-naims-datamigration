@@ -80,6 +80,8 @@ internal sealed partial class TableMigrator
         /// <summary>타겟컬럼 → 소스컬럼 (실매핑된 것만).</summary>
         public Dictionary<string, string> TargetToSource { get; }
         public List<TargetColumn> Insertable { get; }
+        public Dictionary<long, FrameDuplicateDecision> FrameDecisions { get; } = new();
+        public Dictionary<long, long> RecoveredFrameIds { get; set; } = new();
         public ForeignKeyLink? SubtreeFk { get; set; }
         /// <summary>타겟 부모 id → 기존 자식 수.</summary>
         public Dictionary<long, ChildStat>? TargetChildCount { get; set; }

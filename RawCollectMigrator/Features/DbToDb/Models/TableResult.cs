@@ -43,6 +43,9 @@ public sealed class TableResult
     /// </summary>
     public List<ConflictRef> Conflicts { get; } = new();
 
+    public List<FrameDuplicateCandidate> FrameDuplicateCandidates { get; } = new();
+    public int PendingFrameDuplicateCount { get; set; }
+
     /// <summary>덮어쓰기·새 값으로 <b>실제 갱신한</b> 행 수.</summary>
     public int Overwritten { get; set; }
 

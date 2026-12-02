@@ -64,20 +64,22 @@ internal sealed class TargetRowStore
     /// </summary>
     internal async Task<long?> FindExistingByCompositeKeyAsync(
         TablePlan plan, IReadOnlyList<string> dedupKeys, IReadOnlyDictionary<string, string> tgtToSrc,
-        IReadOnlyDictionary<string, object?> row, long srcPk, CancellationToken ct)
+        IReadOnlyDictionary<string, object?> row, long srcPk,
+        IReadOnlyList<TargetColumn> insertable, InsertValueBuilder values, CancellationToken ct)
     {
         var pfk = DedupParentLink(plan);
 
-        long? parentId = null;
+        object? parentValue = null;
         if (pfk != null)
         {
-            parentId = _ids.Translate(pfk.ParentSourceTable, row.GetValueOrDefault(pfk.SourceColumn));
-            if (parentId == null) return null;   // 부모를 못 찾으면 대조 불가 (아래 INSERT 단계에서 처리)
+            var tc = insertable.FirstOrDefault(c =>
+                c.Name.Equals(pfk.TargetColumn, StringComparison.OrdinalIgnoreCase));
+            if (!values.TryResolveCompositeParent(plan, tc, pfk, row, srcPk, out parentValue)) return null;
         }
 
         var where = new List<string>();
         var pars = new List<(string Name, object Value)>();
-        if (pfk != null && parentId is { } pid) AddEq(where, pars, pfk.TargetColumn, pid);
+        if (pfk != null) AddEq(where, pars, pfk.TargetColumn, parentValue);
         if (!TryAddKeyConditions(plan, dedupKeys, tgtToSrc, row, srcPk, where, pars)) return null;
 
         await using var cmd = _tcn!.CreateCommand();
@@ -94,6 +96,20 @@ internal sealed class TargetRowStore
         }
         var r = await cmd.ExecuteScalarAsync(ct);
         return r == null || r == DBNull.Value ? null : Convert.ToInt64(r);
+    }
+
+    internal async Task<List<ReusedRowMatcher.Row>> ReadFrameIdentityRowsAsync(
+        string table, IReadOnlyList<TargetColumn> columns, CancellationToken ct)
+    {
+        var rows = new List<ReusedRowMatcher.Row>();
+        await using var command = _tcn!.CreateCommand();
+        if (_tx != null) command.Transaction = _tx;
+        command.CommandTimeout = 300;
+        command.CommandText = $"SELECT [RECORD_ID], {string.Join(", ", columns.Select(c => "[" + c.Name + "]"))} FROM [{table}]";
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            rows.Add(new(Convert.ToInt64(reader.GetValue(0)), Enumerable.Range(1, columns.Count).Select(reader.GetValue).ToArray()));
+        return rows;
     }
 
     /// <summary>복합키 대조에 함께 거는 부모 FK: 서브트리 부모 컬럼, 없으면 필수 FK, 그것도 없으면 첫 FK.</summary>

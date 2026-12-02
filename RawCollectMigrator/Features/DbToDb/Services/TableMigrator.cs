@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Infrastructure;
 using static RawCollectMigrator.Features.DbToDb.Services.DbValue;
@@ -80,7 +80,21 @@ internal sealed partial class TableMigrator
         // (nullable/기본값 있는 숨김 컬럼은 TryResolve 에서 생략된다)
         var insertable = tgtCols.Where(c => c.IsInsertable).ToList();
         var run = new TableRun(plan, res, dedupKeys, tgtToSrc, insertable);
+        if (plan.SourceTable.Equals("TR_FRAME", StringComparison.OrdinalIgnoreCase))
+        {
+            res.FrameDuplicateCandidates.AddRange(FrameDuplicateReview.Find(rows,
+                FrameDuplicateReview.SourceScope(_opt.SourceKind.ToString(), _opt.SourceMode.ToString(), _opt.SourceConnStr)));
+            res.PendingFrameDuplicateCount = FrameDuplicateReview.PendingCount(res.FrameDuplicateCandidates, _opt.FrameDuplicateDecisions);
+            FrameDuplicateReview.RequireDecisions(_opt.Mode, res.FrameDuplicateCandidates, _opt.FrameDuplicateDecisions);
+            foreach (var candidate in res.FrameDuplicateCandidates)
+                if (FrameDuplicateReview.DecisionFor(candidate, res.FrameDuplicateCandidates, _opt.FrameDuplicateDecisions) is { } decision)
+                    run.FrameDecisions[candidate.SourcePk] = decision;
+            // 중복의 대표 원본을 먼저 처리해 확정된 ID를 사용한다.
+            rows = rows.OrderBy(r => run.FrameDecisions.TryGetValue(ToLong(r.GetValueOrDefault(plan.SourcePk)), out var d)
+                                    && d.Action == FrameDuplicateDecision.Duplicate ? 1 : 0).ToList();
+        }
         await PrepareSubtreeSnapshotAsync(run, rows, ct);
+        await PrepareFrameIdentityRecoveryAsync(run, rows, ct);
 
         foreach (var row in rows)
         {
@@ -191,6 +205,24 @@ internal sealed partial class TableMigrator
         var plan = run.Plan;
         long srcPk = ToLong(row.GetValueOrDefault(plan.SourcePk));
 
+        if (run.FrameDecisions.TryGetValue(srcPk, out var frameDecision)
+            && frameDecision.Action == FrameDuplicateDecision.Duplicate)
+        {
+            var res = run.Result;
+            if (FrameDuplicateReview.CanonicalTarget(frameDecision, _ids) is { } id)
+            {
+                _ids.MarkReused(plan.SourceTable, srcPk, id);
+                res.IdPairs.Add((srcPk, id)); res.ReusedSourcePks.Add(srcPk); res.Reused++;
+            }
+            else
+            {
+                res.Skipped++; res.AddSkipReason(SkipKind.FkParentIdUnknown);
+                if (res.Errors.Count < ErrorSampleLimit)
+                    res.Errors.Add($"FRAME_ID={srcPk}: 사용자가 지정한 대표 원본 {frameDecision.CanonicalSourcePk}의 타겟 ID를 복구하지 못했습니다.");
+            }
+            return;
+        }
+
         // 강제 재삽입 대상이면 멱등 검사를 모두 건너뛰고 항상 INSERT (삭제 후 재구축용).
         // 재구축 모드에서는 타겟을 이미 비웠으므로 멱등 대조가 무의미하다(그리고 위험하다 —
         // 같은 실행에서 방금 넣은 형제를 '기존'으로 오인할 수 있다). 전 테이블을 force 로 둔다.
@@ -271,7 +303,8 @@ internal sealed partial class TableMigrator
     {
         var plan = run.Plan;
         var res = run.Result;
-        long? recovered = (have == 1 && want == 1 && stat.OnlyId > 0) ? stat.OnlyId : null;
+        long? recovered = run.RecoveredFrameIds.TryGetValue(srcPk, out var frameId) ? frameId
+            : (have == 1 && want == 1 && stat.OnlyId > 0) ? stat.OnlyId : null;
         if (recovered is { } rid)
         {
             _ids.MarkReused(plan.SourceTable, srcPk, rid);
@@ -303,7 +336,8 @@ internal sealed partial class TableMigrator
 
         var plan = run.Plan;
         var res = run.Result;
-        var existingId = await _svc.Store.FindExistingByCompositeKeyAsync(plan, run.DedupKeys, run.TargetToSource, row, srcPk, ct);
+        var existingId = await _svc.Store.FindExistingByCompositeKeyAsync(
+            plan, run.DedupKeys, run.TargetToSource, row, srcPk, run.Insertable, _svc.Values, ct);
         if (existingId is not { } eid) return false;
 
         // [찾기:충돌해결] 타겟에 부합하는 행이 이미 있다. 사람이 정해 둔 것이 있으면 그대로 한다.

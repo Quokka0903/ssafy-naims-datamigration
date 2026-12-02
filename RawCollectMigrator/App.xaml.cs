@@ -23,6 +23,34 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
 
+        // 후보 검토 전용 실행은 접속 설정/작업 화면을 열지 않는다. DB 연결 없이 저장된 소스 스냅숏만 읽는다.
+        if (e.Args.Length > 0 && e.Args[0] == "--review-frame-duplicates")
+        {
+            StartupUri = null;
+            CommandManager.RegisterClassCommandBinding(typeof(Window),
+                new CommandBinding(SystemCommands.CloseWindowCommand, (s, _) => ((Window)s).Close()));
+            try
+            {
+                if (e.Args.Length is not (2 or 3)) throw new ArgumentException("원본 프레임 스냅숏 파일을 지정하세요.");
+                var json = File.ReadAllText(e.Args[1]);
+                var scope = Features.DbToDb.Services.FrameDuplicateReview.ReadScope(json);
+                if (scope.Length == 0) throw new FormatException("소스가 확인된 후보 파일을 지정하세요.");
+                var rows = Features.DbToDb.Services.FrameDuplicateReview.ReadSnapshot(json);
+                var candidates = Features.DbToDb.Services.FrameDuplicateReview.Find(rows, scope);
+                var window = new Features.DbToDb.Views.FrameDuplicateResolveWindow(candidates, e.Args.Length == 3 ? e.Args[2] : null);
+                window.Title += " — " + Path.GetFileName(e.Args[1]);
+                MainWindow = window;
+                window.Show();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("후보 검토를 열지 못했습니다: " + MaskSecrets(ex.Message), "프레임 중복 후보", MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown(2);
+            }
+            base.OnStartup(e);
+            return;
+        }
+
         // [찾기:접속설정] 지난 실행의 접속·경로 설정을 복원한다(비밀번호는 저장 옵션에 따름).
         //   검증 상태는 복원하지 않는다 — 매 실행마다 시작 화면에서 다시 확인해야 한다.
         Infrastructure.AppSession.Load();

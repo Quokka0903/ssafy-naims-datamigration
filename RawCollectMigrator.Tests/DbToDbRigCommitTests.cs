@@ -1,5 +1,7 @@
 ﻿using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using System.IO;
+using System.Text.Json;
 using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Features.DbToDb.Services;
 using Xunit;
@@ -73,7 +75,17 @@ public class DbToDbRigCommitTests
         Mode = mode,
         MaxRowsPerTable = 0,
         UseDecryption = true,
+        FrameDuplicateDecisions = ReadFrameDecisions(),
     };
+
+    // 실제 사용자가 프로그램에서 저장한 판정만 주입한다. 지정이 없으면 미결이며 승인하지 않는다.
+    private static IReadOnlyDictionary<string, FrameDuplicateDecision> ReadFrameDecisions()
+    {
+        var path = Environment.GetEnvironmentVariable("NAIMS_TEST_FRAME_DECISIONS");
+        return string.IsNullOrWhiteSpace(path) ? new Dictionary<string, FrameDuplicateDecision>()
+            : JsonSerializer.Deserialize<Dictionary<string, FrameDuplicateDecision>>(File.ReadAllText(path))
+              ?? new Dictionary<string, FrameDuplicateDecision>();
+    }
 
     private static async Task<long> TotalRowsAsync(string conn)
     {

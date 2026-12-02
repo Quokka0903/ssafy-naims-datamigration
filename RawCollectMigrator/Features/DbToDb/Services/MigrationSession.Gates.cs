@@ -265,6 +265,9 @@ public sealed partial class MigrationSession
     /// <summary>G4 — 멱등 위험(부분 누락 · dedup 비활성/대조 불가)과 기타 스킵.</summary>
     private static void AddG4IdempotencyChecks(GateScore g, MigrationReport r)
     {
+        int pendingFrames = r.Tables.Sum(t => t.PendingFrameDuplicateCount);
+        g.Add("프레임 중복 사용자 판정", pendingFrames.ToString(), "0", pendingFrames == 0, true,
+            pendingFrames == 0 ? "" : "같은 특징값이어도 별개 기록일 수 있습니다. [프레임 중복 후보]에서 선택한 뒤 리허설을 다시 실행하세요.");
         int partial = r.Tables.Sum(t => t.PartialSkipWarnings);
         g.Add("부분 누락 의심", partial.ToString(), "0", partial == 0, true,
               partial == 0 ? "" : "부모단위 스킵이 자식 일부를 영구 누락시킬 수 있습니다 — ForceReimport 재구축을 검토하세요.");

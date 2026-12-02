@@ -358,6 +358,8 @@ public sealed partial class MigrationSession
             dedupDisabledColumns = t.DedupDisabledColumns,
             dedupUnusableWarnings = t.DedupUnusableWarnings,
             errors = t.Errors,
+            frameDuplicateCandidates = t.FrameDuplicateCandidates,
+            pendingFrameDuplicates = t.PendingFrameDuplicateCount,
         }),
         gate = gate == null ? null : Describe(gate),
     };

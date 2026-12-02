@@ -115,6 +115,10 @@ public sealed class DbToDbOptions
     public IReadOnlyDictionary<string, ConflictDecision> ConflictDecisions { get; init; } =
         new Dictionary<string, ConflictDecision>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>동일 특징값 프레임의 사용자 판정. 지정이 없거나 소스 지문이 바뀌면 미결이다.</summary>
+    public IReadOnlyDictionary<string, FrameDuplicateDecision> FrameDuplicateDecisions { get; init; } =
+        new Dictionary<string, FrameDuplicateDecision>(StringComparer.OrdinalIgnoreCase);
+
     public static string ConflictKey(string sourceTable, long sourcePk) => $"{sourceTable}|{sourcePk}";
 
     // [찾기:파일부재해결] [NAIMS-ISSUE:MISSING-FILE-DECISION]
@@ -263,6 +267,7 @@ public sealed class DbToDbOptions
         ManualFkMap = ManualFkMap,
         MissingFileActions = MissingFileActions,
         ConflictDecisions = ConflictDecisions,
+        FrameDuplicateDecisions = FrameDuplicateDecisions,
         ClassificationRoot = ClassificationRoot,
     };
 }

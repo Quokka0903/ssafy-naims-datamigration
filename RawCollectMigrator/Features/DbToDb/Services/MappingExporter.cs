@@ -345,6 +345,8 @@ public static class MappingExporter
                 errors = t.Errors.Count,
                 skipReasons = t.SkipReasons,
                 pairs = t.IdPairs.Count,
+                frameDuplicateCandidates = t.FrameDuplicateCandidates,
+                pendingFrameDuplicates = t.PendingFrameDuplicateCount,
             }),
             pairs = rows,
         }, Json), new UTF8Encoding(false));

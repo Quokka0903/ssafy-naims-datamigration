@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using System.Text;
 using RawCollectMigrator.Features.DbToDb.Models;
 
@@ -72,6 +72,8 @@ internal sealed class MigrationReportWriter
         sb.AppendLine($"  {"합계",-22}   {"",-28} {"",6} /{report.TotalInserted,6} /{report.TotalReused,6} /{report.TotalSkipped,6} /{report.TotalErrors,5}");
         sb.AppendLine();
 
+        AppendFrameReview(sb, report);
+
         sb.AppendLine("[소스 PK → 타겟 RECORD_ID 매핑]  (재사용/신규 모두 포함)");
         string? curTable = null;
         foreach (var (table, srcId, tgtId) in _ids.Entries())
@@ -95,4 +97,18 @@ internal sealed class MigrationReportWriter
         System.IO.File.WriteAllText(path, sb.ToString(), new System.Text.UTF8Encoding(false));
         return path;
     }
-}
+    private void AppendFrameReview(StringBuilder sb, MigrationReport report)
+    {
+        foreach (var table in report.Tables.Where(t => t.FrameDuplicateCandidates.Count > 0))
+        {
+            sb.AppendLine("[프레임 중복 후보 — 사용자 판정]");
+            foreach (var candidate in table.FrameDuplicateCandidates)
+            {
+                var choice = FrameDuplicateReview.DecisionFor(candidate, table.FrameDuplicateCandidates, _opt.FrameDuplicateDecisions);
+                var action = choice?.Action == FrameDuplicateDecision.Separate ? "별개 수용"
+                    : choice?.Action == FrameDuplicateDecision.Duplicate ? $"중복: 대표 원본 {choice.CanonicalSourcePk}" : "미결";
+                sb.AppendLine($"  FRAME_ID={candidate.SourcePk} TR_ID={candidate.ParentSourcePk} 변경={candidate.ChangedAt:O} · {action}");
+            }
+            sb.AppendLine();
+        }
+    }}
