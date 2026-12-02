@@ -80,7 +80,7 @@ internal sealed class TargetRowStore
         var where = new List<string>();
         var pars = new List<(string Name, object Value)>();
         if (pfk != null) AddEq(where, pars, pfk.TargetColumn, parentValue);
-        if (!TryAddKeyConditions(plan, dedupKeys, tgtToSrc, row, srcPk, insertable, where, pars)) return null;
+        if (!TryAddKeyConditions(plan, dedupKeys, tgtToSrc, row, srcPk, where, pars)) return null;
 
         await using var cmd = _tcn!.CreateCommand();
         if (_tx != null) cmd.Transaction = _tx;
@@ -130,7 +130,7 @@ internal sealed class TargetRowStore
     private bool TryAddKeyConditions(
         TablePlan plan, IReadOnlyList<string> dedupKeys, IReadOnlyDictionary<string, string> tgtToSrc,
         IReadOnlyDictionary<string, object?> row, long srcPk,
-        IReadOnlyList<TargetColumn> insertable, List<string> where, List<(string Name, object Value)> pars)
+        List<string> where, List<(string Name, object Value)> pars)
     {
         foreach (var keyCol in dedupKeys)
         {
@@ -143,18 +143,10 @@ internal sealed class TargetRowStore
                 WarnDedupUnusable(plan, keyCol, tgtToSrc.ContainsKey(keyCol));
                 return false;
             }
-            var column = insertable.FirstOrDefault(c => c.Name.Equals(keyCol, StringComparison.OrdinalIgnoreCase));
-            AddEq(where, pars, keyCol, CompositeKeyValue(val, column));
+            AddEq(where, pars, keyCol, val);
         }
         return true;
     }
-
-    // Oracle double을 그대로 보내면 SQL real 저장값이 double로 승격되어 대조에 실패한다.
-    // real 키만 INSERT와 같은 정밀도로 맞춘다. 빈 키 방어와 다른 타입의 대조는 유지한다.
-    internal static object CompositeKeyValue(object value, TargetColumn? column) =>
-        column?.DataType.Equals("real", StringComparison.OrdinalIgnoreCase) == true
-            ? ScalarConverter.ConvertScalar(value, column)!
-            : value;
 
     /// <summary>"[컬럼] = @kN" 조건을 붙인다. 값이 없으면 "IS NULL". 매개변수 이름은 붙인 순서로 매긴다.</summary>
     private static void AddEq(List<string> where, List<(string Name, object Value)> pars, string col, object? val)
