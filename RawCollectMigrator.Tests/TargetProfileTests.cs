@@ -62,6 +62,34 @@ public sealed class TargetProfileTests
             Convert.ToInt64(Final.Transform("STD_SIGNATURES", "DELETED", legacy)));
     }
 
+    // docs/11 §N1 및 16표 변환 명세: 같은 이름의 소스 값을 상수로 덮지 않는다.
+    [Theory]
+    [InlineData("STD_ACTV_SONAR")]
+    [InlineData("STD_AI_SNIPPET")]
+    [InlineData("STD_CLASSES")]
+    [InlineData("STD_COUNTRY_CODES")]
+    [InlineData("STD_NB_SIG_SNIPPET_LINK")]
+    [InlineData("STD_NB_SNIPPET")]
+    [InlineData("STD_PULSES")]
+    [InlineData("STD_PULSE_SEGMENTS")]
+    [InlineData("STD_REFERENCE_DATA")]
+    [InlineData("STD_SIGNATURES")]
+    [InlineData("STD_TRANSIENT")]
+    [InlineData("STD_TR_FRAME")]
+    [InlineData("STD_TR_FRAME_SNIPPET_LINK")]
+    [InlineData("STD_TR_SNIPPET")]
+    [InlineData("STD_VESSEL_DATA")]
+    [InlineData("STD_WEAPON")]
+    public void All_sixteen_source_deleted_columns_follow_the_generation_value_map(string table)
+    {
+        Assert.Equal(1L, Convert.ToInt64(Final.Transform(table, "DELETED", 0)));
+        Assert.Equal(2L, Convert.ToInt64(Final.Transform(table, "DELETED", 1)));
+        Assert.Null(Final.Transform(table, "DELETED", null));
+        Assert.IsType<DBNull>(Final.Transform(table, "DELETED", DBNull.Value));
+        Assert.Equal(0L, Convert.ToInt64(Legacy.Transform(table, "DELETED", 0)));
+        Assert.Equal(1L, Convert.ToInt64(Legacy.Transform(table, "DELETED", 1)));
+    }
+
     /// <summary>
     /// 이 시험이 막는 사고: DELETED 를 상수 1 로 채우면 레거시에서 <b>삭제 표시된 행이
     /// 정상으로 되살아난다</b>. 실측(2026-11-04) STD_SIGNATURES 에 DELETED=1 이 10행 있었다.

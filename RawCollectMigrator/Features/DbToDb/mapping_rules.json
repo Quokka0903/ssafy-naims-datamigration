@@ -712,6 +712,76 @@
   },
   "valueTransforms": [
     {
+      "target": "STD_ACTV_SONAR",
+      "column": "DELETED",
+      "kind": "map",
+      "map": { "0": 1, "1": 2 },
+      "note": "docs/11 N1 — 소스 DELETED 복사: 정상/삭제 의미 보존"
+    },
+    {
+      "target": "STD_COUNTRY_CODES",
+      "column": "DELETED",
+      "kind": "map",
+      "map": { "0": 1, "1": 2 },
+      "note": "docs/11 N1 — 소스 DELETED 복사: 정상/삭제 의미 보존"
+    },
+    {
+      "target": "STD_NB_SIG_SNIPPET_LINK",
+      "column": "DELETED",
+      "kind": "map",
+      "map": { "0": 1, "1": 2 },
+      "note": "docs/11 N1 — 소스 DELETED 복사: 정상/삭제 의미 보존"
+    },
+    {
+      "target": "STD_PULSES",
+      "column": "DELETED",
+      "kind": "map",
+      "map": { "0": 1, "1": 2 },
+      "note": "docs/11 N1 — 소스 DELETED 복사: 정상/삭제 의미 보존"
+    },
+    {
+      "target": "STD_PULSE_SEGMENTS",
+      "column": "DELETED",
+      "kind": "map",
+      "map": { "0": 1, "1": 2 },
+      "note": "docs/11 N1 — 소스 DELETED 복사: 정상/삭제 의미 보존"
+    },
+    {
+      "target": "STD_REFERENCE_DATA",
+      "column": "DELETED",
+      "kind": "map",
+      "map": { "0": 1, "1": 2 },
+      "note": "docs/11 N1 — 소스 DELETED 복사: 정상/삭제 의미 보존"
+    },
+    {
+      "target": "STD_TRANSIENT",
+      "column": "DELETED",
+      "kind": "map",
+      "map": { "0": 1, "1": 2 },
+      "note": "docs/11 N1 — 소스 DELETED 복사: 정상/삭제 의미 보존"
+    },
+    {
+      "target": "STD_TR_FRAME",
+      "column": "DELETED",
+      "kind": "map",
+      "map": { "0": 1, "1": 2 },
+      "note": "docs/11 N1 — 소스 DELETED 복사: 정상/삭제 의미 보존"
+    },
+    {
+      "target": "STD_TR_FRAME_SNIPPET_LINK",
+      "column": "DELETED",
+      "kind": "map",
+      "map": { "0": 1, "1": 2 },
+      "note": "docs/11 N1 — 소스 DELETED 복사: 정상/삭제 의미 보존"
+    },
+    {
+      "target": "STD_WEAPON",
+      "column": "DELETED",
+      "kind": "map",
+      "map": { "0": 1, "1": 2 },
+      "note": "docs/11 N1 — 소스 DELETED 복사: 정상/삭제 의미 보존"
+    },
+    {
       "target": "STD_NB_SNIPPET",
       "column": "DISTANCE_M",
       "kind": "scale",
