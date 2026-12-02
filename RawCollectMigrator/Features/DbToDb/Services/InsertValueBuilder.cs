@@ -214,29 +214,6 @@ internal sealed class InsertValueBuilder
         && MigrationRules.IsClassesFillColumn(tc.Name)
         && IsNumeric(tc) && !IsSystemColumn(tc.Name);
 
-    /// <summary>
-    /// 복합키의 부모 조건. 참조 없음(0/NULL)은 INSERT와 같은 제약·센티넬 규칙으로 대조한다.
-    /// 양수 부모의 매핑 부재는 서로 다른 고아 행을 합칠 수 있어 종전처럼 대조하지 않는다.
-    /// </summary>
-    internal bool TryResolveCompositeParent(
-        TablePlan plan, TargetColumn? tc, ForeignKeyLink fk,
-        IReadOnlyDictionary<string, object?> row, long srcPk, out object? value)
-    {
-        value = null;
-        if (tc == null || MigrationRules.IsHidden(plan.TargetTable, tc.Name)) return false;
-        var raw = row.GetValueOrDefault(fk.SourceColumn);
-        if (_ids.Translate(fk.ParentSourceTable, raw) is { } mapped)
-        {
-            value = mapped;
-            return true;
-        }
-        if (ToLong(raw) > 0) return false;
-        try { value = ResolveForeignKey(plan, tc, fk, row, srcPk); }
-        catch (RowSkip) { return false; } // INSERT 단계가 기존 사유로 스킵한다.
-        // NULL은 INSERT에서 생략된다. DEFAULT가 있으면 실제 저장값을 단정할 수 없다.
-        return !(value is null or DBNull && tc.HasDefault);
-    }
-
     /// <summary>외래키 컬럼 값: 사람이 정한 부모 → 부모의 새 RECORD_ID → '참조 없음'/부모 부재 처리 순.</summary>
     private object ResolveForeignKey(
         TablePlan plan, TargetColumn tc, ForeignKeyLink fk, IReadOnlyDictionary<string, object?> row, long srcPk)

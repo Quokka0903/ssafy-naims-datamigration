@@ -64,22 +64,20 @@ internal sealed class TargetRowStore
     /// </summary>
     internal async Task<long?> FindExistingByCompositeKeyAsync(
         TablePlan plan, IReadOnlyList<string> dedupKeys, IReadOnlyDictionary<string, string> tgtToSrc,
-        IReadOnlyDictionary<string, object?> row, long srcPk,
-        IReadOnlyList<TargetColumn> insertable, InsertValueBuilder values, CancellationToken ct)
+        IReadOnlyDictionary<string, object?> row, long srcPk, CancellationToken ct)
     {
         var pfk = DedupParentLink(plan);
 
-        object? parentValue = null;
+        long? parentId = null;
         if (pfk != null)
         {
-            var tc = insertable.FirstOrDefault(c =>
-                c.Name.Equals(pfk.TargetColumn, StringComparison.OrdinalIgnoreCase));
-            if (!values.TryResolveCompositeParent(plan, tc, pfk, row, srcPk, out parentValue)) return null;
+            parentId = _ids.Translate(pfk.ParentSourceTable, row.GetValueOrDefault(pfk.SourceColumn));
+            if (parentId == null) return null;   // 부모를 못 찾으면 대조 불가 (아래 INSERT 단계에서 처리)
         }
 
         var where = new List<string>();
         var pars = new List<(string Name, object Value)>();
-        if (pfk != null) AddEq(where, pars, pfk.TargetColumn, parentValue);
+        if (pfk != null && parentId is { } pid) AddEq(where, pars, pfk.TargetColumn, pid);
         if (!TryAddKeyConditions(plan, dedupKeys, tgtToSrc, row, srcPk, where, pars)) return null;
 
         await using var cmd = _tcn!.CreateCommand();

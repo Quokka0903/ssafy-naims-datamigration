@@ -303,8 +303,7 @@ internal sealed partial class TableMigrator
 
         var plan = run.Plan;
         var res = run.Result;
-        var existingId = await _svc.Store.FindExistingByCompositeKeyAsync(
-            plan, run.DedupKeys, run.TargetToSource, row, srcPk, run.Insertable, _svc.Values, ct);
+        var existingId = await _svc.Store.FindExistingByCompositeKeyAsync(plan, run.DedupKeys, run.TargetToSource, row, srcPk, ct);
         if (existingId is not { } eid) return false;
 
         // [찾기:충돌해결] 타겟에 부합하는 행이 이미 있다. 사람이 정해 둔 것이 있으면 그대로 한다.
