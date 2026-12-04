@@ -311,19 +311,25 @@ public sealed class CollectionViewModel : ObservableObject
             ProgressText = $"[{p.DoneCollections}/{p.TotalCollections}] {p.CurrentFolder} — {p.Phase}";
         });
 
+        // [찾기:수집로그] 어떻게 끝났든(정상·취소·오류) logs/collection_last.log 에 남긴다. 대화상자보다 먼저 —
+        //   모달을 열어 둔 채 앱이 죽어도 결과는 남아 있게.
+        var label = dryRun ? "시험 실행" : "마이그레이션";
         try
         {
             await MigrationExecutor.RunAsync(
                 Session.TargetConn, selected, progress, _cts.Token, CurrentOptions(dryRun));
+            CollectionRunLog.Write(label, selected, CollectionRunOutcome.Completed);
             ReportResult(selected, dryRun);
         }
         catch (OperationCanceledException)
         {
             ProgressText = "취소됨";
+            CollectionRunLog.Write(label, selected, CollectionRunOutcome.Cancelled);
         }
         catch (Exception ex)
         {
             ProgressText = $"오류: {ex.Message}";
+            CollectionRunLog.Write(label, selected, CollectionRunOutcome.Failed, ex.Message);
             _dialogs.ShowError(ex.Message, "마이그레이션 오류");
         }
         finally
