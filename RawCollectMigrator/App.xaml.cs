@@ -108,6 +108,5 @@ public partial class App : Application
     }
 
     /// <summary>예외 메시지에 접속문자열이 섞일 수 있으므로 password/pwd 값을 마스킹한다.</summary>
-    private static string MaskSecrets(string s) =>
-        Regex.Replace(s, @"(password|pwd)\s*=\s*[^;""'\s]*", "$1=****", RegexOptions.IgnoreCase);
+    private static string MaskSecrets(string s) => Infrastructure.SecretStore.MaskInText(s);
 }

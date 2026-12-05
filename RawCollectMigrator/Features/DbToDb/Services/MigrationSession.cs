@@ -423,8 +423,5 @@ public sealed partial class MigrationSession
     }
 
     /// <summary>접속문자열에서 비밀번호만 가린다(산출물 노출 방지).</summary>
-    private static string MaskConn(string conn) =>
-        string.IsNullOrEmpty(conn) ? "" :
-        System.Text.RegularExpressions.Regex.Replace(
-            conn, @"(?i)\b(password|pwd)\s*=\s*[^;]*", "$1=***");
+    private static string MaskConn(string conn) => RawCollectMigrator.Infrastructure.SecretStore.Mask(conn);
 }

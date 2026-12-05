@@ -45,8 +45,7 @@ public static class DbProvider
         var cls = mode == DbConnectionMode.Odbc
             ? "OdbcConnection"
             : (kind == DbProviderKind.Oracle ? "OracleConnection" : "SqlConnection");
-        var masked = System.Text.RegularExpressions.Regex.Replace(
-            connectionString ?? "", @"(?i)(password|pwd)\s*=\s*[^;]*", "$1=***");
+        var masked = RawCollectMigrator.Infrastructure.SecretStore.Mask(connectionString ?? "");
         return $"[시도] {cls} · {DisplayName(kind)}/{ModeName(mode)} · 길이 {(connectionString ?? "").Length}"
              + "\n        " + masked;
     }

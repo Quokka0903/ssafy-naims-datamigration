@@ -256,7 +256,7 @@ public sealed class GateReviewViewModel : DialogViewModel
     private static string Describe(string conn)
     {
         if (string.IsNullOrWhiteSpace(conn)) return "(미지정)";
-        var masked = Regex.Replace(conn, @"(?i)\b(password|pwd)\s*=\s*[^;]*", "$1=***");
+        var masked = RawCollectMigrator.Infrastructure.SecretStore.Mask(conn);
         return masked.Length > 200 ? masked[..200] + "…" : masked;
     }
 

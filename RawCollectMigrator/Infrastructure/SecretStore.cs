@@ -55,7 +55,7 @@ public static class SecretStore
     /// <summary>접속문자열에서 비밀번호 <b>값</b>만 지운다(키는 남겨 사용자가 채우기 쉽게).</summary>
     public static string StripPassword(string conn) =>
         string.IsNullOrEmpty(conn) ? "" :
-        Regex.Replace(conn, @"(?i)\b(password|pwd)\s*=\s*[^;]*", "$1=");
+        Regex.Replace(conn, PasswordPair, "$1=");
 
     /// <summary>접속문자열의 비밀번호 값(없으면 빈 문자열).</summary>
     public static string PasswordOf(string conn) =>
@@ -80,7 +80,7 @@ public static class SecretStore
     {
         if (string.IsNullOrEmpty(conn) || string.IsNullOrEmpty(password)) return conn ?? "";
         if (Regex.IsMatch(conn, @"(?i)\b(?:password|pwd)\s*="))
-            return Regex.Replace(conn, @"(?i)\b(password|pwd)\s*=\s*[^;]*",
+            return Regex.Replace(conn, PasswordPair,
                                  m => m.Groups[1].Value + "=" + password);
 
         var key = Regex.IsMatch(conn, @"(?i)\b(?:uid|dsn|driver|dbq)\s*=") ? "Pwd" : "Password";
@@ -88,8 +88,23 @@ public static class SecretStore
         return t + (t.EndsWith(';') ? "" : ";") + key + "=" + password + ";";
     }
 
-    /// <summary>로그·화면에 내보낼 때 쓰는 마스킹(비밀번호 값을 *** 로).</summary>
+    // [NAIMS-ISSUE:MASK-QUOTED-SECRET]
+    //   예전 마스킹 정규식은 값을 `[^;]*` 로 잡았다. 비밀번호가 따옴표·중괄호로 감싸여 안에 ';' 가 있으면
+    //   (예: Password="a;b" · Pwd={a;b}) 첫 ';' 에서 멈춰 뒤쪽(b")이 보고서·로그·크래시 로그에 그대로 남았다.
+    //   같은 식이 7곳에 복사돼 있었고, 크래시 로그용은 따옴표에서 멈춰 따옴표 값을 통째로 흘렸다.
+    //   값의 세 형태 — {…} · "…" · '…' — 는 한 덩어리로 보고, 그 밖에는 종전처럼 다음 ';' 까지로 본다.
+    //   (닫는 괄호가 없는 깨진 값은 종전 동작으로 떨어진다.)
+    private const string PasswordPair = @"(?i)\b(password|pwd)\s*=\s*(?:\{[^}]*\}|""[^""]*""|'[^']*'|[^;]*)";
+
+    /// <summary>로그·화면에 내보낼 때 쓰는 마스킹(비밀번호 값을 *** 로). 접속문자열 전용 — 값은 따옴표·중괄호로 감싸도 된다.</summary>
     public static string Mask(string conn) =>
-        string.IsNullOrEmpty(conn) ? "" :
-        Regex.Replace(conn, @"(?i)\b(password|pwd)\s*=\s*[^;]*", "$1=***");
+        string.IsNullOrEmpty(conn) ? "" : Regex.Replace(conn, PasswordPair, "$1=***");
+
+    /// <summary>
+    /// 접속문자열이 <b>문장 속에 섞인</b> 글(예외 메시지·크래시 로그)에서 비밀번호 값을 가린다(**** 로).
+    /// 따옴표·중괄호로 감싼 값은 한 덩어리로, 그 밖의 값은 공백·따옴표·';' 앞에서 멈춘다 — 문장의 나머지는 남긴다.
+    /// </summary>
+    public static string MaskInText(string text) =>
+        string.IsNullOrEmpty(text) ? "" :
+        Regex.Replace(text, @"(?i)\b(password|pwd)\s*=\s*(?:\{[^}]*\}|""[^""]*""|'[^']*'|[^;""'\s]*)", "$1=****");
 }

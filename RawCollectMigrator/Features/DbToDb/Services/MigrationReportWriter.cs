@@ -24,12 +24,7 @@ internal sealed class MigrationReportWriter
         _ids = ids;
     }
     /// <summary>커넥션 문자열에서 비밀번호만 가린다(보고서·로그 노출 방지).</summary>
-    internal static string MaskConn(string conn)
-    {
-        if (string.IsNullOrEmpty(conn)) return "";
-        return System.Text.RegularExpressions.Regex.Replace(
-            conn, @"(?i)\b(password|pwd)\s*=\s*[^;]*", "$1=***");
-    }
+    internal static string MaskConn(string conn) => RawCollectMigrator.Infrastructure.SecretStore.Mask(conn);
 
     /// <summary>
     /// 이관 종합 보고서를 파일로 남긴다. exe 옆 logs\dbtodb_report_&lt;stamp&gt;.txt.
