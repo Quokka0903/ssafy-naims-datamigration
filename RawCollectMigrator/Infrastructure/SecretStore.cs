@@ -57,6 +57,20 @@ public static class SecretStore
         string.IsNullOrEmpty(conn) ? "" :
         Regex.Replace(conn, PasswordPair, "$1=");
 
+    // [NAIMS-ISSUE:PASSWORD-SEMICOLON]
+    /// <summary>
+    /// 입력한 비밀번호를 접속문자열에 실을 수 없는 이유(실을 수 있으면 null).
+    /// 접속문자열은 값을 ';' 에서 끊는다. 저장·복원 경로(<see cref="PasswordOf"/> · <see cref="WithPassword"/>)는
+    /// 따옴표 규칙을 쓰지 않으므로 ';' 가 든 비밀번호는 저장 후 재접속 때 잘리거나 문자열이 깨진다.
+    /// 지원하지 않기로 했으므로(2026-12-05 사용자 결정) 입력 단계에서 거부한다 — 연결을 시도하지도 않는다
+    /// (잘린 비밀번호로 시도하면 계정 잠김 가드에 걸린다).
+    /// </summary>
+    public static string? PasswordProblem(string? password) =>
+        password != null && password.Contains(';')
+            ? "비밀번호에 세미콜론(;)이 들어 있습니다. 접속문자열은 ';' 에서 값이 끊겨, 저장된 접속 정보로 다시 붙을 때 " +
+              "비밀번호가 잘리거나 문자열이 깨집니다. ';' 가 없는 비밀번호를 쓰거나 DB 계정의 비밀번호를 바꿔 주세요."
+            : null;
+
     /// <summary>접속문자열의 비밀번호 값(없으면 빈 문자열).</summary>
     public static string PasswordOf(string conn) =>
         Regex.Match(conn ?? "", @"(?i)\b(?:password|pwd)\s*=\s*([^;]*)").Groups[1].Value.Trim();

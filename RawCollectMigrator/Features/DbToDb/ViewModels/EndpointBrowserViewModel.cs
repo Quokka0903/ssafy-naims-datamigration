@@ -241,6 +241,8 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
             return;
         }
 
+        if (!PasswordAcceptable(pwd, "접속 시험")) return;
+
         int done = 0;
         try
         {
@@ -254,6 +256,14 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
             ReportProbe(targets);
         }
         catch (Exception ex) { Status = "접속 시험 오류: " + ex.Message; }
+    }
+
+    /// <summary>비밀번호를 접속문자열에 실을 수 있는지(';' 불가) 확인하고, 안 되면 안내하고 false.</summary>
+    private bool PasswordAcceptable(string pwd, string title)
+    {
+        if (Integrated || SecretStore.PasswordProblem(pwd) is not { } why) return true;
+        _dialogs.ShowWarning(why, title);
+        return false;
     }
 
     private void ReportProbe(List<DbEndpoint> targets)
@@ -305,6 +315,8 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
             return;
         }
 
+        if (!PasswordAcceptable(_password(), "소스로 사용")) return;
+
         var mode = ResolveMode(ep);
         // 비밀번호는 창에 입력한 값을 그대로 실어 보낸다(사용자가 방금 입력한 것).
         var conn = ep.BuildConnectionString(mode, User.Trim(), _password(), Integrated);
@@ -332,6 +344,7 @@ public sealed class EndpointBrowserViewModel : DialogViewModel
             _dialogs.ShowWarning("DB 선택 창이 연결되지 않았습니다 — 타겟 DB 를 고를 수 없습니다.", "타겟으로 사용");
             return;
         }
+        if (!PasswordAcceptable(_password(), "타겟으로 사용")) return;
         var serverConn = ep.BuildConnectionString(DbConnectionMode.Direct, User.Trim(), _password(), Integrated);
         var db = _pickDatabase(serverConn, ep.Target);
         if (string.IsNullOrEmpty(db)) return;   // 취소 — 탐색 창은 그대로 둔다
