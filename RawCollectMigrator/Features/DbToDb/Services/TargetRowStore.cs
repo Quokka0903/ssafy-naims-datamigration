@@ -84,7 +84,8 @@ internal sealed class TargetRowStore
 
         await using var cmd = _tcn!.CreateCommand();
         if (_tx != null) cmd.Transaction = _tx;
-        cmd.CommandText = $"SELECT TOP 1 RECORD_ID FROM [{plan.TargetTable}] WHERE {string.Join(" AND ", where)}";
+        // ORDER BY — 같은 키의 행이 여러 벌이면(기준본의 중복 적재) 어느 것을 재사용할지가 실행마다 같아야 한다.
+        cmd.CommandText = $"SELECT TOP 1 RECORD_ID FROM [{plan.TargetTable}] WHERE {string.Join(" AND ", where)} ORDER BY RECORD_ID";
         foreach (var (nm, v) in pars)
         {
             var p = cmd.CreateParameter();
@@ -132,19 +133,44 @@ internal sealed class TargetRowStore
         IReadOnlyDictionary<string, object?> row, long srcPk,
         IReadOnlyList<TargetColumn> insertable, List<string> where, List<(string Name, object Value)> pars)
     {
-        foreach (var keyCol in dedupKeys)
+        object? Resolve(string keyCol)
         {
-            object? val = tgtToSrc.TryGetValue(keyCol, out var srcCol)
+            object? v = tgtToSrc.TryGetValue(keyCol, out var srcCol)
                 ? _crypto.ResolveValue(plan.SourceTable, srcCol, row.GetValueOrDefault(srcCol), srcPk)
                 : null;
-            val = LegacyText.NormalizeValue(val);   // [NAIMS-ISSUE:CHAR-PADDING] 대조 규칙도 LegacyText 한 곳에서만
+            return LegacyText.NormalizeValue(v);   // [NAIMS-ISSUE:CHAR-PADDING] 대조 규칙도 LegacyText 한 곳에서만
+        }
+
+        var values = dedupKeys.Select(k => (Key: k, Val: Resolve(k))).ToList();
+        var fallback = BlankKeyFallbackRule.Applies(plan, values);   // 이름이 빈 행에 한해서만 켜진다
+
+        foreach (var (keyCol, val) in values)
+        {
+            var column = insertable.FirstOrDefault(c => c.Name.Equals(keyCol, StringComparison.OrdinalIgnoreCase));
+            if (val is string { Length: 0 } && fallback != null)
+            {
+                AddEq(where, pars, keyCol, "");   // 빈 문자열끼리 대조(NULL 은 여기 오지 않는다)
+                continue;
+            }
             if (val is null or DBNull || (val is string es && es.Length == 0))
             {
                 WarnDedupUnusable(plan, keyCol, tgtToSrc.ContainsKey(keyCol));
                 return false;
             }
-            var column = insertable.FirstOrDefault(c => c.Name.Equals(keyCol, StringComparison.OrdinalIgnoreCase));
             AddEq(where, pars, keyCol, CompositeKeyValue(val, column));
+        }
+
+        if (fallback == null) return true;
+        foreach (var extra in fallback.ExtraColumns)
+        {
+            var val = Resolve(extra);
+            if (val is null or DBNull || (val is string es && es.Length == 0))
+            {
+                WarnDedupUnusable(plan, extra, tgtToSrc.ContainsKey(extra));
+                return false;
+            }
+            var column = insertable.FirstOrDefault(c => c.Name.Equals(extra, StringComparison.OrdinalIgnoreCase));
+            AddEq(where, pars, extra, CompositeKeyValue(val, column));
         }
         return true;
     }

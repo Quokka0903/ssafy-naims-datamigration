@@ -56,6 +56,10 @@ public static class MigrationPlan
                 //   CWFM300L_D_SEG2·CWFM300H_D_SEG2 네 건이 있다. 이름의 U/D(상승·하강)와
                 //   SEG1/SEG2 가 실제 구분자다. SEGMENT_NAME 을 빼면 37행이 30행으로 뭉개졌다.
                 DedupKeyColumns = ["SEGMENT_NAME", "FREQ_START", "FREQ_STOP", "MODULATION", "SEG_LEN_MS_MIN", "SEG_LEN_MS_MAX"],
+                // [NAIMS-ISSUE:BLANK-NAME-KEY] 소스 SEGMENT_ID 32~35 는 이름이 공백 16칸(빈 이름)이라 위 키로는 대조가 안 돼
+                //   재실행마다 4행씩 다시 들어갔다. 이름이 비면 변경시각을 키에 더해 대조한다(2026-12-05 사용자 승인).
+                //   빈 이름 행 4건은 제원이 같고(0/0/312/312) 시각만 달라 시각이 곧 구분자다.
+                BlankKeyFallback = new BlankKeyFallback("SEGMENT_NAME", ["CHNG_DATETIME"]),
                 Note = "재이관 중복 방지: (ACTIVE_SONAR, 주파수/변조/길이) 복합키 dedup." },
 
         new() { SourceTable = "DB_DIST_GROUP", TargetTable = "STD_DB_DIST_GROUP", SourcePk = "GROUP_ID" },

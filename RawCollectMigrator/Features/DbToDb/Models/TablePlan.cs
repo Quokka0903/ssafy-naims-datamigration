@@ -39,6 +39,12 @@ public sealed class TablePlan
     public IReadOnlyList<string> DedupKeyColumns { get; init; } = Array.Empty<string>();
 
     /// <summary>
+    /// 키 컬럼 하나가 빈 문자열인 행에 한해 대조 키를 바꾸는 규칙(<see cref="BlankKeyFallback"/>). 없으면 null —
+    /// 그러면 키가 빈 행은 종전처럼 대조하지 않고 INSERT 한다.
+    /// </summary>
+    public BlankKeyFallback? BlankKeyFallback { get; init; }
+
+    /// <summary>
     /// 링크(매핑) 테이블 전용 멱등. 이 테이블의 존재 의의는 "옮긴 부모들의 연관관계 보존"이므로,
     /// 부모 단위 스킵을 쓰지 않고 **모든 FK의 타겟 값(튜플)** 으로 대조한다.
     /// 같은 FK 조합이 이미 있으면 재사용(스킵), 없으면 INSERT — 부모가 기존이든 신규든
