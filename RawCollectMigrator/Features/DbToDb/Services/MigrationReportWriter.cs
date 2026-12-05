@@ -68,6 +68,7 @@ internal sealed class MigrationReportWriter
         sb.AppendLine();
 
         AppendFrameReview(sb, report);
+        sb.Append(BuildConflictSection(report));
 
         sb.AppendLine("[소스 PK → 타겟 RECORD_ID 매핑]  (재사용/신규 모두 포함)");
         string? curTable = null;
@@ -92,6 +93,37 @@ internal sealed class MigrationReportWriter
         System.IO.File.WriteAllText(path, sb.ToString(), new System.Text.UTF8Encoding(false));
         return path;
     }
+    /// <summary>
+    /// 멱등 충돌 요약 — 복합 자연키로 「이미 있다」고 재사용한 행 중 <b>소스에서 오는 값과 타겟 값이 다른</b> 것(표별 건수와 다른 컬럼).
+    /// 재사용은 키만 맞으면 값은 보지 않으므로, 이것이 「재사용한 행이 소스와 정말 같은가」에 대한 유일한 증거다 —
+    /// 그런데 종전 보고서 파일에는 없어 밤샘 실행에서 정밀도를 가늠할 방법이 없었다(게이트 화면은 건수만 보인다).
+    /// <b>값은 적지 않는다</b> — 복호화한 이름 등 실명이 보고서 파일에 남지 않게(사후 검증의 이름 판독과 같은 방침).
+    /// 범위: 복합키 재사용 행만 비교한다(자연키 재사용·부모단위 스킵·링크 재사용 행은 비교하지 않는다). 표당 기록 상한 300건.
+    /// </summary>
+    internal static string BuildConflictSection(MigrationReport report)
+    {
+        var withConflicts = report.Tables.Where(t => t.Conflicts.Count > 0).ToList();
+        var sb = new StringBuilder();
+        if (withConflicts.Count == 0)
+        {
+            sb.AppendLine("[멱등 충돌] 없음 — 복합키로 재사용한 행 중 값이 소스와 다른 행이 없다(값은 비교했고, 자연키·부모단위·링크 재사용 행은 비교 대상이 아니다)");
+            sb.AppendLine();
+            return sb.ToString();
+        }
+
+        sb.AppendLine("[멱등 충돌 — 복합키로 재사용했는데 소스와 값이 다른 행]  (값은 적지 않는다 · 표당 기록 상한 300건)");
+        foreach (var t in withConflicts)
+        {
+            var columns = t.Conflicts.SelectMany(c => c.Diffs).GroupBy(d => d.Column, StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(g => $"{g.Key}×{g.Count()}");
+            sb.AppendLine($"  {t.Source,-22} → {t.Target,-28} {t.Conflicts.Count,4}행  다른 컬럼: {string.Join(", ", columns)}");
+        }
+        sb.AppendLine($"  합계 {withConflicts.Sum(t => t.Conflicts.Count)}행 — 정할 것은 게이트 화면의 [멱등 충돌 해결](유지가 기본)");
+        sb.AppendLine();
+        return sb.ToString();
+    }
+
     private void AppendFrameReview(StringBuilder sb, MigrationReport report)
     {
         foreach (var table in report.Tables.Where(t => t.FrameDuplicateCandidates.Count > 0))
