@@ -144,7 +144,7 @@ internal sealed class ConflictHandler
     /// 충돌 판정용 값 비교. 이관이 만든 값끼리 맞대는 것이라 단위·말머리 변환은 이미 끝나 있다.
     /// 남는 것은 표현 차이뿐이므로, 바이트·공백·부동소수 오차만 흡수한다.
     /// </summary>
-    private static bool SameForConflict(object? a, object? b)
+    internal static bool SameForConflict(object? a, object? b)
     {
         bool na = a is null or DBNull, nb = b is null or DBNull;
         if (na || nb) return na && nb;
@@ -159,7 +159,7 @@ internal sealed class ConflictHandler
                              StringComparison.Ordinal);
     }
 
-    private static string ShowVal(object? v) => v switch
+    internal static string ShowVal(object? v) => v switch
     {
         null or DBNull => "(없음)",
         byte[] b => $"({b.Length:N0} 바이트)",
