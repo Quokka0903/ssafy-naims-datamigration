@@ -124,15 +124,11 @@ public sealed partial class MigrationSession
         //   · 자료 문제(참조 파일 부재·소스 고아 FK) → 우리가 고칠 수 없다. 사람이 판단할 경고.
         //   예전에는 둘을 합쳐 "오류 0" 을 차단 기준으로 썼는데, 파일 몇 건 없다고 700행 이관이
         //   통째로 막혔다. 안전장치가 일을 막기만 하면 결국 꺼버리게 된다.
-        int Sum(string kind) => r.Tables.Sum(t => t.SkipReasons.TryGetValue(kind, out var n) ? n : 0);
+        int Sum(string kind) => SumSkips(r, kind);
 
-        int codeErrors = Sum(SkipKind.TypeCast)
-                       + Sum(SkipKind.FkUndeclared)
-                       + Sum(SkipKind.NoRule)
-                       + Sum(SkipKind.RuleNotImplemented)
-                       + Sum(SkipKind.Exception);
+        int codeErrors = CountCodeDefects(r);
         g.Add("코드·매핑 결함", codeErrors.ToString(), "0", codeErrors == 0, true,
-              codeErrors == 0 ? "" : "타입 변환·미선언 FK·규칙 없음·정체불명 예외 — 매핑 계획을 고쳐야 합니다.");
+              codeErrors == 0 ? "" : "타입 변환·미선언 FK·규칙 없음·정체불명 예외·테이블 전체 실패 — 매핑 계획을 고쳐야 합니다.");
 
         int missing = Sum(SkipKind.MissingFile);
         if (missing > 0)
@@ -171,8 +167,22 @@ public sealed partial class MigrationSession
     private static int SumSkips(MigrationReport r, string kind) =>
         r.Tables.Sum(t => t.SkipReasons.TryGetValue(kind, out var n) ? n : 0);
 
+    /// <summary>
+    /// 「우리가 고쳐야 하는 결함」 건수 — 게이트 차단 기준. 자료 문제(참조 파일 부재·소스 고아 FK)는 넣지 않는다.
+    /// [NAIMS-ISSUE:TABLE-FAILURE-GATE] 테이블 전체 실패도 여기에 든다: 한 표가 통째로 빠진 채 승인되면
+    /// 커밋 때 그 표의 일부 행만 들어가 부모단위 스킵이 재실행에서 나머지를 영구 누락시킬 수 있다.
+    /// G3(DryRun)과 G4(Trial)가 같은 기준을 쓰도록 한 곳에 둔다.
+    /// </summary>
+    internal static int CountCodeDefects(MigrationReport r) =>
+          SumSkips(r, SkipKind.TypeCast)
+        + SumSkips(r, SkipKind.FkUndeclared)
+        + SumSkips(r, SkipKind.NoRule)
+        + SumSkips(r, SkipKind.RuleNotImplemented)
+        + SumSkips(r, SkipKind.Exception)
+        + SumSkips(r, SkipKind.TableFailed);
+
     /// <summary>G4 — 차단 테이블 · 코드/매핑 결함 · 오류 표본 수.</summary>
-    private static void AddG4DefectChecks(GateScore g, MigrationReport r)
+    internal static void AddG4DefectChecks(GateScore g, MigrationReport r)
     {
         int blocked = r.Tables.Count(t => t.Blocked);
         g.Add("차단 테이블", blocked.ToString(), "0", blocked == 0, true,
@@ -185,13 +195,9 @@ public sealed partial class MigrationSession
         //   실측 로그에서 "오류 58 → 차단" 인데 그 58 이 전부 파일부재·FK 스킵의 표본이었다.
         //   안전장치가 자기 경고를 차단 사유로 되먹임하면 사람은 결국 그것을 꺼 버린다.
         //   차단은 '우리가 고쳐야 하는 결함' 에만 건다. 총 오류 표본 수는 참고로만 보여 준다.
-        int codeErrors = SumSkips(r, SkipKind.TypeCast)
-                       + SumSkips(r, SkipKind.FkUndeclared)
-                       + SumSkips(r, SkipKind.NoRule)
-                       + SumSkips(r, SkipKind.RuleNotImplemented)
-                       + SumSkips(r, SkipKind.Exception);
+        int codeErrors = CountCodeDefects(r);
         g.Add("코드·매핑 결함", codeErrors.ToString(), "0", codeErrors == 0, true,
-              codeErrors == 0 ? "" : "타입변환·미선언FK·규칙없음·정체불명 예외 — 도구를 고쳐야 합니다.");
+              codeErrors == 0 ? "" : "타입변환·미선언FK·규칙없음·정체불명 예외·테이블 전체 실패 — 도구를 고쳐야 합니다.");
         g.Add("오류 표본 수", r.TotalErrors.ToString(), "참고", true, false,
               r.TotalErrors == 0 ? "" : "스킵 사유 표본을 포함한 수치입니다(테이블당 20건 상한) — 아래 사유별 건수를 보세요.");
     }

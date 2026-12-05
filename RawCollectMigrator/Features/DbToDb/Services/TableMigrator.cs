@@ -61,7 +61,7 @@ internal sealed partial class TableMigrator
         var tgtCols = _tgt.Columns(plan.TargetTable);
         if (FindPlanError(plan, srcCols, tgtCols) is { } planError)
         {
-            res.Errors.Add(planError);
+            res.RecordTableFailure(planError);   // 표 전체가 빠진다 — 게이트가 잡도록 사유 분류까지 남긴다
             return;
         }
 

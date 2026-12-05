@@ -236,7 +236,11 @@ public sealed class DbToDbExecutor
             }
             catch (Exception ex)
             {
-                res.Errors.Add(ExceptionText.Describe(ex));
+                // 취소는 여기서 삼키지 않는다 — 마지막 테이블에서 취소되면 루프가 끝나 다음 ThrowIfCancellationRequested 를
+                // 못 만나고 그대로 커밋 단계로 넘어갈 수 있다(커밋 토큰이 이미 취소라 실제로는 롤백되지만, 의도를 코드로 못 박는다).
+                if (ex is OperationCanceledException) throw;
+                // 테이블 전체 실패는 사유 분류까지 남긴다 — 그래야 게이트가 승인을 막는다(SkipKind.TableFailed).
+                res.RecordTableFailure(ExceptionText.Describe(ex));
             }
             _log("  " + res.Summary);
             LogErrorDetail(res);

@@ -32,4 +32,10 @@ internal static class SkipKind
     public const string MissingFile = "파일없음";
     /// <summary>분류되지 않은 예외.</summary>
     public const string Exception = "예외";
+
+    // [NAIMS-ISSUE:TABLE-FAILURE-GATE] 행 하나가 아니라 <b>테이블 전체</b>가 이관되지 않은 경우.
+    //   예전에는 이 경우가 TableResult.Errors 표본 한 줄로만 남고 사유 분류가 없어, 사유 분류로 판정하는 게이트가
+    //   못 잡았다 — 그 표가 통째로 빠진 채 커밋 승인이 가능했다(오류 표본 수는 「참고」일 뿐 차단이 아니다).
+    /// <summary>테이블 전체 실패 — 계획 오류(소스 컬럼·타겟 스키마 없음 등) 또는 소스 읽기·기타 예기치 않은 예외.</summary>
+    public const string TableFailed = "테이블-실패";
 }
