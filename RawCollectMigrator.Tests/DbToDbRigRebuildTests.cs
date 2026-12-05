@@ -95,6 +95,64 @@ public class DbToDbRigRebuildTests
         Assert.NotNull(o.RebuildBlockReason());
     }
 
+    /// <summary>
+    /// 이관 대상 표(와 산출 자식표)를 <b>참조하는 계획 밖의 표</b>(직접·간접)를 먼저 비운다.
+    /// 재구축은 이 표들이 행을 붙들고 있으면 FK 위반으로 멈추도록 만들어져 있다(옳은 방어선) — 그래서 기준본(운영 사본)처럼
+    /// 다른 트랙의 표가 차 있는 DB 에서는 그대로는 시작할 수 없다. 현장의 「빈 타겟」은 이 표들도 비어 있으므로 같은 상태로 맞춘다.
+    /// 코드표·시드 행(이관 대상을 참조하지 않는 표)은 건드리지 않는다 — 현장에도 있는 것이다.
+    /// 쓰기 가드(<see cref="DbToDbRigCommitTests.RefuseReason"/>)를 통과한 1회용 시험 DB 에서만 호출한다.
+    /// </summary>
+    private static async Task<List<(string Table, int Rows)>> ClearPlanDependentsAsync(string conn)
+    {
+        var plan = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in MigrationPlan.Defaults())
+        {
+            plan.Add(p.TargetTable);
+            if (p.DerivedChild is { } dc) plan.Add(dc.TargetTable);
+        }
+
+        await using var cn = new SqlConnection(conn);
+        await cn.OpenAsync();
+
+        var edges = new List<(string Child, string Parent)>();
+        await using (var q = cn.CreateCommand())
+        {
+            q.CommandText = "SELECT OBJECT_NAME(parent_object_id), OBJECT_NAME(referenced_object_id) FROM sys.foreign_keys";
+            await using var r = await q.ExecuteReaderAsync();
+            while (await r.ReadAsync()) edges.Add((r.GetString(0), r.GetString(1)));
+        }
+
+        // 계획 표를 (직접·간접) 참조하는 표 = 계획 표에서 자식 방향으로 닫힌 집합
+        var dependents = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var frontier = new Queue<string>(plan);
+        while (frontier.Count > 0)
+        {
+            var parent = frontier.Dequeue();
+            foreach (var (child, par) in edges)
+                if (par.Equals(parent, StringComparison.OrdinalIgnoreCase) && !plan.Contains(child) && dependents.Add(child))
+                    frontier.Enqueue(child);
+        }
+
+        // 자식이 먼저 지워지도록 여러 번 시도한다(FK 위반 = 아직 자식이 남아 있음). 진척이 없으면 멈춘다.
+        var cleared = new List<(string, int)>();
+        var remaining = new HashSet<string>(dependents, StringComparer.OrdinalIgnoreCase);
+        while (remaining.Count > 0)
+        {
+            int progress = 0;
+            foreach (var t in remaining.ToList())
+            {
+                await using var cmd = cn.CreateCommand();
+                cmd.CommandText = $"DELETE FROM [{t}]";
+                cmd.CommandTimeout = 300;
+                try { var n = await cmd.ExecuteNonQueryAsync(); cleared.Add((t, n)); remaining.Remove(t); progress++; }
+                catch (SqlException ex) when (ex.Number == 547) { /* 아직 이 표를 참조하는 자식이 남음 */ }
+            }
+            if (progress == 0)
+                throw new InvalidOperationException("이관 대상을 참조하는 표를 비우지 못했다: " + string.Join(", ", remaining));
+        }
+        return cleared;
+    }
+
     /// <summary>전량 재구축으로 빈 상태에서 첫 이관 → 같은 입력 재실행(멱등 보충). 두 번째는 적재 0 이어야 한다.</summary>
     [SkippableFact]
     public async Task Rig_Rebuild_then_RerunInsertsNothing()
@@ -105,6 +163,10 @@ public class DbToDbRigRebuildTests
         Skip.If(refuse != null, "쓰기 차단 — " + refuse);
 
         await CryptoContext.DiscoverOracleCryptoAsync(SrcConn!, DbConnectionMode.Odbc, _ => { });
+
+        var cleared = await ClearPlanDependentsAsync(DstConn!);
+        foreach (var (table, rows) in cleared.Where(c => c.Rows > 0))
+            _out.WriteLine($"  사전 정리(이관 대상을 참조하는 계획 밖 표): {table} {rows:N0}행 삭제");
 
         long before = await TotalRowsAsync(DstConn!);
         var run1 = await new DbToDbExecutor(Options(rebuild: true), _ => { }).RunAsync(CancellationToken.None);
