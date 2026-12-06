@@ -88,6 +88,14 @@ public sealed class DbToDbExecutor
         string modeLabel = ModeLabel(_opt.Mode);
         LogRunHeader(modeLabel);
 
+        // 준비 단계(스키마·복호화 확인)에서 죽거나 취소돼도 중단 보고서를 남긴다 — 트랜잭션 구간만 감싸면 그 앞은 흔적이 없다.
+        try { return await RunCoreAsync(report, modeLabel, stamp, ct); }
+        catch (Exception ex) { WriteAbortReport(report, modeLabel, stamp, ex); throw; }
+    }
+
+    private async Task<MigrationReport> RunCoreAsync(MigrationReport report, string modeLabel, string stamp, CancellationToken ct)
+    {
+
         // 1) 대상 테이블 선정: 분류 제외 + 이관제외 반영 + FK 위상 정렬
         var plans = SelectPlans();
         _log($"이관 대상 {plans.Count}개 테이블 (제외 분류: {string.Join(", ", _opt.ExcludeCategories)})");
@@ -141,6 +149,21 @@ public sealed class DbToDbExecutor
         catch (Exception ex) { _log("[보고서] 기록 실패 — " + ex.Message); }
 
         return report;
+    }
+
+    /// <summary>
+    /// 예외·취소로 끝난 실행의 보고서. 종전에는 아무 파일도 남지 않아 밤샘 실행이 중간에 죽으면 사유를 로그 밖에서 찾을 수 없었다.
+    /// 보고서를 못 써도 원래 예외를 가리지 않는다.
+    /// </summary>
+    private void WriteAbortReport(MigrationReport report, string modeLabel, string stamp, Exception ex)
+    {
+        try
+        {
+            var note = ex is OperationCanceledException ? "사용자 취소" : ExceptionText.Describe(ex);
+            var p = new MigrationReportWriter(_opt, _crypto, _ids).WriteReportFile(report, modeLabel + " — 중단", stamp, note);
+            _log($"[보고서] 중단 보고서 {p}");
+        }
+        catch (Exception wex) { _log("[보고서] 중단 보고서 기록 실패 — " + wex.Message); }
     }
 
     /// <summary>실행 방식의 사람이 읽는 이름.</summary>
