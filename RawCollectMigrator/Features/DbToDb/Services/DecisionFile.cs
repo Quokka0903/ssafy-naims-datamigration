@@ -17,15 +17,16 @@ internal static class DecisionFile
     /// 결정 사전을 읽는다. 없으면 빈 사전. 잠김 등 읽기 오류는 파일을 건드리지 않고 빈 사전.
     /// JSON 이 깨졌으면 파일을 <c>.broken_&lt;시각&gt;</c> 으로 옮기고(다음 저장이 덮어쓰지 않게) 빈 사전.
     /// </summary>
-    internal static Dictionary<string, T> Read<T>(string path, IEqualityComparer<string> comparer)
+    // strict: 「읽은 것에 겹쳐 다시 쓰는」 저장 경로용이다 — 잠김 등으로 못 읽은 것을 빈 사전으로 오인해 겹쳐 쓰면
+    //   안 보이던 결정이 지워지므로, strict 이면 읽기 오류(잠김·권한)를 예외로 올려 저장을 중단시킨다. (깨진 JSON 은 그대로 .broken_ 보존 후 빈 사전.)
+    internal static Dictionary<string, T> Read<T>(string path, IEqualityComparer<string> comparer, bool strict = false)
     {
         var result = new Dictionary<string, T>(comparer);
         if (!File.Exists(path)) return result;
 
         string text;
         try { text = File.ReadAllText(path); }
-        catch (IOException) { return result; }
-        catch (UnauthorizedAccessException) { return result; }
+        catch (Exception ex) when (!strict && ex is IOException or UnauthorizedAccessException) { return result; }
 
         try
         {

@@ -207,7 +207,7 @@ public sealed class MissingFileResolveViewModel : DialogViewModel
 
         try
         {
-            ManualFileDecisionStore.Save(ManualFileDecisionStore.Overlay(ManualFileDecisionStore.Load(), _all.Select(r => r.FileName), map));
+            ManualFileDecisionStore.Save(ManualFileDecisionStore.Overlay(ManualFileDecisionStore.LoadForUpdate(), _all.Select(r => r.FileName), map));
         }
         catch (Exception ex)
         {

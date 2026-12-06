@@ -86,6 +86,22 @@ public sealed class DecisionFileTests : IDisposable
     }
 
     [Fact]
+    public void Strict_read_of_a_locked_file_throws_so_a_save_cannot_overwrite_decisions_it_could_not_see()
+    {
+        File.WriteAllText(P("fk.json"), "{\"A\":1}");
+        using var hold = new FileStream(P("fk.json"), FileMode.Open, FileAccess.Read, FileShare.None);
+        Assert.ThrowsAny<IOException>(() => DecisionFile.Read<long>(P("fk.json"), StringComparer.Ordinal, strict: true));
+    }
+
+    [Fact]
+    public void Strict_read_still_quarantines_a_corrupt_file_and_returns_empty()
+    {
+        File.WriteAllText(P("fk.json"), "{{{");
+        Assert.Empty(DecisionFile.Read<long>(P("fk.json"), StringComparer.Ordinal, strict: true));
+        Assert.Single(Directory.GetFiles(_dir, "fk.json.broken_*"));
+    }
+
+    [Fact]
     public void Frame_decision_store_goes_through_the_same_quarantine()
     {
         File.WriteAllText(P("frame.json"), "[[[");

@@ -186,7 +186,7 @@ public sealed class OrphanResolveViewModel : DialogViewModel
         var map = _all.ToDictionary(r => r.Key, r => r.Chosen?.RecordId ?? 0);
         try
         {
-            ManualFkStore.Save(ManualFkStore.Overlay(ManualFkStore.Load(), map));
+            ManualFkStore.Save(ManualFkStore.Overlay(ManualFkStore.LoadForUpdate(), map));
         }
         catch (Exception ex)
         {

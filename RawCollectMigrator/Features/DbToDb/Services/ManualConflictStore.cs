@@ -17,6 +17,10 @@ public static class ManualConflictStore
         return DecisionFile.Read<DbToDbOptions.ConflictDecision>(SavePath, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>저장 직전에 겹쳐 쓸 기존 결정을 읽는다. 읽지 못하면(잠김 등) 빈 값으로 오인하지 않고 예외 — 저장이 중단된다.</summary>
+    public static Dictionary<string, DbToDbOptions.ConflictDecision> LoadForUpdate() =>
+        DecisionFile.Read<DbToDbOptions.ConflictDecision>(SavePath, StringComparer.OrdinalIgnoreCase, strict: true);
+
     // [NAIMS-ISSUE:DECISION-OVERWRITE]
     /// <summary>
     /// 저장된 결정에 이번 창의 결정을 겹친다. 창에 <b>보인 행</b>(<paramref name="shownKeys"/>)은 이번 창이 정한 대로(유지로 되돌렸으면

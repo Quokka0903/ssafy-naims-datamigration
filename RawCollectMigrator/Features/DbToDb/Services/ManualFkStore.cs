@@ -19,6 +19,10 @@ public static class ManualFkStore
         return DecisionFile.Read<long>(SavePath, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>저장 직전에 겹쳐 쓸 기존 결정을 읽는다. 읽지 못하면(잠김 등) 빈 값으로 오인하지 않고 예외 — 저장이 중단된다.</summary>
+    public static Dictionary<string, long> LoadForUpdate() =>
+        DecisionFile.Read<long>(SavePath, StringComparer.OrdinalIgnoreCase, strict: true);
+
     // [NAIMS-ISSUE:DECISION-OVERWRITE]
     /// <summary>
     /// 저장된 결정에 이번에 정한 결정을 겹친다(같은 키는 이번 것이 이긴다).
