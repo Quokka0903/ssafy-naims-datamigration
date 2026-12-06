@@ -110,14 +110,15 @@ public sealed partial class MigrationSession
                     cmd.CommandTimeout = 120;
                     var n = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
                     fkChecked++;
-                    if (since != null && since.ContainsKey(p.TargetTable))
-                        await NoteLegacyOrphansAsync(cn, p.TargetTable, fk.TargetColumn, parentTgt, since[p.TargetTable], legacyOrphans, ct);
                     if (n > 0)
                     {
                         fkBad++;
                         var msg = $"FK 고아 {p.TargetTable}.{fk.TargetColumn} → {parentTgt}: {n}건";
                         v.Problems.Add(msg); v.Lines.Add("✗ " + msg);
                     }
+                    // 참고용 부가 질의 — 실패해도 위에서 센 이번 이관의 고아 건수를 가리지 않고, 문제로도 올리지 않는다.
+                    if (since != null && since.ContainsKey(p.TargetTable))
+                        await NoteLegacyOrphansAsync(cn, p.TargetTable, fk.TargetColumn, parentTgt, since[p.TargetTable], legacyOrphans, ct);
                 }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception ex)
@@ -246,16 +247,27 @@ public sealed partial class MigrationSession
               $"WHERE s.REF_STD_AI_SNIPPET_ID IN (SELECT RECORD_ID FROM STD_AI_SNIPPET WHERE RECORD_ID > {max}))"
             : "SELECT (SELECT COUNT(*) FROM STD_AI_SNIPPET), (SELECT COUNT(*) FROM STD_AI_SPECTROGRAM)";
 
-    /// <summary>이관 전부터 있던 행의 고아 FK 는 문제로 올리지 않고 정보 줄로만 남긴다(이번 이관과 무관하다는 것을 밝혀 둔다).</summary>
+    /// <summary>
+    /// 이관 전부터 있던 행의 고아 FK 는 문제로 올리지 않고 정보 줄로만 남긴다(이번 이관과 무관하다는 것을 밝혀 둔다).
+    /// 참고용 질의라 실패(시간 초과 등)해도 정보 줄 하나로만 남기고 검증 결과(문제 목록)를 바꾸지 않는다.
+    /// </summary>
     private static async Task NoteLegacyOrphansAsync(
         SqlConnection cn, string table, string column, string parent, long max, List<string> lines, CancellationToken ct)
     {
-        await using var cmd = cn.CreateCommand();
-        cmd.CommandText = OrphanCountSql(table, column, parent, $" AND RECORD_ID <= {max}");
-        cmd.CommandTimeout = 120;
-        var n = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
-        if (n > 0)
-            lines.Add($"· 이관 전부터 있던 고아 {table}.{column} → {parent}: {n}건 (이번 이관과 무관 — 참고)");
+        try
+        {
+            await using var cmd = cn.CreateCommand();
+            cmd.CommandText = OrphanCountSql(table, column, parent, $" AND RECORD_ID <= {max}");
+            cmd.CommandTimeout = 120;
+            var n = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
+            if (n > 0)
+                lines.Add($"· 이관 전부터 있던 고아 {table}.{column} → {parent}: {n}건 (이번 이관과 무관 — 참고)");
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            lines.Add($"· 이관 전부터 있던 고아 {table}.{column} → {parent}: 확인하지 못함(참고용 — 이번 이관 판정과 무관): {ex.Message}");
+        }
     }
 
     /// <summary>
@@ -275,10 +287,19 @@ public sealed partial class MigrationSession
             await cn.OpenAsync(ct);
             foreach (var t in tables)
             {
-                await using var cmd = cn.CreateCommand();
-                cmd.CommandText = $"SELECT ISNULL(MAX(RECORD_ID), 0) FROM [{t}]";
-                cmd.CommandTimeout = 60;
-                map[t] = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
+                // 표 하나가 없거나(세대 차이) RECORD_ID 가 없어도 나머지 표의 경계는 살린다 — 그 표만 표 전체를 검사한다.
+                try
+                {
+                    await using var cmd = cn.CreateCommand();
+                    cmd.CommandText = $"SELECT ISNULL(MAX(RECORD_ID), 0) FROM [{t}]";
+                    cmd.CommandTimeout = 60;
+                    map[t] = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (SqlException ex) when (ex.Number is 207 or 208)
+                {
+                    _log($"  ! 커밋 전 최대 RECORD_ID: {t} 를 읽지 못했습니다(표 또는 RECORD_ID 없음) — 이 표는 표 전체를 검사합니다.");
+                }
             }
             return map;
         }

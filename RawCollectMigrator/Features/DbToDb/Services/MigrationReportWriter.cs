@@ -33,7 +33,7 @@ internal sealed class MigrationReportWriter
     ///   ③ 소스 PK → 타겟 RECORD_ID 매핑 (테이블별)
     ///   ④ 오류 표본
     /// </summary>
-    internal string WriteReportFile(MigrationReport report, string modeLabel, string stamp, string? abortNote = null)
+    internal string WriteReportFile(MigrationReport report, string modeLabel, string stamp, string? abortNote = null, string? abortStatus = null)
     {
         var dir = System.IO.Path.Combine(AppContext.BaseDirectory, "logs");
         System.IO.Directory.CreateDirectory(dir);
@@ -48,9 +48,9 @@ internal sealed class MigrationReportWriter
         if (abortNote != null)
         {
             // [NAIMS-ISSUE:ABORT-REPORT] 중단된 실행 — 단일 트랜잭션이라 DB 에는 아무것도 남지 않는다.
-            sb.AppendLine("[중단] 이 실행은 끝까지 가지 못했다 — 트랜잭션을 롤백했으므로 타겟 DB 에는 반영된 것이 없다.");
+            sb.AppendLine("[중단] " + (abortStatus ?? "이 실행은 끝까지 가지 못했다 — 트랜잭션을 롤백했으므로 타겟 DB 에는 반영된 것이 없다."));
             sb.AppendLine($"  사유 : {abortNote}");
-            sb.AppendLine("  아래 집계는 중단 시점까지 끝난 표만 담는다(적재 수치는 롤백으로 사라졌다).");
+            sb.AppendLine("  아래 집계는 중단 시점까지 끝난 표만 담는다" + (abortStatus == null ? "(적재 수치는 롤백으로 사라졌다)." : "."));
             sb.AppendLine();
         }
         sb.AppendLine("[접속 정보]");

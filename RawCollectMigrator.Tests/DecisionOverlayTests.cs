@@ -51,6 +51,38 @@ public sealed class DecisionOverlayTests
     public void Nothing_saved_and_nothing_decided_is_empty()
         => Assert.Empty(ManualFkStore.Overlay(new Dictionary<string, long>(), new Dictionary<string, long>()));
 
+    // ── 파일 부재 결정 ──────────────────────────────────────────
+
+    private static readonly string[] ShownB = ["b.wav"];
+
+    [Fact]
+    public void File_decisions_of_files_not_in_this_window_survive_and_a_shown_file_reset_to_empty_is_removed()
+    {
+        var saved = new Dictionary<string, DbToDbOptions.MissingFileDecision>
+        {
+            ["a.wav"] = new(DbToDbOptions.MissingFileDecision.Discard, null),
+            ["b.wav"] = new(DbToDbOptions.MissingFileDecision.Discard, null),
+        };
+
+        // 창에는 b.wav 만 보였고 사용자가 「빈 값」(기본)으로 되돌렸다 → current 에 없다.
+        var merged = ManualFileDecisionStore.Overlay(saved, ShownB, new Dictionary<string, DbToDbOptions.MissingFileDecision>());
+
+        Assert.Equal(DbToDbOptions.MissingFileDecision.Discard, Assert.Single(merged).Value.Action);
+        Assert.True(merged.ContainsKey("A.WAV"));    // 안 보인 a.wav 의 결정은 남는다(대소문자 무시)
+    }
+
+    [Fact]
+    public void A_file_decision_made_in_this_window_wins()
+    {
+        var saved = new Dictionary<string, DbToDbOptions.MissingFileDecision> { ["b.wav"] = new(DbToDbOptions.MissingFileDecision.Discard, null) };
+        var current = new Dictionary<string, DbToDbOptions.MissingFileDecision> { ["b.wav"] = new(DbToDbOptions.MissingFileDecision.Substitute, "x.wav") };
+
+        var merged = ManualFileDecisionStore.Overlay(saved, ShownB, current);
+
+        Assert.Equal(DbToDbOptions.MissingFileDecision.Substitute, merged["b.wav"].Action);
+        Assert.Equal("x.wav", merged["b.wav"].SubstitutePath);
+    }
+
     // ── 충돌 결정 ───────────────────────────────────────────────
 
     private static readonly string[] TrSnippet9 = ["TR_SNIPPET|9"];

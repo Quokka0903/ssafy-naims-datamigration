@@ -50,6 +50,23 @@ public sealed class AbortReportTests
     }
 
     [Fact]
+    public void A_status_override_replaces_the_rollback_claim_when_the_commit_outcome_is_not_certain()
+    {
+        var opt = new DbToDbOptions { SourceConnStr = "DSN=naims", TargetConnStr = "Server=localhost;Database=NAIMS2_MigTest_X;Trusted_Connection=yes;" };
+        var w = new MigrationReportWriter(opt, new CryptoContext(), new IdRemapper());
+        var tag = Guid.NewGuid().ToString("N");
+        var path = w.WriteReportFile(new MigrationReport(), "Commit — 중단", "t_s_" + tag, "연결 끊김", "커밋 도중 중단됐다 — 커밋됐는지 확인되지 않는다.");
+        try
+        {
+            var text = File.ReadAllText(path);
+            Assert.Contains("커밋됐는지 확인되지 않는다", text);
+            Assert.DoesNotContain("롤백했으므로", text);
+            Assert.Contains("사유 : 연결 끊김", text);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void Abort_reason_text_is_masked_when_the_driver_echoes_a_connection_string()
     {
         var text = SecretStore.MaskInText($"[OdbcException] ERROR [08001] DSN=naims;UID=system;PWD={Secret}; 연결 실패");
