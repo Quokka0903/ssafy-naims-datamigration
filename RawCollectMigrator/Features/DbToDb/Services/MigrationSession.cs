@@ -195,6 +195,7 @@ public sealed partial class MigrationSession
         progress?.Report(new StageProgress(Stage.Commit, 6, TotalStages, "실제 이관 (커밋)"));
         _log("═══ [5/7] Commit (실제 적재) ═══");
         _log($"  승인자: {approver}");
+        _idsBeforeCommit = await ReadMaxRecordIdsAsync(ct);
         CommitReport = await new DbToDbExecutor(_base.CloneWith(RunMode.Commit), _log).RunAsync(ct);
         WriteJson("05_commit.json", Summarize(CommitReport, null));
         WriteApproval(approver);

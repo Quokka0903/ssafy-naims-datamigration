@@ -7,6 +7,8 @@ namespace RawCollectMigrator.Features.DbToDb.Services;
 // Commit 뒤 사후 검증(행수 항등식 · ID 짝 · FK 무결성 · 이름 판독 · 파생 자식 · 멱등 재검증).
 public sealed partial class MigrationSession
 {
+    /// <summary>커밋 직전의 타겟 표별 최대 RECORD_ID — 사후 검증이 「이번에 넣은 행」만 보게 하는 경계(없으면 표 전체).</summary>
+    private Dictionary<string, long>? _idsBeforeCommit;
 
     // ════════════════════════════════════════════════════════════
     //  사후 검증
@@ -42,9 +44,9 @@ public sealed partial class MigrationSession
         {
             await using var cn = new SqlConnection(_base.TargetConnStr);
             await cn.OpenAsync(ct);
-            await CheckForeignKeysAsync(cn, plans, tgtBySrc, v, ct);
-            await CheckNameReadabilityAsync(cn, v, ct);
-            await CheckDerivedChildrenAsync(cn, v, ct);
+            await CheckForeignKeysAsync(cn, plans, tgtBySrc, v, _idsBeforeCommit, ct);
+            await CheckNameReadabilityAsync(cn, v, _idsBeforeCommit, ct);
+            await CheckDerivedChildrenAsync(cn, v, _idsBeforeCommit, ct);
         }
         catch (Exception ex)
         {
@@ -89,9 +91,11 @@ public sealed partial class MigrationSession
 
     /// <summary>③ FK 무결성: 자식의 REF_*_ID 가 부모에 실재하는가.</summary>
     private static async Task CheckForeignKeysAsync(
-        SqlConnection cn, List<TablePlan> plans, Dictionary<string, string> tgtBySrc, VerifyResult v, CancellationToken ct)
+        SqlConnection cn, List<TablePlan> plans, Dictionary<string, string> tgtBySrc, VerifyResult v,
+        IReadOnlyDictionary<string, long>? since, CancellationToken ct)
     {
         int fkChecked = 0, fkBad = 0, fkNotChecked = 0;
+        var legacyOrphans = new List<string>();
         foreach (var p in plans)
         {
             if (p.TargetTable.StartsWith('(')) continue;
@@ -102,13 +106,12 @@ public sealed partial class MigrationSession
                 try
                 {
                     await using var cmd = cn.CreateCommand();
-                    cmd.CommandText =
-                        $"SELECT COUNT(*) FROM [{p.TargetTable}] c " +
-                        $"WHERE c.[{fk.TargetColumn}] IS NOT NULL AND c.[{fk.TargetColumn}] <> 0 " +
-                        $"AND NOT EXISTS (SELECT 1 FROM [{parentTgt}] pp WHERE pp.RECORD_ID = c.[{fk.TargetColumn}])";
+                    cmd.CommandText = OrphanCountSql(p.TargetTable, fk.TargetColumn, parentTgt, NewRowsOnly(since, p.TargetTable));
                     cmd.CommandTimeout = 120;
                     var n = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
                     fkChecked++;
+                    if (since != null && since.ContainsKey(p.TargetTable))
+                        await NoteLegacyOrphansAsync(cn, p.TargetTable, fk.TargetColumn, parentTgt, since[p.TargetTable], legacyOrphans, ct);
                     if (n > 0)
                     {
                         fkBad++;
@@ -125,12 +128,14 @@ public sealed partial class MigrationSession
             }
         }
         if (fkBad == 0)
-            v.Lines.Add($"✓ FK 무결성 — {fkChecked}개 관계 검사, 고아 0건" +
+            v.Lines.Add($"✓ FK 무결성 — {fkChecked}개 관계 검사, 이번 이관이 넣은 행의 고아 0건" +
                         (fkNotChecked > 0 ? $" (검사하지 못한 관계 {fkNotChecked}개 — 위 항목 참조)" : ""));
+        foreach (var line in legacyOrphans) v.Lines.Add(line);
     }
 
     /// <summary>④ 이름 복호 판독(값은 기록하지 않는다).</summary>
-    private static async Task CheckNameReadabilityAsync(SqlConnection cn, VerifyResult v, CancellationToken ct)
+    private static async Task CheckNameReadabilityAsync(
+        SqlConnection cn, VerifyResult v, IReadOnlyDictionary<string, long>? since, CancellationToken ct)
     {
         // ④ 이름 복호 판독 (값은 기록하지 않는다 — 보고서 파일에 실명이 남지 않게)
         foreach (var (tbl, col) in new[]
@@ -144,7 +149,7 @@ public sealed partial class MigrationSession
             try
             {
                 await using var cmd = cn.CreateCommand();
-                cmd.CommandText = $"SELECT TOP 50 [{col}] FROM [{tbl}] WHERE [{col}] IS NOT NULL ORDER BY RECORD_ID DESC";
+                cmd.CommandText = $"SELECT TOP 50 [{col}] FROM [{tbl}] WHERE [{col}] IS NOT NULL{NewRowsOnly(since, tbl)} ORDER BY RECORD_ID DESC";
                 cmd.CommandTimeout = 60;
                 await using var r = await cmd.ExecuteReaderAsync(ct);
                 int total = 0, readable = 0;
@@ -153,7 +158,11 @@ public sealed partial class MigrationSession
                     total++;
                     if (IsReadable(Convert.ToString(r.GetValue(0)))) readable++;
                 }
-                if (total == 0) { v.Lines.Add($"· 이름 판독 {tbl}.{col}: 표본 없음"); continue; }
+                if (total == 0)
+                {
+                    v.Lines.Add($"· 이름 판독 {tbl}.{col}: 표본 없음" + (since != null && since.ContainsKey(tbl) ? " (이번 이관이 새로 넣은 행 없음)" : ""));
+                    continue;
+                }
                 double rate = (double)readable / total;
                 if (rate < 0.9)
                 {
@@ -168,21 +177,23 @@ public sealed partial class MigrationSession
     }
 
     /// <summary>⑤ 파생 자식(AI 스니펫 : 스펙트로그램).</summary>
-    private static async Task CheckDerivedChildrenAsync(SqlConnection cn, VerifyResult v, CancellationToken ct)
+    private static async Task CheckDerivedChildrenAsync(
+        SqlConnection cn, VerifyResult v, IReadOnlyDictionary<string, long>? since, CancellationToken ct)
     {
         // ⑤ 파생 자식 (AI 스니펫 : 스펙트로그램)
         try
         {
             await using var c1 = cn.CreateCommand();
-            c1.CommandText = "SELECT (SELECT COUNT(*) FROM STD_AI_SNIPPET), (SELECT COUNT(*) FROM STD_AI_SPECTROGRAM)";
+            c1.CommandText = DerivedChildCountSql(since);
             await using var r1 = await c1.ExecuteReaderAsync(ct);
             if (await r1.ReadAsync(ct))
             {
                 long snip = Convert.ToInt64(r1.GetValue(0)), spec = Convert.ToInt64(r1.GetValue(1));
+                string scope = since != null && since.ContainsKey("STD_AI_SNIPPET") ? "이번 이관이 넣은 " : "";
                 if (spec < snip)
-                    v.Lines.Add($"⚠ 파생 자식 — AI 스니펫 {snip} / 스펙트로그램 {spec} " +
+                    v.Lines.Add($"⚠ 파생 자식 — {scope}AI 스니펫 {snip} / 스펙트로그램 {spec} " +
                                 "(기준식별은 스펙트로그램이 있어야 스니펫을 전시합니다)");
-                else v.Lines.Add($"✓ 파생 자식 — AI 스니펫 {snip} / 스펙트로그램 {spec}");
+                else v.Lines.Add($"✓ 파생 자식 — {scope}AI 스니펫 {snip} / 스펙트로그램 {spec}");
             }
         }
         catch (OperationCanceledException) { throw; }
@@ -203,6 +214,79 @@ public sealed partial class MigrationSession
                 v.Problems.Add(msg); v.Lines.Add("✗ " + msg);
             }
             else v.Lines.Add($"✓ 멱등 재검증 — 재실행 적재 0 / 재사용 {again.TotalReused:N0}");
+        }
+    }
+
+    // [NAIMS-ISSUE:VERIFY-SCOPE]
+    /// <summary>
+    /// 이번 실행이 <b>새로 넣은 행</b>만 보는 조건(" AND RECORD_ID &gt; 커밋 전 최대값"). 경계가 없으면 빈 문자열(표 전체).
+    /// 예전 사후 검증은 표 전체를 훑어, 이관 전부터 타겟에 있던 행(다른 출처의 데이터 · 기준본)의 고아 FK·빈 이름을
+    /// 「이번 이관의 문제 N건」으로 띄웠다 — 실측: 이번 이관은 스니펫·링크 15행만 넣었는데 문제 5건이 전부 기존 행이었다.
+    /// 그러면 운영자는 검증을 믿지 않게 된다. IDENTITY 는 단조 증가라 커밋 전 최대값보다 큰 RECORD_ID 가 이번에 넣은 행이다.
+    /// </summary>
+    internal static string NewRowsOnly(IReadOnlyDictionary<string, long>? since, string table, string alias = "")
+    {
+        if (since == null || !since.TryGetValue(table, out var max)) return "";
+        var col = alias.Length > 0 ? alias + ".RECORD_ID" : "RECORD_ID";
+        return $" AND {col} > {max}";
+    }
+
+    /// <summary>자식 FK 값이 부모에 없는 행 수를 세는 질의(0 은 「참조 없음」이라 제외). <paramref name="extra"/> 는 행 범위 조건.</summary>
+    internal static string OrphanCountSql(string table, string column, string parent, string extra) =>
+        $"SELECT COUNT(*) FROM [{table}] c " +
+        $"WHERE c.[{column}] IS NOT NULL AND c.[{column}] <> 0 " +
+        $"AND NOT EXISTS (SELECT 1 FROM [{parent}] pp WHERE pp.RECORD_ID = c.[{column}])" +
+        extra.Replace("RECORD_ID", "c.RECORD_ID");
+
+    /// <summary>파생 자식 검사 질의: 범위가 있으면 이번에 넣은 AI 스니펫과 그 스펙트로그램만 센다.</summary>
+    internal static string DerivedChildCountSql(IReadOnlyDictionary<string, long>? since) =>
+        since != null && since.TryGetValue("STD_AI_SNIPPET", out var max)
+            ? $"SELECT (SELECT COUNT(*) FROM STD_AI_SNIPPET WHERE RECORD_ID > {max}), " +
+              $"(SELECT COUNT(DISTINCT s.REF_STD_AI_SNIPPET_ID) FROM STD_AI_SPECTROGRAM s " +
+              $"WHERE s.REF_STD_AI_SNIPPET_ID IN (SELECT RECORD_ID FROM STD_AI_SNIPPET WHERE RECORD_ID > {max}))"
+            : "SELECT (SELECT COUNT(*) FROM STD_AI_SNIPPET), (SELECT COUNT(*) FROM STD_AI_SPECTROGRAM)";
+
+    /// <summary>이관 전부터 있던 행의 고아 FK 는 문제로 올리지 않고 정보 줄로만 남긴다(이번 이관과 무관하다는 것을 밝혀 둔다).</summary>
+    private static async Task NoteLegacyOrphansAsync(
+        SqlConnection cn, string table, string column, string parent, long max, List<string> lines, CancellationToken ct)
+    {
+        await using var cmd = cn.CreateCommand();
+        cmd.CommandText = OrphanCountSql(table, column, parent, $" AND RECORD_ID <= {max}");
+        cmd.CommandTimeout = 120;
+        var n = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
+        if (n > 0)
+            lines.Add($"· 이관 전부터 있던 고아 {table}.{column} → {parent}: {n}건 (이번 이관과 무관 — 참고)");
+    }
+
+    /// <summary>
+    /// 커밋 <b>직전</b>의 타겟 표별 최대 RECORD_ID(없으면 0). 사후 검증이 「이번에 넣은 행」을 가르는 경계다.
+    /// 읽지 못하면 null — 그때는 종전처럼 표 전체를 검사한다(검증을 건너뛰는 것보다 낫다).
+    /// </summary>
+    private async Task<Dictionary<string, long>?> ReadMaxRecordIdsAsync(CancellationToken ct)
+    {
+        try
+        {
+            var plans = MigrationPlan.BuildOrder(MigrationPlan.Defaults());
+            var tables = plans.Select(p => p.TargetTable)
+                .Concat(plans.Where(p => p.DerivedChild != null).Select(p => p.DerivedChild!.TargetTable))
+                .Where(t => !t.StartsWith('(')).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var map = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            await using var cn = new SqlConnection(_base.TargetConnStr);
+            await cn.OpenAsync(ct);
+            foreach (var t in tables)
+            {
+                await using var cmd = cn.CreateCommand();
+                cmd.CommandText = $"SELECT ISNULL(MAX(RECORD_ID), 0) FROM [{t}]";
+                cmd.CommandTimeout = 60;
+                map[t] = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
+            }
+            return map;
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            _log("  ! 커밋 전 최대 RECORD_ID 를 읽지 못했습니다 — 사후 검증이 표 전체를 검사합니다(기존 행의 문제도 섞여 보일 수 있음): " + ExceptionText.Describe(ex));
+            return null;
         }
     }
 
