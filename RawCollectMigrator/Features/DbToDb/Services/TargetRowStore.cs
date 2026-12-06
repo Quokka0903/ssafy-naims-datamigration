@@ -128,7 +128,7 @@ internal sealed class TargetRowStore
     ///   (TRANSIENT.TR_NAME 복호 실패 → 클래스당 1건만 적재 → 그 자식 TR_FRAME 도 1벌만 남는 증상).
     ///   대조 불가일 때는 재사용하지 않고 INSERT 로 보낸다(중복이 누락보다 낫고, 경고로 드러난다).
     /// </summary>
-    private bool TryAddKeyConditions(
+    internal bool TryAddKeyConditions(
         TablePlan plan, IReadOnlyList<string> dedupKeys, IReadOnlyDictionary<string, string> tgtToSrc,
         IReadOnlyDictionary<string, object?> row, long srcPk,
         IReadOnlyList<TargetColumn> insertable, List<string> where, List<(string Name, object Value)> pars)
