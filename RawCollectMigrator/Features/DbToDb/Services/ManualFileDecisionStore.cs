@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using RawCollectMigrator.Infrastructure;
 using RawCollectMigrator.Features.DbToDb.Models;
@@ -17,23 +17,12 @@ public static class ManualFileDecisionStore
     /// <summary>저장된 결정을 읽는다. 읽기 실패는 '지정 없음' 과 같게 다룬다.</summary>
     public static Dictionary<string, DbToDbOptions.MissingFileDecision> Load()
     {
-        try
-        {
-            if (File.Exists(SavePath))
-                return JsonSerializer
-                    .Deserialize<Dictionary<string, DbToDbOptions.MissingFileDecision>>(
-                        File.ReadAllText(SavePath))
-                    ?? new Dictionary<string, DbToDbOptions.MissingFileDecision>(StringComparer.OrdinalIgnoreCase);
-        }
-        catch { /* 이관을 막을 이유가 아니다 */ }
-        return new Dictionary<string, DbToDbOptions.MissingFileDecision>(StringComparer.OrdinalIgnoreCase);
+        return DecisionFile.Read<DbToDbOptions.MissingFileDecision>(SavePath, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>결정을 저장한다(실패는 예외).</summary>
     public static void Save(IReadOnlyDictionary<string, DbToDbOptions.MissingFileDecision> map)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(SavePath)!);
-        File.WriteAllText(SavePath,
-            JsonSerializer.Serialize(map, JsonFileOptions.Indented));
+        DecisionFile.WriteAtomic(SavePath, JsonSerializer.Serialize(map, JsonFileOptions.Indented));
     }
 }

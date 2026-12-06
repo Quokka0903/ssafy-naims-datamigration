@@ -16,14 +16,7 @@ public static class ManualFkStore
     /// <summary>저장된 결정을 읽는다. 읽기 실패는 '지정 없음' 과 같게 다룬다.</summary>
     public static Dictionary<string, long> Load()
     {
-        try
-        {
-            if (File.Exists(SavePath))
-                return JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(SavePath))
-                       ?? new Dictionary<string, long>();
-        }
-        catch { }
-        return new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        return DecisionFile.Read<long>(SavePath, StringComparer.OrdinalIgnoreCase);
     }
 
     // [NAIMS-ISSUE:DECISION-OVERWRITE]
@@ -44,8 +37,6 @@ public static class ManualFkStore
     /// <summary>결정을 저장한다(실패는 예외).</summary>
     public static void Save(IReadOnlyDictionary<string, long> map)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(SavePath)!);
-        File.WriteAllText(SavePath,
-            JsonSerializer.Serialize(map, JsonFileOptions.Indented));
+        DecisionFile.WriteAtomic(SavePath, JsonSerializer.Serialize(map, JsonFileOptions.Indented));
     }
 }

@@ -14,15 +14,7 @@ public static class ManualConflictStore
     /// <summary>저장된 결정을 읽는다. 읽기 실패는 '지정 없음' 과 같게 다룬다 — 이관을 막을 이유가 아니다.</summary>
     public static Dictionary<string, DbToDbOptions.ConflictDecision> Load()
     {
-        try
-        {
-            if (File.Exists(SavePath))
-                return JsonSerializer
-                    .Deserialize<Dictionary<string, DbToDbOptions.ConflictDecision>>(File.ReadAllText(SavePath))
-                    ?? new Dictionary<string, DbToDbOptions.ConflictDecision>(StringComparer.OrdinalIgnoreCase);
-        }
-        catch { }
-        return new Dictionary<string, DbToDbOptions.ConflictDecision>(StringComparer.OrdinalIgnoreCase);
+        return DecisionFile.Read<DbToDbOptions.ConflictDecision>(SavePath, StringComparer.OrdinalIgnoreCase);
     }
 
     // [NAIMS-ISSUE:DECISION-OVERWRITE]
@@ -47,8 +39,6 @@ public static class ManualConflictStore
     /// <summary>결정을 저장한다(실패는 예외).</summary>
     public static void Save(IReadOnlyDictionary<string, DbToDbOptions.ConflictDecision> map)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(SavePath)!);
-        File.WriteAllText(SavePath,
-            JsonSerializer.Serialize(map, JsonFileOptions.Indented));
+        DecisionFile.WriteAtomic(SavePath, JsonSerializer.Serialize(map, JsonFileOptions.Indented));
     }
 }
