@@ -79,6 +79,37 @@ public class DbToDbRigTests
         }
     }
 
+    /// <summary>
+    /// 이 기준본(소스 50행 한정 실행)에서 늘 나오는 알려진 오류: 타겟 표별 최대 건수. 이를 넘거나 다른 표에서 나오면 새 오류다.
+    /// CHARACTERISTICS 의 VESSEL_ID=0 행 FK 센티넬 없음 8 · FRAME_SNIPPET 부모 미이관 5 (NEEDS_DECISION 12-05 Q1 / 12-06 D2).
+    /// </summary>
+    private static readonly Dictionary<string, (string Reason, int Max)> KnownErrors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["STD_CHARACTERISTICS"] = ("FK-센티넬없음", 8),
+        ["STD_TR_FRAME_SNIPPET_LINK"] = ("FK-부모미이관", 5),
+    };
+
+    /// <summary>알려진 오류를 뺀 나머지(표별 설명). 비어 있어야 한다.</summary>
+    internal static List<string> UnexpectedErrors(MigrationReport rep)
+    {
+        var bad = new List<string>();
+        foreach (var t in rep.Tables)
+        {
+            if (t.Errors.Count == 0) continue;
+            if (!KnownErrors.TryGetValue(t.Target, out var known))
+            {
+                bad.Add($"{t.Target}: 알려지지 않은 표의 오류 {t.Errors.Count}건 — {t.Errors[0]}");
+                continue;
+            }
+            if (t.Errors.Count > known.Max)
+                bad.Add($"{t.Target}: 오류 {t.Errors.Count}건(알려진 최대 {known.Max}) — {t.Errors[0]}");
+            foreach (var reason in t.SkipReasons.Keys)
+                if (reason != known.Reason)
+                    bad.Add($"{t.Target}: 알려지지 않은 사유 [{reason}]");
+        }
+        return bad;
+    }
+
     // ── 읽기 전용 리그 (소스 연결만 있으면 실행) ─────────────────────────
 
     /// <summary>복호화식 자동 추출(읽기 전용 SELECT). 암호화 소스에 붙었으면 반드시 성공해야 한다.</summary>
@@ -172,8 +203,9 @@ public class DbToDbRigTests
         Assert.False(trial.DryRun, "Trial 리포트가 DryRun 으로 표기됨");
         Assert.NotEmpty(dry.Tables);
         Assert.NotEmpty(trial.Tables);
-        Assert.Equal(0, dry.TotalErrors);
-        Assert.Equal(0, trial.TotalErrors);
+        // 2026-12-06 사용자 결정(D2): 「0」이 아니라 「기준본의 알려진 오류 외 새 오류 0」.
+        Assert.Empty(UnexpectedErrors(dry));
+        Assert.Empty(UnexpectedErrors(trial));
 
         // Trial 은 실 INSERT 경로를 태우므로 뭔가는 처리(적재·재사용·건너뜀)됐어야 한다.
         Assert.True(trial.TotalInserted + trial.TotalReused + trial.TotalSkipped > 0,
