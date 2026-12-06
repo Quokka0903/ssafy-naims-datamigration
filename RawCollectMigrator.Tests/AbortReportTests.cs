@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Features.DbToDb.Services;
+using RawCollectMigrator.Infrastructure;
 using Xunit;
 
 namespace RawCollectMigrator.Tests;
@@ -46,6 +47,14 @@ public sealed class AbortReportTests
         Assert.DoesNotContain("[중단]", normal);
         Assert.DoesNotContain("[소스 PK → 타겟 RECORD_ID 매핑]", abort);
         Assert.DoesNotContain("1007", abort);
+    }
+
+    [Fact]
+    public void Abort_reason_text_is_masked_when_the_driver_echoes_a_connection_string()
+    {
+        var text = SecretStore.MaskInText($"[OdbcException] ERROR [08001] DSN=naims;UID=system;PWD={Secret}; 연결 실패");
+        Assert.DoesNotContain(Secret, text);
+        Assert.Contains("연결 실패", text);
     }
 
     [Fact]

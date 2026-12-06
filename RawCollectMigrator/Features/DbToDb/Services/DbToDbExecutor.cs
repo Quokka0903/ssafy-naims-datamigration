@@ -159,7 +159,8 @@ public sealed class DbToDbExecutor
     {
         try
         {
-            var note = ex is OperationCanceledException ? "사용자 취소" : ExceptionText.Describe(ex);
+            // 예외 문구에 접속문자열이 섞여 올 수 있다(드라이버에 따라) — 파일에는 비밀번호를 남기지 않는다.
+            var note = ex is OperationCanceledException ? "사용자 취소" : SecretStore.MaskInText(ExceptionText.Describe(ex));
             var p = new MigrationReportWriter(_opt, _crypto, _ids).WriteReportFile(report, modeLabel + " — 중단", stamp, note);
             _log($"[보고서] 중단 보고서 {p}");
         }
