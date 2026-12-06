@@ -212,6 +212,16 @@ public class DbToDbRigRebuildTests
         foreach (var t in run2.Tables.Where(t => t.Inserted > 0))
             _out.WriteLine($"  2회차에도 늘어난 표: {t.Summary}");
 
+        // 방금 INSERT 한 행을 2회차가 복합키로 재사용하면서 소스와 값을 비교한다(ConflictHandler) — 여기서 다른 값이 나오면
+        // 「INSERT 경로가 넣은 값」과 「소스에서 오는 값」이 어긋난다는 뜻이다(값은 기록하지 않고 컬럼명·건수만).
+        var conflicted = run2.Tables.Where(t => t.Conflicts.Count > 0).ToList();
+        foreach (var t in conflicted)
+        {
+            var cols = t.Conflicts.SelectMany(c => c.Diffs).GroupBy(d => d.Column, StringComparer.OrdinalIgnoreCase)
+                .Select(g => $"{g.Key}×{g.Count()}");
+            _out.WriteLine($"  2회차 충돌 {t.Source}: {t.Conflicts.Count}행 · 다른 컬럼 {string.Join(", ", cols)}");
+        }
+
         // 빈 타겟에서는 이름 컬럼이 전부 이번 이관이 복호화해 넣은 값이다 — 판독 불가가 하나라도 있으면 복호화 결함이다.
         // (커밋 리그·세션 리그는 이름 행이 이미 있어 재사용만 하므로 이 경로를 보지 못한다.)
         var unreadable = await UnreadableNamesAsync(DstConn!);
@@ -220,6 +230,8 @@ public class DbToDbRigRebuildTests
 
         Assert.False(run1.DryRun);
         Assert.True(run1.TotalInserted > 0, "재구축 1회차가 아무것도 적재하지 못했다.");
+        Assert.True(conflicted.Count == 0,
+            $"방금 넣은 행을 2회차가 비교했더니 소스와 값이 다르다 — INSERT 경로와 비교 경로가 어긋난다: {string.Join(", ", conflicted.Select(t => $"{t.Source}×{t.Conflicts.Count}"))}");
         Assert.All(unreadable, u => Assert.True(u.Bad == 0, $"{u.Table}: 이름 {u.Bad}/{u.Total} 판독 불가 — 복호화 결함 의심"));
         Assert.True(run2.TotalInserted == 0 && afterSecond == afterFirst,
             $"멱등성 불합격 — 재구축 뒤 같은 입력 재실행이 {afterSecond - afterFirst}행을 또 넣었다(보고 적재 {run2.TotalInserted}).");
