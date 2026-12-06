@@ -153,6 +153,34 @@ public class DbToDbRigRebuildTests
         return cleared;
     }
 
+    private static readonly (string Table, string Column)[] NameColumns =
+    {
+        ("STD_CLASSES", "CLASS_NAME"), ("STD_VESSEL_DATA", "VESSEL_NAME"), ("STD_ACTV_SONAR", "SONAR_NAME"), ("STD_TRANSIENT", "TR_NAME"),
+    };
+
+    /// <summary>이름 컬럼 4곳의 (표, 이름이 있는 행 수, 판독 불가 행 수). 값은 기록하지 않는다.</summary>
+    private static async Task<List<(string Table, int Total, int Bad)>> UnreadableNamesAsync(string conn)
+    {
+        var result = new List<(string, int, int)>();
+        await using var cn = new SqlConnection(conn);
+        await cn.OpenAsync();
+        foreach (var (table, column) in NameColumns)
+        {
+            await using var cmd = cn.CreateCommand();
+            cmd.CommandText = $"SELECT [{column}] FROM [{table}] WHERE [{column}] IS NOT NULL";
+            cmd.CommandTimeout = 120;
+            await using var r = await cmd.ExecuteReaderAsync();
+            int total = 0, bad = 0;
+            while (await r.ReadAsync())
+            {
+                total++;
+                if (!MigrationSession.IsReadable(Convert.ToString(r.GetValue(0)))) bad++;
+            }
+            result.Add((table, total, bad));
+        }
+        return result;
+    }
+
     /// <summary>전량 재구축으로 빈 상태에서 첫 이관 → 같은 입력 재실행(멱등 보충). 두 번째는 적재 0 이어야 한다.</summary>
     [SkippableFact]
     public async Task Rig_Rebuild_then_RerunInsertsNothing()
@@ -184,8 +212,15 @@ public class DbToDbRigRebuildTests
         foreach (var t in run2.Tables.Where(t => t.Inserted > 0))
             _out.WriteLine($"  2회차에도 늘어난 표: {t.Summary}");
 
+        // 빈 타겟에서는 이름 컬럼이 전부 이번 이관이 복호화해 넣은 값이다 — 판독 불가가 하나라도 있으면 복호화 결함이다.
+        // (커밋 리그·세션 리그는 이름 행이 이미 있어 재사용만 하므로 이 경로를 보지 못한다.)
+        var unreadable = await UnreadableNamesAsync(DstConn!);
+        foreach (var (table, total, bad) in unreadable)
+            _out.WriteLine($"  이름 판독 {table}: {total - bad}/{total}");
+
         Assert.False(run1.DryRun);
         Assert.True(run1.TotalInserted > 0, "재구축 1회차가 아무것도 적재하지 못했다.");
+        Assert.All(unreadable, u => Assert.True(u.Bad == 0, $"{u.Table}: 이름 {u.Bad}/{u.Total} 판독 불가 — 복호화 결함 의심"));
         Assert.True(run2.TotalInserted == 0 && afterSecond == afterFirst,
             $"멱등성 불합격 — 재구축 뒤 같은 입력 재실행이 {afterSecond - afterFirst}행을 또 넣었다(보고 적재 {run2.TotalInserted}).");
     }

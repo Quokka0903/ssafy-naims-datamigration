@@ -309,7 +309,7 @@ public sealed partial class MigrationSession
     }
 
     /// <summary>문자열이 사람이 읽을 수 있는 형태인지(제어문자·치환문자 비율로 판정).</summary>
-    private static bool IsReadable(string? s)
+    internal static bool IsReadable(string? s)
     {
         if (string.IsNullOrWhiteSpace(s)) return false;
         int bad = s.Count(ch => char.IsControl(ch) || ch == '�');
