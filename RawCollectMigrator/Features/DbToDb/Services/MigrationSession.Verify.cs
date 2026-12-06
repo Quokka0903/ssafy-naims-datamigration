@@ -91,7 +91,7 @@ public sealed partial class MigrationSession
     private static async Task CheckForeignKeysAsync(
         SqlConnection cn, List<TablePlan> plans, Dictionary<string, string> tgtBySrc, VerifyResult v, CancellationToken ct)
     {
-        int fkChecked = 0, fkBad = 0;
+        int fkChecked = 0, fkBad = 0, fkNotChecked = 0;
         foreach (var p in plans)
         {
             if (p.TargetTable.StartsWith('(')) continue;
@@ -116,10 +116,17 @@ public sealed partial class MigrationSession
                         v.Problems.Add(msg); v.Lines.Add("✗ " + msg);
                     }
                 }
-                catch { /* 컬럼/테이블이 없는 조합은 건너뛴다 */ }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
+                {
+                    fkNotChecked++;
+                    NoteVerifyQueryFailure(ex, $"FK 검사 {p.TargetTable}.{fk.TargetColumn} → {parentTgt}", v);
+                }
             }
         }
-        if (fkBad == 0) v.Lines.Add($"✓ FK 무결성 — {fkChecked}개 관계 검사, 고아 0건");
+        if (fkBad == 0)
+            v.Lines.Add($"✓ FK 무결성 — {fkChecked}개 관계 검사, 고아 0건" +
+                        (fkNotChecked > 0 ? $" (검사하지 못한 관계 {fkNotChecked}개 — 위 항목 참조)" : ""));
     }
 
     /// <summary>④ 이름 복호 판독(값은 기록하지 않는다).</summary>
@@ -155,7 +162,8 @@ public sealed partial class MigrationSession
                 }
                 else v.Lines.Add($"✓ 이름 판독 {tbl}.{col}: {readable}/{total} ({rate:P0})");
             }
-            catch { /* 테이블·컬럼이 없으면 건너뛴다 */ }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { NoteVerifyQueryFailure(ex, $"이름 판독 {tbl}.{col}", v); }
         }
     }
 
@@ -177,7 +185,8 @@ public sealed partial class MigrationSession
                 else v.Lines.Add($"✓ 파생 자식 — AI 스니펫 {snip} / 스펙트로그램 {spec}");
             }
         }
-        catch { /* 테이블 없으면 건너뛴다 */ }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) { NoteVerifyQueryFailure(ex, "파생 자식 검사", v); }
     }
 
     /// <summary>⑥ 멱등 재검증(옵션) — Trial 을 한 번 더 돌려 "적재 0 / 재사용 전량" 인지 본다.</summary>
@@ -195,6 +204,24 @@ public sealed partial class MigrationSession
             }
             else v.Lines.Add($"✓ 멱등 재검증 — 재실행 적재 0 / 재사용 {again.TotalReused:N0}");
         }
+    }
+
+    // [NAIMS-ISSUE:VERIFY-SWALLOW]
+    /// <summary>
+    /// 사후 검증의 타겟 질의가 실패했을 때의 처리. 예전에는 모든 실패를 삼켜 「검사했다」는 줄만 남았다 —
+    /// 시간 초과·권한·연결 끊김으로 검사가 <b>실행되지 못한</b> 것도 조용히 통과로 보였다.
+    /// 타겟에 그 표·컬럼이 없는 경우(SQL 207·208)만 정상적인 건너뜀으로 알리고, 나머지는 검증 문제로 올린다
+    /// (「확인하지 못함」은 「문제 없음」이 아니다). 취소는 호출부가 먼저 다시 던진다.
+    /// </summary>
+    internal static void NoteVerifyQueryFailure(Exception ex, string what, VerifyResult v)
+    {
+        if (ex is SqlException { Number: 207 or 208 })
+        {
+            v.Lines.Add($"· {what}: 건너뜀 — 타겟에 해당 표·컬럼이 없습니다");
+            return;
+        }
+        var msg = $"{what}: 확인하지 못함 — {ExceptionText.Describe(ex)}";
+        v.Problems.Add(msg); v.Lines.Add("✗ " + msg);
     }
 
     /// <summary>문자열이 사람이 읽을 수 있는 형태인지(제어문자·치환문자 비율로 판정).</summary>

@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using RawCollectMigrator.Features.DbToDb.Models;
@@ -186,7 +186,7 @@ public sealed class OrphanResolveViewModel : DialogViewModel
         var map = _all.ToDictionary(r => r.Key, r => r.Chosen?.RecordId ?? 0);
         try
         {
-            ManualFkStore.Save(map);
+            ManualFkStore.Save(ManualFkStore.Overlay(ManualFkStore.Load(), map));
         }
         catch (Exception ex)
         {

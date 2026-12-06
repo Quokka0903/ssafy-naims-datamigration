@@ -84,36 +84,7 @@ public static class DedupKeyAudit
             var (kind, cols) = KeyColumnsFor(plan, t2s);
             if (cols.Count == 0) continue;
 
-            try
-            {
-                var srcCols = await TableInspector.GetColumnsAsync(
-                    opt.SourceKind, opt.SourceMode, opt.SourceConnStr, plan.SourceTable, ct);
-                var have = srcCols.Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-                // 매핑에서 온 이름이 소스에 없으면 검사 자체가 성립하지 않는다 — 조용히 넘기지 않는다.
-                var missing = cols.Where(c => !have.Contains(c)).ToList();
-                if (missing.Count > 0)
-                {
-                    result.Add(new KeyAudit(plan.SourceTable, kind, cols, 0, 0, 0,
-                        $"소스에 없는 컬럼: {string.Join(", ", missing)}"));
-                    continue;
-                }
-
-                string tbl = DbProvider.QuoteIdent(opt.SourceKind, plan.SourceTable);
-                string colList = string.Join(", ", cols.Select(c => DbProvider.QuoteColumn(opt.SourceKind, c)));
-                string usable = UsableWhere(opt.SourceKind, srcCols, cols);
-
-                long total   = await ScalarAsync(cn, $"SELECT COUNT(*) FROM {tbl}", ct);
-                long rows    = await ScalarAsync(cn, $"SELECT COUNT(*) FROM {tbl} WHERE {usable}", ct);
-                long combos  = await ScalarAsync(cn,
-                    $"SELECT COUNT(*) FROM (SELECT DISTINCT {colList} FROM {tbl} WHERE {usable}) x", ct);
-
-                result.Add(new KeyAudit(plan.SourceTable, kind, cols, rows, combos, total - rows));
-
-                // 빈 이름 대체 규칙이 있으면 그 행들은 위 검사에서 빠졌다(Skipped) — 대체 키로 따로 센다.
-                if (plan.BlankKeyFallback is { } fb)
-                    result.Add(await AuditBlankFallbackAsync(opt, plan, fb, cols, t2s, tbl, have, srcCols, cn, ct));
-            }
+            try { result.AddRange(await AuditPlanAsync(opt, plan, kind, cols, t2s, cn, ct)); }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
@@ -132,6 +103,42 @@ public static class DedupKeyAudit
                 + (r.Error != null ? $"  — {r.Error}" : ""));
 
         return result;
+    }
+
+    /// <summary>표 하나의 키 고유성 검사 — 주 검사 1건, 빈 이름 대체 규칙이 있으면 대체 키 검사가 한 건 더 따른다.</summary>
+    private static async Task<List<KeyAudit>> AuditPlanAsync(
+        DbToDbOptions opt, TablePlan plan, string kind, List<string> cols,
+        IReadOnlyDictionary<(string, string), string> t2s, System.Data.Common.DbConnection cn, CancellationToken ct)
+    {
+        var srcCols = await TableInspector.GetColumnsAsync(
+            opt.SourceKind, opt.SourceMode, opt.SourceConnStr, plan.SourceTable, ct);
+        var have = srcCols.Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // 매핑에서 온 이름이 소스에 없으면 검사 자체가 성립하지 않는다 — 조용히 넘기지 않는다.
+        var missing = cols.Where(c => !have.Contains(c)).ToList();
+        if (missing.Count > 0)
+            return new() { new KeyAudit(plan.SourceTable, kind, cols, 0, 0, 0, $"소스에 없는 컬럼: {string.Join(", ", missing)}") };
+
+        string tbl = DbProvider.QuoteIdent(opt.SourceKind, plan.SourceTable);
+        string colList = string.Join(", ", cols.Select(c => DbProvider.QuoteColumn(opt.SourceKind, c)));
+        string usable = UsableWhere(opt.SourceKind, srcCols, cols);
+
+        long total   = await ScalarAsync(cn, $"SELECT COUNT(*) FROM {tbl}", ct);
+        long rows    = await ScalarAsync(cn, $"SELECT COUNT(*) FROM {tbl} WHERE {usable}", ct);
+        long combos  = await ScalarAsync(cn,
+            $"SELECT COUNT(*) FROM (SELECT DISTINCT {colList} FROM {tbl} WHERE {usable}) x", ct);
+
+        // 빈 이름 대체 규칙이 있으면 그 행들은 위 검사에서 빠진다 — 대체 키로 따로 세고,
+        // 「대조에서 빠져 항상 INSERT 되는 행」 수에서는 뺀다(대체 키로 대조되므로).
+        KeyAudit? fallbackAudit = plan.BlankKeyFallback is { } fb
+            ? await AuditBlankFallbackAsync(opt, plan, fb, cols, t2s, tbl, have, srcCols, cn, ct)
+            : null;
+        var list = new List<KeyAudit>
+        {
+            new(plan.SourceTable, kind, cols, rows, combos, total - rows - (fallbackAudit?.Rows ?? 0)),
+        };
+        if (fallbackAudit != null) list.Add(fallbackAudit);
+        return list;
     }
 
     /// <summary>

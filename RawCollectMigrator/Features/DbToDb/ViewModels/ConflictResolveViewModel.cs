@@ -201,7 +201,7 @@ public sealed class ConflictResolveViewModel : DialogViewModel
 
         try
         {
-            ManualConflictStore.Save(map);
+            ManualConflictStore.Save(ManualConflictStore.Overlay(ManualConflictStore.Load(), _all.Select(r => r.Key), map));
         }
         catch (Exception ex)
         {
