@@ -100,16 +100,12 @@ VALUES
         SqlConnection conn, SqlTransaction tx, int refCollectSigId, string algPath,
         AlgInfo? alg, TargetProfile profile, CancellationToken ct)
     {
-        // [NAIMS-ISSUE:SUPPLEMENT-READ-SWALLOW] 읽기 실패를 0 으로 삼키면 폴더는 「완료」로 남는데 SUPPLEMENT 가 없고,
-        //   중복 건너뛰기(RAW_SIG_NAME) 때문에 재실행해도 다시 채워지지 않는다 — 영구 누락이다.
-        //   WAV 와 같이 예외로 올려 이 폴더를 롤백·「실패」로 남기고, 원인(잠김·권한)을 해결한 뒤 재실행하게 한다.
+        // [NAIMS-ISSUE:SUPPLEMENT-READ-SWALLOW] 보조정보는 없어도 없는 채로 이관하는 것이 맞다(2026-12-06 사용자 결정, D1).
+        //   읽기 실패는 0 건으로 처리하고 폴더는 그대로 완료한다. 취소는 삼키지 않는다.
         byte[] algBytes;
         try { algBytes = await File.ReadAllBytesAsync(algPath, ct); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex)
-        {
-            throw new IOException($"보조정보.alg 읽기 실패: {algPath}", ex);
-        }
+        catch (Exception) { return 0; }
 
         // RAW_COLLECT_SUPPLEMENT (7월본): ROWGUID NOT NULL (DEFAULT newid())
         const string Sql = @"

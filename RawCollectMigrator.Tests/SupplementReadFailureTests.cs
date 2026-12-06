@@ -8,26 +8,23 @@ using Xunit;
 namespace RawCollectMigrator.Tests;
 
 /// <summary>
-/// 보조정보.alg 를 못 읽으면 폴더를 「완료」로 남기지 않는다. 읽기 실패를 0 으로 삼키면 SUPPLEMENT 없이 폴더가 완료되고,
-/// 같은 임무폴더 이름 중복 건너뛰기 때문에 재실행해도 영영 채워지지 않는다. DB 는 건드리기 전에 파일부터 읽으므로
-/// 연결 없이 시험할 수 있다.
+/// 보조정보.alg 를 못 읽어도 없는 채로 이관한다(2026-12-06 사용자 결정 D1 — 485c622 의 「실패로 남김」을 되돌림).
+/// 읽기 실패는 0 건이고 폴더는 완료되며, 취소는 삼키지 않는다. DB 는 건드리기 전에 파일부터 읽으므로 연결 없이 시험할 수 있다.
 /// </summary>
 public sealed class SupplementReadFailureTests
 {
     [Fact]
-    public async Task Unreadable_alg_throws_with_the_path_instead_of_reporting_zero_rows()
+    public async Task Unreadable_alg_is_migrated_as_no_supplement_not_as_a_failed_folder()
     {
         var missing = Path.Combine(Path.GetTempPath(), "naims_no_such_" + Guid.NewGuid().ToString("N"), "보조정보.alg");
         using var conn = new SqlConnection();
-        var ex = await Assert.ThrowsAsync<IOException>(() =>
-            CollectionRowInserter.InsertSupplementAsync(conn, null!, 1, missing, null,
-                TargetProfile.ForGeneration(SchemaGeneration.Final1), CancellationToken.None));
-        Assert.Contains(missing, ex.Message);
-        Assert.NotNull(ex.InnerException);
+        var n = await CollectionRowInserter.InsertSupplementAsync(conn, null!, 1, missing, null,
+            TargetProfile.ForGeneration(SchemaGeneration.Final1), CancellationToken.None);
+        Assert.Equal(0, n);
     }
 
     [Fact]
-    public async Task Cancellation_is_not_rewrapped_as_a_read_failure()
+    public async Task Cancellation_is_not_swallowed_as_a_read_failure()
     {
         var file = Path.GetTempFileName();
         try
