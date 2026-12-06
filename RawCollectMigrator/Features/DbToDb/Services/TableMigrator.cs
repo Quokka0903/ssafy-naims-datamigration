@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.Data.SqlClient;
 using RawCollectMigrator.Features.DbToDb.Models;
 using RawCollectMigrator.Infrastructure;
 using static RawCollectMigrator.Features.DbToDb.Services.DbValue;
@@ -110,7 +110,7 @@ internal sealed partial class TableMigrator
     /// 플랜의 소스 PK/FK 컬럼명이 실제 소스 스키마에 없으면 row[컬럼]이 조용히 null → 0-sentinel 로
     /// 잘못 채워지므로, 삽입 전에 명확히 막는다.
     /// </summary>
-    private static string? FindPlanError(
+    internal static string? FindPlanError(
         TablePlan plan, IReadOnlyList<ColumnInfo> srcCols, IReadOnlyList<TargetColumn> tgtCols)
     {
         if (srcCols.Count == 0) return "소스 컬럼을 읽지 못함";
@@ -129,7 +129,7 @@ internal sealed partial class TableMigrator
     }
 
     /// <summary>컬럼 매퍼로 소스→타겟 대응(동일/별칭/정규화 등)을 만들고, 실매핑된 타겟컬럼 → 소스컬럼 사전을 돌려준다.</summary>
-    private static Dictionary<string, string> BuildTargetToSourceMap(
+    internal static Dictionary<string, string> BuildTargetToSourceMap(
         TablePlan plan, IReadOnlyList<ColumnInfo> srcCols, IReadOnlyList<TargetColumn> tgtCols)
     {
         var tgtAsInfo = tgtCols.Select((c, i) => new ColumnInfo
@@ -444,7 +444,7 @@ internal sealed partial class TableMigrator
     /// [찾기:파일부재해결] 사람이 '버림' 으로 정한 것은 사고가 아니라 결정이다 —
     ///   파일부재(고칠 것)·예외(도구 결함)와 같은 칸에 세면 판단이 흐려진다.
     /// </summary>
-    private static string SkipKindOf(Exception ex) =>
+    internal static string SkipKindOf(Exception ex) =>
         ex is SnippetContentProvider.ManualFileDiscardException ? SkipKind.ManualDiscard
         : ex is System.IO.IOException ? SkipKind.MissingFile : SkipKind.Exception;
 
