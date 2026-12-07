@@ -91,7 +91,8 @@ public sealed partial class MigrationSession
     private static async Task CheckForeignKeysAsync(
         SqlConnection cn, List<TablePlan> plans, Dictionary<string, string> tgtBySrc, VerifyResult v, CancellationToken ct)
     {
-        int fkChecked = 0, fkBad = 0;
+        int fkChecked = 0, fkBad = 0, fkMissing = 0;
+        var fkFailed = new List<string>();
         foreach (var p in plans)
         {
             if (p.TargetTable.StartsWith('(')) continue;
@@ -116,10 +117,24 @@ public sealed partial class MigrationSession
                         v.Problems.Add(msg); v.Lines.Add("✗ " + msg);
                     }
                 }
-                catch { /* 컬럼/테이블이 없는 조합은 건너뛴다 */ }
+                catch (SqlException ex) when (ex.Number is 207 or 208)
+                {
+                    fkMissing++;   // 컬럼(207)·표(208)가 없는 조합 — 이 타겟에는 해당 관계가 없다.
+                }
+                catch (SqlException ex)
+                {
+                    ct.ThrowIfCancellationRequested();   // 취소는 삼키지 않는다.
+                    // 타임아웃 등 — 검사를 못 한 것이지 고아가 없는 것이 아니다. 숨기지 않고 드러낸다.
+                    fkFailed.Add($"{p.TargetTable}.{fk.TargetColumn}(오류 {ex.Number})");
+                }
             }
         }
-        if (fkBad == 0) v.Lines.Add($"✓ FK 무결성 — {fkChecked}개 관계 검사, 고아 0건");
+        if (fkBad == 0)
+            v.Lines.Add($"✓ FK 무결성 — {fkChecked}개 관계 검사, 고아 0건" +
+                        (fkMissing > 0 ? $" (타겟에 표·열이 없어 {fkMissing}개 관계는 해당 없음)" : ""));
+        if (fkFailed.Count > 0)
+            v.Lines.Add($"⚠ FK 무결성 — {fkFailed.Count}개 관계는 검사하지 못했습니다(고아 없음으로 읽지 마십시오): " +
+                        string.Join(", ", fkFailed.Take(5)) + (fkFailed.Count > 5 ? $" 외 {fkFailed.Count - 5}개" : ""));
     }
 
     /// <summary>④ 이름 복호 판독(값은 기록하지 않는다).</summary>

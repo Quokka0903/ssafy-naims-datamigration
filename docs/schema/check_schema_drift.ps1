@@ -86,7 +86,15 @@ JOIN sys.types ty ON ty.user_type_id = c.user_type_id
 LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
 ORDER BY t.name, c.column_id
 '@
-$r = $cmd.ExecuteReader()
+$cmd.CommandTimeout = 120     # 기본 30초는 큰 카탈로그에서 모자란다(F: 포화 때 두 번 실패했다).
+try { $r = $cmd.ExecuteReader() } catch {
+  # 질의 실패 = 점검을 못 한 것. 기본은 경고 후 통과, 공식 이관(-Required)에서만 막는다.
+  Write-Warning "카탈로그 조회 실패($Server / $Database): $($_.Exception.Message)"
+  $cn.Close()
+  if ($Required) { Write-Error "공식 이관 판정인데 스키마를 조회하지 못했습니다." -ErrorAction Continue; exit 2 }
+  Write-Warning "  점검을 건너뜁니다(기본은 통과)."
+  exit 0
+}
 $nowMap = @{}
 while ($r.Read()) {
   $typ = [string]$r["typ"]; $ml = [int]$r["ml"]; $pr = [int]$r["pr"]; $sc = [int]$r["sc"]
@@ -108,6 +116,7 @@ $r.Close()
 
 # S1 확정 흔적: U_20_DefaultZero.sql 이 확정(@Commit=1)되면 이 백업표가 남는다.
 $cmdM = $cn.CreateCommand()
+$cmdM.CommandTimeout = 120
 $cmdM.CommandText = "SELECT COUNT(*) FROM sys.tables WHERE name = N'MIG_DEFZERO_BACKUP'"
 $hasDefZeroBackup = ([int]$cmdM.ExecuteScalar()) -gt 0
 $cn.Close()

@@ -174,7 +174,7 @@ public sealed class TargetProfile
     // [찾기:시각열]
     /// <summary>
     /// 표마다 시각 열 꼴을 <b>열 실재로</b> 잰다(세대와 독립). 한 표에 두 꼴이 다 있으면
-    /// <see cref="SsTimeColumnKind.Both"/> — 둘 다 채워야 유니크 인덱스를 양쪽 다 만족한다.
+    /// <see cref="SsTimeColumnKind.Both"/> — 중간 상태라 이관하지 않고 중단한다(<c>SsTimeColumn</c>).
     /// 어느 쪽도 없으면 그 표는 이관 대상이 아니거나 스키마가 깨진 것이므로 예외로 드러낸다.
     /// </summary>
     private static async Task<List<KeyValuePair<string, SsTimeColumnKind>>> ProbeSsTimeColumnsAsync(
@@ -218,7 +218,7 @@ public sealed class TargetProfile
             {
                 SsTimeColumnKind.Absolute => $"[시각열] {table} — 절대 시각({spec.Absolute[0]}/{spec.Absolute[1]})",
                 SsTimeColumnKind.DayOffsetMicros => $"[시각열] {table} — 자정 offset μs({spec.DayOffsetMicros[0]}/{spec.DayOffsetMicros[1]}), 11-05 삭제 미적용",
-                _ => $"[시각열] {table} — 두 꼴이 다 있음 → 둘 다 채운다(유니크 인덱스가 양쪽에 걸릴 수 있다)",
+                _ => $"[시각열] {table} — 두 꼴이 다 있음(11-05 삭제 중간 상태) → 이 표에 넣으려 하면 중단한다(50_DropLegacyTimeColumns.sql 을 끝까지 적용해야 한다)",
             });
         }
         return map;
