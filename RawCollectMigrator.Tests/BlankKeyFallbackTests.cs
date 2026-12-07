@@ -65,4 +65,31 @@ public sealed class BlankKeyFallbackTests
     {
         ("SEGMENT_NAME", name), ("FREQ_START", 0f), ("FREQ_STOP", 0f), ("MODULATION", ""), ("SEG_LEN_MS_MIN", 312), ("SEG_LEN_MS_MAX", 312),
     };
+
+    // ── 대체 키 추가 컬럼의 타겟 실재 검사(TableMigrator.MissingDedupColumns) ──
+
+    private static HashSet<string> TargetHas(params string[] cols) => new(cols, StringComparer.OrdinalIgnoreCase);
+
+    [Fact]
+    public void Missing_extra_column_of_the_fallback_is_reported_like_a_missing_key_column()
+    {
+        var have = TargetHas([.. Pulse.DedupKeyColumns]);          // 기존 키는 다 있고 CHNG_DATETIME 만 없는 타겟
+        Assert.Equal(["CHNG_DATETIME"], TableMigrator.MissingDedupColumns(Pulse, have));
+    }
+
+    [Fact]
+    public void Nothing_is_missing_when_keys_and_fallback_columns_exist()
+    {
+        var have = TargetHas([.. Pulse.DedupKeyColumns, "chng_datetime"]);   // 대소문자 무관
+        Assert.Empty(TableMigrator.MissingDedupColumns(Pulse, have));
+    }
+
+    [Fact]
+    public void Plans_without_fallback_are_checked_on_their_keys_only()
+    {
+        var plan = MigrationPlan.Defaults().First(p => p.BlankKeyFallback == null && p.DedupKeyColumns.Count > 0);
+        var have = TargetHas([.. plan.DedupKeyColumns]);
+        Assert.Empty(TableMigrator.MissingDedupColumns(plan, have));
+        Assert.Equal([plan.DedupKeyColumns[0]], TableMigrator.MissingDedupColumns(plan, TargetHas([.. plan.DedupKeyColumns.Skip(1)])));
+    }
 }

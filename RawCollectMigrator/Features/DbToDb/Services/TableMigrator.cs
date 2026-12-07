@@ -448,6 +448,18 @@ internal sealed partial class TableMigrator
         ex is SnippetContentProvider.ManualFileDiscardException ? SkipKind.ManualDiscard
         : ex is System.IO.IOException ? SkipKind.MissingFile : SkipKind.Exception;
 
+    /// <summary>
+    /// dedup 키 컬럼 중 타겟에 없는 것. 대체 키(<see cref="BlankKeyFallback"/>)의 추가 컬럼도 같은 검사를 받는다 —
+    /// 없으면 빈 이름 행의 대조 SQL 이 존재하지 않는 열을 참조해 실행 중에 터지므로 여기서 먼저 막는다.
+    /// </summary>
+    internal static List<string> MissingDedupColumns(TablePlan plan, IReadOnlySet<string> targetColumns)
+    {
+        var needed = plan.BlankKeyFallback is { } fb
+            ? plan.DedupKeyColumns.Concat(fb.ExtraColumns).Distinct(StringComparer.OrdinalIgnoreCase)
+            : plan.DedupKeyColumns;
+        return needed.Where(k => !targetColumns.Contains(k)).ToList();
+    }
+
     // [NAIMS-ISSUE:DEDUP-KEY-VALIDATE] 계획의 dedup 키를 실제 타겟 스키마와 대조
     /// <summary>
     /// 계획에 적힌 DedupKeyColumns 중 실제 타겟 테이블에 존재하는 것만 남긴다.
@@ -464,7 +476,7 @@ internal sealed partial class TableMigrator
         var have = _tgt.Columns(plan.TargetTable)
                        .Select(c => c.Name)
                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var missing = plan.DedupKeyColumns.Where(k => !have.Contains(k)).ToList();
+        var missing = MissingDedupColumns(plan, have);
         if (missing.Count == 0) return plan.DedupKeyColumns;
 
         var msg = $"dedup 키 컬럼 없음({string.Join(", ", missing)}) → {plan.TargetTable} 복합키 멱등 비활성. " +
