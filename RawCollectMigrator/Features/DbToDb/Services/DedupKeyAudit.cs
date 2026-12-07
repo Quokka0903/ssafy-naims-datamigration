@@ -84,32 +84,7 @@ public static class DedupKeyAudit
             var (kind, cols) = KeyColumnsFor(plan, t2s);
             if (cols.Count == 0) continue;
 
-            try
-            {
-                var srcCols = await TableInspector.GetColumnsAsync(
-                    opt.SourceKind, opt.SourceMode, opt.SourceConnStr, plan.SourceTable, ct);
-                var have = srcCols.Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-                // 매핑에서 온 이름이 소스에 없으면 검사 자체가 성립하지 않는다 — 조용히 넘기지 않는다.
-                var missing = cols.Where(c => !have.Contains(c)).ToList();
-                if (missing.Count > 0)
-                {
-                    result.Add(new KeyAudit(plan.SourceTable, kind, cols, 0, 0, 0,
-                        $"소스에 없는 컬럼: {string.Join(", ", missing)}"));
-                    continue;
-                }
-
-                string tbl = DbProvider.QuoteIdent(opt.SourceKind, plan.SourceTable);
-                string colList = string.Join(", ", cols.Select(c => DbProvider.QuoteColumn(opt.SourceKind, c)));
-                string usable = UsableWhere(opt.SourceKind, srcCols, cols);
-
-                long total   = await ScalarAsync(cn, $"SELECT COUNT(*) FROM {tbl}", ct);
-                long rows    = await ScalarAsync(cn, $"SELECT COUNT(*) FROM {tbl} WHERE {usable}", ct);
-                long combos  = await ScalarAsync(cn,
-                    $"SELECT COUNT(*) FROM (SELECT DISTINCT {colList} FROM {tbl} WHERE {usable}) x", ct);
-
-                result.Add(new KeyAudit(plan.SourceTable, kind, cols, rows, combos, total - rows));
-            }
+            try { result.AddRange(await AuditPlanAsync(opt, plan, kind, cols, t2s, cn, ct)); }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
@@ -128,6 +103,86 @@ public static class DedupKeyAudit
                 + (r.Error != null ? $"  — {r.Error}" : ""));
 
         return result;
+    }
+
+    /// <summary>표 하나의 키 고유성 검사 — 주 검사 1건, 빈 이름 대체 규칙이 있으면 대체 키 검사가 한 건 더 따른다.</summary>
+    private static async Task<List<KeyAudit>> AuditPlanAsync(
+        DbToDbOptions opt, TablePlan plan, string kind, List<string> cols,
+        IReadOnlyDictionary<(string, string), string> t2s, System.Data.Common.DbConnection cn, CancellationToken ct)
+    {
+        var srcCols = await TableInspector.GetColumnsAsync(
+            opt.SourceKind, opt.SourceMode, opt.SourceConnStr, plan.SourceTable, ct);
+        var have = srcCols.Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // 매핑에서 온 이름이 소스에 없으면 검사 자체가 성립하지 않는다 — 조용히 넘기지 않는다.
+        var missing = cols.Where(c => !have.Contains(c)).ToList();
+        if (missing.Count > 0)
+            return new() { new KeyAudit(plan.SourceTable, kind, cols, 0, 0, 0, $"소스에 없는 컬럼: {string.Join(", ", missing)}") };
+
+        string tbl = DbProvider.QuoteIdent(opt.SourceKind, plan.SourceTable);
+        string colList = string.Join(", ", cols.Select(c => DbProvider.QuoteColumn(opt.SourceKind, c)));
+        string usable = UsableWhere(opt.SourceKind, srcCols, cols);
+
+        long total   = await ScalarAsync(cn, $"SELECT COUNT(*) FROM {tbl}", ct);
+        long rows    = await ScalarAsync(cn, $"SELECT COUNT(*) FROM {tbl} WHERE {usable}", ct);
+        long combos  = await ScalarAsync(cn,
+            $"SELECT COUNT(*) FROM (SELECT DISTINCT {colList} FROM {tbl} WHERE {usable}) x", ct);
+
+        // 빈 이름 대체 규칙이 있으면 그 행들은 위 검사에서 빠진다 — 대체 키로 따로 세고,
+        // 「대조에서 빠져 항상 INSERT 되는 행」 수에서는 뺀다(대체 키로 대조되므로).
+        KeyAudit? fallbackAudit = plan.BlankKeyFallback is { } fb
+            ? await AuditBlankFallbackAsync(opt, plan, fb, cols, t2s, tbl, have, srcCols, cn, ct)
+            : null;
+        var list = new List<KeyAudit>
+        {
+            new(plan.SourceTable, kind, cols, rows, combos, total - rows - (fallbackAudit?.Rows ?? 0)),
+        };
+        if (fallbackAudit != null) list.Add(fallbackAudit);
+        return list;
+    }
+
+    /// <summary>
+    /// <see cref="BlankKeyFallback"/> 가 적용되는 행(키 컬럼이 빈 행)만 모아, 대체 키(기존 키 + 추가 컬럼)가 고유한지 센다.
+    /// 이 행들이 서로 구분되지 않으면 대체 규칙이 「행 삭제」가 된다 — 주 검사와 같은 이유로 소스에서 직접 센다.
+    /// </summary>
+    private static async Task<KeyAudit> AuditBlankFallbackAsync(
+        DbToDbOptions opt, TablePlan plan, BlankKeyFallback fb, IReadOnlyList<string> keyCols,
+        IReadOnlyDictionary<(string, string), string> t2s, string tbl, ISet<string> have,
+        IReadOnlyList<ColumnInfo> srcCols, System.Data.Common.DbConnection cn, CancellationToken ct)
+    {
+        string SrcOf(string tgtCol) =>
+            t2s.TryGetValue((plan.TargetTable.ToUpperInvariant(), tgtCol.ToUpperInvariant()), out var sc)
+                ? sc : MigrationRules.SourceNameOf(tgtCol);
+
+        var blankCol = SrcOf(fb.Column);
+        var extra = fb.ExtraColumns.Select(SrcOf).ToList();
+        var cols = keyCols.Concat(extra).ToList();
+        var kind = "복합키(빈 " + fb.Column + " 대체)";
+
+        var missing = cols.Append(blankCol).Where(c => !have.Contains(c)).Distinct().ToList();
+        if (missing.Count > 0)
+            return new KeyAudit(plan.SourceTable, kind, cols, 0, 0, 0, $"소스에 없는 컬럼: {string.Join(", ", missing)}");
+
+        var kindOpt = opt.SourceKind;
+        var blankQ = DbProvider.QuoteColumn(kindOpt, blankCol);
+        var info = srcCols.FirstOrDefault(x => x.Name.Equals(blankCol, StringComparison.OrdinalIgnoreCase));
+        var blankIsText = info != null && info.DataType.Contains("char", StringComparison.OrdinalIgnoreCase);
+        var conds = new List<string>
+        {
+            $"{blankQ} IS NOT NULL",
+            blankIsText
+                ? (kindOpt == DbProviderKind.Oracle ? $"TRIM({blankQ}) IS NULL" : $"LTRIM(RTRIM({blankQ})) = ''")
+                : "1=0",   // 문자열이 아니면 「빈 문자열」이 있을 수 없다
+        };
+        // 이름 외의 키·추가 컬럼은 NULL 만 아니면 된다(실행기가 빈 문자열은 빈 문자열끼리 대조한다).
+        conds.AddRange(cols.Where(c => !c.Equals(blankCol, StringComparison.OrdinalIgnoreCase))
+                           .Select(c => $"{DbProvider.QuoteColumn(kindOpt, c)} IS NOT NULL"));
+        var where = string.Join(" AND ", conds);
+        var colList = string.Join(", ", cols.Select(c => DbProvider.QuoteColumn(kindOpt, c)));
+
+        long rows = await ScalarAsync(cn, $"SELECT COUNT(*) FROM {tbl} WHERE {where}", ct);
+        long combos = await ScalarAsync(cn, $"SELECT COUNT(*) FROM (SELECT DISTINCT {colList} FROM {tbl} WHERE {where}) x", ct);
+        return new KeyAudit(plan.SourceTable, kind, cols, rows, combos, 0);
     }
 
     /// <summary>실행기와 같은 규칙으로 이 표의 대조 컬럼을 정한다.</summary>

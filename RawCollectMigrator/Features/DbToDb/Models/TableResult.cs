@@ -43,6 +43,9 @@ public sealed class TableResult
     /// </summary>
     public List<ConflictRef> Conflicts { get; } = new();
 
+    public List<FrameDuplicateCandidate> FrameDuplicateCandidates { get; } = new();
+    public int PendingFrameDuplicateCount { get; set; }
+
     /// <summary>덮어쓰기·새 값으로 <b>실제 갱신한</b> 행 수.</summary>
     public int Overwritten { get; set; }
 
@@ -70,6 +73,16 @@ public sealed class TableResult
     // [NAIMS-ISSUE:MANUAL-FK] 사람이 부모를 골라 줘야 하는 행 목록.
     /// <summary>부모를 못 찾아 스킵된 행(소스 PK, FK 컬럼, 부모 소스테이블, 소스 FK 값, 사유).</summary>
     public List<(long SourcePk, string FkColumn, string ParentTable, long RawFk, string Reason)> UnresolvedFks { get; } = new();
+
+    /// <summary>
+    /// 테이블 하나가 통째로 이관되지 못했음을 기록한다 — 사유 문구(Errors)와 게이트가 판정하는 분류(<see cref="SkipKind.TableFailed"/>)를
+    /// 함께 남긴다. 행 스킵이 아니므로 <see cref="Skipped"/>(스킵률)는 늘리지 않는다.
+    /// </summary>
+    public void RecordTableFailure(string message)
+    {
+        Errors.Add(message);
+        AddSkipReason(SkipKind.TableFailed);
+    }
 
     /// <summary>스킵 사유 1건을 분류에 누적한다.</summary>
     public void AddSkipReason(string category)

@@ -55,7 +55,21 @@ public static class SecretStore
     /// <summary>접속문자열에서 비밀번호 <b>값</b>만 지운다(키는 남겨 사용자가 채우기 쉽게).</summary>
     public static string StripPassword(string conn) =>
         string.IsNullOrEmpty(conn) ? "" :
-        Regex.Replace(conn, @"(?i)\b(password|pwd)\s*=\s*[^;]*", "$1=");
+        Regex.Replace(conn, PasswordPair, "$1=");
+
+    // [NAIMS-ISSUE:PASSWORD-SEMICOLON]
+    /// <summary>
+    /// 입력한 비밀번호를 접속문자열에 실을 수 없는 이유(실을 수 있으면 null).
+    /// 접속문자열은 값을 ';' 에서 끊는다. 저장·복원 경로(<see cref="PasswordOf"/> · <see cref="WithPassword"/>)는
+    /// 따옴표 규칙을 쓰지 않으므로 ';' 가 든 비밀번호는 저장 후 재접속 때 잘리거나 문자열이 깨진다.
+    /// 지원하지 않기로 했으므로(2026-12-05 사용자 결정) 입력 단계에서 거부한다 — 연결을 시도하지도 않는다
+    /// (잘린 비밀번호로 시도하면 계정 잠김 가드에 걸린다).
+    /// </summary>
+    public static string? PasswordProblem(string? password) =>
+        password != null && password.Contains(';')
+            ? "비밀번호에 세미콜론(;)이 들어 있습니다. 접속문자열은 ';' 에서 값이 끊겨, 저장된 접속 정보로 다시 붙을 때 " +
+              "비밀번호가 잘리거나 문자열이 깨집니다. ';' 가 없는 비밀번호를 쓰거나 DB 계정의 비밀번호를 바꿔 주세요."
+            : null;
 
     /// <summary>접속문자열의 비밀번호 값(없으면 빈 문자열).</summary>
     public static string PasswordOf(string conn) =>
@@ -80,7 +94,7 @@ public static class SecretStore
     {
         if (string.IsNullOrEmpty(conn) || string.IsNullOrEmpty(password)) return conn ?? "";
         if (Regex.IsMatch(conn, @"(?i)\b(?:password|pwd)\s*="))
-            return Regex.Replace(conn, @"(?i)\b(password|pwd)\s*=\s*[^;]*",
+            return Regex.Replace(conn, PasswordPair,
                                  m => m.Groups[1].Value + "=" + password);
 
         var key = Regex.IsMatch(conn, @"(?i)\b(?:uid|dsn|driver|dbq)\s*=") ? "Pwd" : "Password";
@@ -88,8 +102,23 @@ public static class SecretStore
         return t + (t.EndsWith(';') ? "" : ";") + key + "=" + password + ";";
     }
 
-    /// <summary>로그·화면에 내보낼 때 쓰는 마스킹(비밀번호 값을 *** 로).</summary>
+    // [NAIMS-ISSUE:MASK-QUOTED-SECRET]
+    //   예전 마스킹 정규식은 값을 `[^;]*` 로 잡았다. 비밀번호가 따옴표·중괄호로 감싸여 안에 ';' 가 있으면
+    //   (예: Password="a;b" · Pwd={a;b}) 첫 ';' 에서 멈춰 뒤쪽(b")이 보고서·로그·크래시 로그에 그대로 남았다.
+    //   같은 식이 7곳에 복사돼 있었고, 크래시 로그용은 따옴표에서 멈춰 따옴표 값을 통째로 흘렸다.
+    //   값의 세 형태 — {…} · "…" · '…' — 는 한 덩어리로 보고, 그 밖에는 종전처럼 다음 ';' 까지로 본다.
+    //   (닫는 괄호가 없는 깨진 값은 종전 동작으로 떨어진다.)
+    private const string PasswordPair = @"(?i)\b(password|pwd)\s*=\s*(?:\{[^}]*\}|""[^""]*""|'[^']*'|[^;]*)";
+
+    /// <summary>로그·화면에 내보낼 때 쓰는 마스킹(비밀번호 값을 *** 로). 접속문자열 전용 — 값은 따옴표·중괄호로 감싸도 된다.</summary>
     public static string Mask(string conn) =>
-        string.IsNullOrEmpty(conn) ? "" :
-        Regex.Replace(conn, @"(?i)\b(password|pwd)\s*=\s*[^;]*", "$1=***");
+        string.IsNullOrEmpty(conn) ? "" : Regex.Replace(conn, PasswordPair, "$1=***");
+
+    /// <summary>
+    /// 접속문자열이 <b>문장 속에 섞인</b> 글(예외 메시지·크래시 로그)에서 비밀번호 값을 가린다(**** 로).
+    /// 따옴표·중괄호로 감싼 값은 한 덩어리로, 그 밖의 값은 공백·따옴표·';' 앞에서 멈춘다 — 문장의 나머지는 남긴다.
+    /// </summary>
+    public static string MaskInText(string text) =>
+        string.IsNullOrEmpty(text) ? "" :
+        Regex.Replace(text, @"(?i)\b(password|pwd)\s*=\s*(?:\{[^}]*\}|""[^""]*""|'[^']*'|[^;""'\s]*)", "$1=****");
 }

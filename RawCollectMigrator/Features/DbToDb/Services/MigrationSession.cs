@@ -195,6 +195,7 @@ public sealed partial class MigrationSession
         progress?.Report(new StageProgress(Stage.Commit, 6, TotalStages, "실제 이관 (커밋)"));
         _log("═══ [5/7] Commit (실제 적재) ═══");
         _log($"  승인자: {approver}");
+        _idsBeforeCommit = await ReadMaxRecordIdsAsync(ct);
         CommitReport = await new DbToDbExecutor(_base.CloneWith(RunMode.Commit), _log).RunAsync(ct);
         WriteJson("05_commit.json", Summarize(CommitReport, null));
         WriteApproval(approver);
@@ -358,6 +359,8 @@ public sealed partial class MigrationSession
             dedupDisabledColumns = t.DedupDisabledColumns,
             dedupUnusableWarnings = t.DedupUnusableWarnings,
             errors = t.Errors,
+            frameDuplicateCandidates = t.FrameDuplicateCandidates,
+            pendingFrameDuplicates = t.PendingFrameDuplicateCount,
         }),
         gate = gate == null ? null : Describe(gate),
     };
@@ -421,8 +424,5 @@ public sealed partial class MigrationSession
     }
 
     /// <summary>접속문자열에서 비밀번호만 가린다(산출물 노출 방지).</summary>
-    private static string MaskConn(string conn) =>
-        string.IsNullOrEmpty(conn) ? "" :
-        System.Text.RegularExpressions.Regex.Replace(
-            conn, @"(?i)\b(password|pwd)\s*=\s*[^;]*", "$1=***");
+    private static string MaskConn(string conn) => RawCollectMigrator.Infrastructure.SecretStore.Mask(conn);
 }

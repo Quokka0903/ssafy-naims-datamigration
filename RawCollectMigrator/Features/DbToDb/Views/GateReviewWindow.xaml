@@ -103,6 +103,9 @@
             <Button Style="{StaticResource Btn.Pop.Sec}" Content="{Binding ConflictsLabel}" Command="{Binding ResolveConflictsCommand}"
                     Visibility="{Binding ShowConflicts, Converter={StaticResource BoolToVisibility}}"
                     ToolTip="타겟에 이미 있고 값이 다른 행을 유지할지 덮어쓸지 정합니다."/>
+            <Button Style="{StaticResource Btn.Pop.Sec}" Content="{Binding FrameDuplicatesLabel}" Command="{Binding ResolveFrameDuplicatesCommand}"
+                    Visibility="{Binding ShowFrameDuplicates, Converter={StaticResource BoolToVisibility}}"
+                    ToolTip="같은 특징값의 원본을 별개로 수용할지 대표 원본의 중복으로 볼지 선택합니다."/>
             <Button Style="{StaticResource Btn.Pop.Del}" Content="승인하고 실제 이관" Command="{Binding ApproveCommand}"
                     Visibility="{Binding ShowApproval, Converter={StaticResource BoolToVisibility}}"/>
         </WrapPanel>

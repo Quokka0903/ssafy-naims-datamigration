@@ -58,6 +58,7 @@ public sealed class DbToDbExecutor
     private Dictionary<string, HashSet<long>>? _classScope;   // CLASS 범위 필터(테이블→허용 소스PK). null=전체
     private SqlConnection? _tcn;          // 타겟 연결 (실행 전체에서 공유)
     private SqlTransaction? _tx;          // Trial·Commit 트랜잭션
+    private int _commitPhase;             // 0=커밋 전 · 1=커밋 시도 중(결과 불명) · 2=커밋 완료 — 중단 보고서 문구가 이 값을 따른다
     private RunServices? _svc;            // 타겟 연결이 열린 뒤 만드는 협력 객체 묶음
 
     /// <summary>실행기 생성. <paramref name="log"/> 는 진행 로그 콜백(없으면 무시).</summary>
@@ -83,10 +84,19 @@ public sealed class DbToDbExecutor
     /// <returns>테이블별 적재/재사용/건너뜀/오류 집계를 담은 이관 리포트.</returns>
     public async Task<MigrationReport> RunAsync(CancellationToken ct = default)
     {
+        _commitPhase = 0;
         var report = new MigrationReport { DryRun = _opt.IsDryRun };
         string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
         string modeLabel = ModeLabel(_opt.Mode);
         LogRunHeader(modeLabel);
+
+        // 준비 단계(스키마·복호화 확인)에서 죽거나 취소돼도 중단 보고서를 남긴다 — 트랜잭션 구간만 감싸면 그 앞은 흔적이 없다.
+        try { return await RunCoreAsync(report, modeLabel, stamp, ct); }
+        catch (Exception ex) { WriteAbortReport(report, modeLabel, stamp, ex); throw; }
+    }
+
+    private async Task<MigrationReport> RunCoreAsync(MigrationReport report, string modeLabel, string stamp, CancellationToken ct)
+    {
 
         // 1) 대상 테이블 선정: 분류 제외 + 이관제외 반영 + FK 위상 정렬
         var plans = SelectPlans();
@@ -141,6 +151,29 @@ public sealed class DbToDbExecutor
         catch (Exception ex) { _log("[보고서] 기록 실패 — " + ex.Message); }
 
         return report;
+    }
+
+    /// <summary>
+    /// 예외·취소로 끝난 실행의 보고서. 종전에는 아무 파일도 남지 않아 밤샘 실행이 중간에 죽으면 사유를 로그 밖에서 찾을 수 없었다.
+    /// 보고서를 못 써도 원래 예외를 가리지 않는다.
+    /// </summary>
+    private void WriteAbortReport(MigrationReport report, string modeLabel, string stamp, Exception ex)
+    {
+        try
+        {
+            // 예외 문구에 접속문자열이 섞여 올 수 있다(드라이버에 따라) — 파일에는 비밀번호를 남기지 않는다.
+            var note = ex is OperationCanceledException ? "사용자 취소" : SecretStore.MaskInText(ExceptionText.Describe(ex));
+            // 커밋 도중·직후에 죽으면 롤백했다고 단정할 수 없다 — 문구가 사실보다 앞서가지 않게 한다.
+            string? status = _commitPhase switch
+            {
+                2 => "이 실행은 커밋까지 끝났으나 그 뒤 단계에서 오류가 났다 — 타겟 DB 에는 반영돼 있다(행 수·사후 검증으로 확인).",
+                1 => "커밋 도중 중단됐다 — 커밋됐는지 확인되지 않는다. 타겟 DB 의 행 수·사후 검증으로 반영 여부를 확인하세요.",
+                _ => null,
+            };
+            var p = new MigrationReportWriter(_opt, _crypto, _ids).WriteReportFile(report, modeLabel + " — 중단", stamp, note, status);
+            _log($"[보고서] 중단 보고서 {p}");
+        }
+        catch (Exception wex) { _log("[보고서] 중단 보고서 기록 실패 — " + wex.Message); }
     }
 
     /// <summary>실행 방식의 사람이 읽는 이름.</summary>
@@ -236,7 +269,11 @@ public sealed class DbToDbExecutor
             }
             catch (Exception ex)
             {
-                res.Errors.Add(ExceptionText.Describe(ex));
+                // 취소는 여기서 삼키지 않는다 — 마지막 테이블에서 취소되면 루프가 끝나 다음 ThrowIfCancellationRequested 를
+                // 못 만나고 그대로 커밋 단계로 넘어갈 수 있다(커밋 토큰이 이미 취소라 실제로는 롤백되지만, 의도를 코드로 못 박는다).
+                if (ex is OperationCanceledException) throw;
+                // 테이블 전체 실패는 사유 분류까지 남긴다 — 그래야 게이트가 승인을 막는다(SkipKind.TableFailed).
+                res.RecordTableFailure(ExceptionText.Describe(ex));
             }
             _log("  " + res.Summary);
             LogErrorDetail(res);
@@ -250,7 +287,9 @@ public sealed class DbToDbExecutor
     {
         if (_opt.Mode == RunMode.Commit)
         {
+            _commitPhase = 1;
             await _tx!.CommitAsync(ct);
+            _commitPhase = 2;
             _log("★ 커밋 완료 — 실제 적재됨");
             return true;
         }

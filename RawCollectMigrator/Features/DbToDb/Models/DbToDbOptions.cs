@@ -1,4 +1,5 @@
-﻿using RawCollectMigrator.Features.DbToDb.Services;
+﻿using Microsoft.Data.SqlClient;
+using RawCollectMigrator.Features.DbToDb.Services;
 
 namespace RawCollectMigrator.Features.DbToDb.Models;
 
@@ -115,6 +116,10 @@ public sealed class DbToDbOptions
     public IReadOnlyDictionary<string, ConflictDecision> ConflictDecisions { get; init; } =
         new Dictionary<string, ConflictDecision>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>동일 특징값 프레임의 사용자 판정. 지정이 없거나 소스 지문이 바뀌면 미결이다.</summary>
+    public IReadOnlyDictionary<string, FrameDuplicateDecision> FrameDuplicateDecisions { get; init; } =
+        new Dictionary<string, FrameDuplicateDecision>(StringComparer.OrdinalIgnoreCase);
+
     public static string ConflictKey(string sourceTable, long sourcePk) => $"{sourceTable}|{sourcePk}";
 
     // [찾기:파일부재해결] [NAIMS-ISSUE:MISSING-FILE-DECISION]
@@ -168,15 +173,11 @@ public sealed class DbToDbOptions
     /// <summary>이 서버가 이 PC 자신인지(재구축 허용 조건).</summary>
     public static bool IsLocalServer(string conn)
     {
-        var server = "";
-        foreach (var part in (conn ?? "").Split(';'))
-        {
-            var kv = part.Split('=', 2);
-            if (kv.Length != 2) continue;
-            var k = kv[0].Trim().ToLowerInvariant();
-            if (k is "server" or "data source" or "addr" or "address" or "network address")
-            { server = kv[1].Trim(); break; }
-        }
+        // [NAIMS-ISSUE:REBUILD-GUARD-PARSE] 접속문자열은 SqlClient 가 실제로 읽는 방식(같은 키가 또 나오면 마지막 값)으로 읽는다.
+        //   ';' 로 쪼개 첫 키를 보면 `Server=localhost;Server=prodsrv` 가 로컬로 통과하는데 실제 접속은 prodsrv 다(2026-12-06 실측).
+        //   읽지 못하면 로컬이라 말할 수 없으므로 false.
+        if (!TryParseSqlClient(conn, out var parsed)) return false;
+        var server = parsed.DataSource.Trim();
         if (server.Length == 0) return false;
         // 인스턴스·포트 표기 제거: "localhost\SQLEXPRESS", "127.0.0.1,1433"
         var host = server.Split('\\')[0].Split(',')[0].Trim();
@@ -187,9 +188,22 @@ public sealed class DbToDbOptions
             || host.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>접속문자열을 SqlClient 규격으로 읽는다. 읽지 못하면 false(재구축 보호는 이때 거부한다).</summary>
+    internal static bool TryParseSqlClient(string? conn, out SqlConnectionStringBuilder builder)
+    {
+        try { builder = new SqlConnectionStringBuilder(conn ?? ""); return true; }
+        catch (Exception ex) when (ex is ArgumentException or FormatException)
+        {
+            builder = new SqlConnectionStringBuilder();
+            return false;
+        }
+    }
+
     /// <summary>접속 문자열에서 데이터베이스 이름을 뽑는다. 못 찾으면 빈 문자열.</summary>
     public static string DatabaseOf(string conn)
     {
+        if (TryParseSqlClient(conn, out var parsed)) return parsed.InitialCatalog.Trim();
+        // SqlClient 규격이 아닌 문자열(표시용 ODBC 문자열 등)만 예전 방식으로 읽는다. 재구축 판정은 이 경로를 못 탄다(RebuildBlockReason).
         foreach (var part in (conn ?? "").Split(';'))
         {
             var kv = part.Split('=', 2);
@@ -203,6 +217,8 @@ public sealed class DbToDbOptions
     /// <summary>접속 문자열의 서버 표기(로그·안내 문구용).</summary>
     public static string ServerNameOf(string conn)
     {
+        if (TryParseSqlClient(conn, out var parsed))
+            return parsed.DataSource.Trim().Length > 0 ? parsed.DataSource.Trim() : "(미지정)";
         foreach (var part in (conn ?? "").Split(';'))
         {
             var kv = part.Split('=', 2);
@@ -217,6 +233,8 @@ public sealed class DbToDbOptions
     public string? RebuildBlockReason()
     {
         if (!RebuildTargets) return null;
+        if (!TryParseSqlClient(TargetConnStr, out _))
+            return "타겟 접속 문자열을 SqlClient 규격으로 읽을 수 없어 재구축을 거부합니다 — 서버·DB 를 정확히 알 수 없으면 비우지 않습니다.";
         var db = DatabaseOf(TargetConnStr);
         if (db.Length == 0)
             return "타겟 접속 문자열에서 데이터베이스 이름을 읽을 수 없어 재구축을 거부합니다.";
@@ -263,6 +281,7 @@ public sealed class DbToDbOptions
         ManualFkMap = ManualFkMap,
         MissingFileActions = MissingFileActions,
         ConflictDecisions = ConflictDecisions,
+        FrameDuplicateDecisions = FrameDuplicateDecisions,
         ClassificationRoot = ClassificationRoot,
     };
 }

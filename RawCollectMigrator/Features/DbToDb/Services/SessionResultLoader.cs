@@ -22,6 +22,7 @@ namespace RawCollectMigrator.Features.DbToDb.Services;
 /// </summary>
 public static class SessionResultLoader
 {
+    private static readonly JsonSerializerOptions FrameJson = new() { PropertyNameCaseInsensitive = true };
     /// <summary>세션 폴더 한 곳의 요약(고르기 화면에 뿌릴 정보).</summary>
     /// <param name="Dir">폴더 절대 경로.</param>
     /// <param name="SessionId">폴더명에서 뽑은 세션 ID.</param>
@@ -121,11 +122,15 @@ public static class SessionResultLoader
                     Source = GetStr(t, "source"),
                     Target = GetStr(t, "target"),
                     SourceRows = GetInt(t, "sourceRows"),
+                    PendingFrameDuplicateCount = GetInt(t, "pendingFrameDuplicates"),
                 };
                 r.Inserted = GetInt(t, "inserted");
                 r.Reused = GetInt(t, "reused");
                 r.Skipped = GetInt(t, "skipped");
                 r.DerivedChildren = GetInt(t, "derivedChildren");
+                if (t.TryGetProperty("frameDuplicateCandidates", out var frames) && frames.ValueKind == JsonValueKind.Array)
+                    r.FrameDuplicateCandidates.AddRange(JsonSerializer.Deserialize<List<FrameDuplicateCandidate>>(
+                        frames.GetRawText(), FrameJson) ?? new());
                 if (t.TryGetProperty("skipReasons", out var sr) && sr.ValueKind == JsonValueKind.Object)
                     foreach (var kv in sr.EnumerateObject())
                         r.SkipReasons[kv.Name] = kv.Value.TryGetInt32(out var n) ? n : 0;

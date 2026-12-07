@@ -59,6 +59,16 @@ public static partial class DumpRestore
         "ORDSYS", "WMSYS", "APEX_PUBLIC_USER", "GSMADMIN_INTERNAL", "AUDSYS", "PUBLIC"
     };
 
+    // [NAIMS-ISSUE:PROTECTED-SCHEMA-BYPASS]
+    /// <summary>
+    /// 정리(DROP/TRUNCATE) 대상이 보호 스키마인지. <b>실제로 SQL 에 들어가는 이름</b>(SanitizeIdentifier 를 거친 것)으로도 본다 —
+    /// 종전에는 입력 문자열 그대로만 비교해, 따옴표를 붙인 <c>"SYSTEM"</c> 같은 입력이 보호를 피한 채 정리 단계에서
+    /// 따옴표가 벗겨져 SYSTEM 스키마의 테이블을 지울 수 있었다.
+    /// </summary>
+    internal static bool IsProtectedSchema(string? raw) =>
+        !string.IsNullOrWhiteSpace(raw)
+        && (ProtectedSchemas.Contains(raw.Trim()) || ProtectedSchemas.Contains(SanitizeIdentifier(raw)));
+
     // ── 종류 판별 ─────────────────────────────────────────────────────────
     /// <summary>
     /// [찾기:덤프판별] 파일 앞부분을 읽어 classic exp / Data Pump 를 구분한다.
@@ -231,7 +241,7 @@ public static partial class DumpRestore
             return true;
         }
 
-        if (ProtectedSchemas.Contains(tgtSchema))
+        if (IsProtectedSchema(tgtSchema))
         {
             log($"!! 보호 스키마('{tgtSchema}')는 정리(DROP/TRUNCATE)를 거부합니다. 대상 스키마를 전용 계정(예: LEGACYNAIMS)으로 지정하세요.");
             return false;
@@ -345,6 +355,8 @@ public static partial class DumpRestore
     {
         var owner = SanitizeIdentifier(tgtSchema).ToUpperInvariant();
         if (owner.Length == 0) { log("!! 대상 스키마 이름이 올바르지 않습니다: " + tgtSchema); return false; }
+        // 이중 방어: 위 호출부 검사를 우회해 들어와도 SQL 로 나가는 이름이 보호 스키마면 여기서 막는다.
+        if (IsProtectedSchema(owner)) { log($"!! 보호 스키마('{owner}')는 정리(DROP/TRUNCATE)를 거부합니다."); return false; }
 
         List<string> tables = new();
         try

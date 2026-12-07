@@ -41,4 +41,10 @@ public partial class GateReviewWindow : Window, IResolveDialogs
         var w = new ConflictResolveWindow(report) { Owner = this };
         return w.ShowDialog() == true ? w.Result : null;
     }
+
+    IReadOnlyDictionary<string, FrameDuplicateDecision>? IResolveDialogs.ResolveFrameDuplicates(MigrationReport report)
+    {
+        var window = new FrameDuplicateResolveWindow(report.Tables.SelectMany(t => t.FrameDuplicateCandidates).ToArray()) { Owner = this };
+        return window.ShowDialog() == true ? window.Result : null;
+    }
 }

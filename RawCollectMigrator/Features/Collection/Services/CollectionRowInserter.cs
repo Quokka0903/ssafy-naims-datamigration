@@ -100,9 +100,12 @@ VALUES
         SqlConnection conn, SqlTransaction tx, int refCollectSigId, string algPath,
         AlgInfo? alg, TargetProfile profile, CancellationToken ct)
     {
+        // [NAIMS-ISSUE:SUPPLEMENT-READ-SWALLOW] 보조정보는 없어도 없는 채로 이관하는 것이 맞다(2026-12-06 사용자 결정, D1).
+        //   읽기 실패는 0 건으로 처리하고 폴더는 그대로 완료한다. 취소는 삼키지 않는다.
         byte[] algBytes;
         try { algBytes = await File.ReadAllBytesAsync(algPath, ct); }
-        catch { return 0; }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { return 0; }
 
         // RAW_COLLECT_SUPPLEMENT (7월본): ROWGUID NOT NULL (DEFAULT newid())
         const string Sql = @"

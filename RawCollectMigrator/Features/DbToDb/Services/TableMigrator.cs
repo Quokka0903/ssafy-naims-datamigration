@@ -61,7 +61,7 @@ internal sealed partial class TableMigrator
         var tgtCols = _tgt.Columns(plan.TargetTable);
         if (FindPlanError(plan, srcCols, tgtCols) is { } planError)
         {
-            res.Errors.Add(planError);
+            res.RecordTableFailure(planError);   // 표 전체가 빠진다 — 게이트가 잡도록 사유 분류까지 남긴다
             return;
         }
 
@@ -80,7 +80,21 @@ internal sealed partial class TableMigrator
         // (nullable/기본값 있는 숨김 컬럼은 TryResolve 에서 생략된다)
         var insertable = tgtCols.Where(c => c.IsInsertable).ToList();
         var run = new TableRun(plan, res, dedupKeys, tgtToSrc, insertable);
+        if (plan.SourceTable.Equals("TR_FRAME", StringComparison.OrdinalIgnoreCase))
+        {
+            res.FrameDuplicateCandidates.AddRange(FrameDuplicateReview.Find(rows,
+                FrameDuplicateReview.SourceScope(_opt.SourceKind.ToString(), _opt.SourceMode.ToString(), _opt.SourceConnStr)));
+            res.PendingFrameDuplicateCount = FrameDuplicateReview.PendingCount(res.FrameDuplicateCandidates, _opt.FrameDuplicateDecisions);
+            FrameDuplicateReview.RequireDecisions(_opt.Mode, res.FrameDuplicateCandidates, _opt.FrameDuplicateDecisions);
+            foreach (var candidate in res.FrameDuplicateCandidates)
+                if (FrameDuplicateReview.DecisionFor(candidate, res.FrameDuplicateCandidates, _opt.FrameDuplicateDecisions) is { } decision)
+                    run.FrameDecisions[candidate.SourcePk] = decision;
+            // 중복의 대표 원본을 먼저 처리해 확정된 ID를 사용한다.
+            rows = rows.OrderBy(r => run.FrameDecisions.TryGetValue(ToLong(r.GetValueOrDefault(plan.SourcePk)), out var d)
+                                    && d.Action == FrameDuplicateDecision.Duplicate ? 1 : 0).ToList();
+        }
         await PrepareSubtreeSnapshotAsync(run, rows, ct);
+        await PrepareFrameIdentityRecoveryAsync(run, rows, ct);
 
         foreach (var row in rows)
         {
@@ -96,7 +110,7 @@ internal sealed partial class TableMigrator
     /// 플랜의 소스 PK/FK 컬럼명이 실제 소스 스키마에 없으면 row[컬럼]이 조용히 null → 0-sentinel 로
     /// 잘못 채워지므로, 삽입 전에 명확히 막는다.
     /// </summary>
-    private static string? FindPlanError(
+    internal static string? FindPlanError(
         TablePlan plan, IReadOnlyList<ColumnInfo> srcCols, IReadOnlyList<TargetColumn> tgtCols)
     {
         if (srcCols.Count == 0) return "소스 컬럼을 읽지 못함";
@@ -115,7 +129,7 @@ internal sealed partial class TableMigrator
     }
 
     /// <summary>컬럼 매퍼로 소스→타겟 대응(동일/별칭/정규화 등)을 만들고, 실매핑된 타겟컬럼 → 소스컬럼 사전을 돌려준다.</summary>
-    private static Dictionary<string, string> BuildTargetToSourceMap(
+    internal static Dictionary<string, string> BuildTargetToSourceMap(
         TablePlan plan, IReadOnlyList<ColumnInfo> srcCols, IReadOnlyList<TargetColumn> tgtCols)
     {
         var tgtAsInfo = tgtCols.Select((c, i) => new ColumnInfo
@@ -190,6 +204,24 @@ internal sealed partial class TableMigrator
     {
         var plan = run.Plan;
         long srcPk = ToLong(row.GetValueOrDefault(plan.SourcePk));
+
+        if (run.FrameDecisions.TryGetValue(srcPk, out var frameDecision)
+            && frameDecision.Action == FrameDuplicateDecision.Duplicate)
+        {
+            var res = run.Result;
+            if (FrameDuplicateReview.CanonicalTarget(frameDecision, _ids) is { } id)
+            {
+                _ids.MarkReused(plan.SourceTable, srcPk, id);
+                res.IdPairs.Add((srcPk, id)); res.ReusedSourcePks.Add(srcPk); res.Reused++;
+            }
+            else
+            {
+                res.Skipped++; res.AddSkipReason(SkipKind.FkParentIdUnknown);
+                if (res.Errors.Count < ErrorSampleLimit)
+                    res.Errors.Add($"FRAME_ID={srcPk}: 사용자가 지정한 대표 원본 {frameDecision.CanonicalSourcePk}의 타겟 ID를 복구하지 못했습니다.");
+            }
+            return;
+        }
 
         // 강제 재삽입 대상이면 멱등 검사를 모두 건너뛰고 항상 INSERT (삭제 후 재구축용).
         // 재구축 모드에서는 타겟을 이미 비웠으므로 멱등 대조가 무의미하다(그리고 위험하다 —
@@ -271,7 +303,8 @@ internal sealed partial class TableMigrator
     {
         var plan = run.Plan;
         var res = run.Result;
-        long? recovered = (have == 1 && want == 1 && stat.OnlyId > 0) ? stat.OnlyId : null;
+        long? recovered = run.RecoveredFrameIds.TryGetValue(srcPk, out var frameId) ? frameId
+            : (have == 1 && want == 1 && stat.OnlyId > 0) ? stat.OnlyId : null;
         if (recovered is { } rid)
         {
             _ids.MarkReused(plan.SourceTable, srcPk, rid);
@@ -303,7 +336,8 @@ internal sealed partial class TableMigrator
 
         var plan = run.Plan;
         var res = run.Result;
-        var existingId = await _svc.Store.FindExistingByCompositeKeyAsync(plan, run.DedupKeys, run.TargetToSource, row, srcPk, ct);
+        var existingId = await _svc.Store.FindExistingByCompositeKeyAsync(
+            plan, run.DedupKeys, run.TargetToSource, row, srcPk, run.Insertable, _svc.Values, ct);
         if (existingId is not { } eid) return false;
 
         // [찾기:충돌해결] 타겟에 부합하는 행이 이미 있다. 사람이 정해 둔 것이 있으면 그대로 한다.
@@ -410,7 +444,7 @@ internal sealed partial class TableMigrator
     /// [찾기:파일부재해결] 사람이 '버림' 으로 정한 것은 사고가 아니라 결정이다 —
     ///   파일부재(고칠 것)·예외(도구 결함)와 같은 칸에 세면 판단이 흐려진다.
     /// </summary>
-    private static string SkipKindOf(Exception ex) =>
+    internal static string SkipKindOf(Exception ex) =>
         ex is SnippetContentProvider.ManualFileDiscardException ? SkipKind.ManualDiscard
         : ex is System.IO.IOException ? SkipKind.MissingFile : SkipKind.Exception;
 

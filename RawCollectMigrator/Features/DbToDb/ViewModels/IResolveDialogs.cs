@@ -13,4 +13,6 @@ public interface IResolveDialogs
     IReadOnlyDictionary<string, DbToDbOptions.MissingFileDecision>? ResolveMissingFiles(MigrationReport report);
 
     IReadOnlyDictionary<string, DbToDbOptions.ConflictDecision>? ResolveConflicts(MigrationReport report);
+
+    IReadOnlyDictionary<string, FrameDuplicateDecision>? ResolveFrameDuplicates(MigrationReport report);
 }

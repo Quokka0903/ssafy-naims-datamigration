@@ -64,25 +64,28 @@ internal sealed class TargetRowStore
     /// </summary>
     internal async Task<long?> FindExistingByCompositeKeyAsync(
         TablePlan plan, IReadOnlyList<string> dedupKeys, IReadOnlyDictionary<string, string> tgtToSrc,
-        IReadOnlyDictionary<string, object?> row, long srcPk, CancellationToken ct)
+        IReadOnlyDictionary<string, object?> row, long srcPk,
+        IReadOnlyList<TargetColumn> insertable, InsertValueBuilder values, CancellationToken ct)
     {
         var pfk = DedupParentLink(plan);
 
-        long? parentId = null;
+        object? parentValue = null;
         if (pfk != null)
         {
-            parentId = _ids.Translate(pfk.ParentSourceTable, row.GetValueOrDefault(pfk.SourceColumn));
-            if (parentId == null) return null;   // 부모를 못 찾으면 대조 불가 (아래 INSERT 단계에서 처리)
+            var tc = insertable.FirstOrDefault(c =>
+                c.Name.Equals(pfk.TargetColumn, StringComparison.OrdinalIgnoreCase));
+            if (!values.TryResolveCompositeParent(plan, tc, pfk, row, srcPk, out parentValue)) return null;
         }
 
         var where = new List<string>();
         var pars = new List<(string Name, object Value)>();
-        if (pfk != null && parentId is { } pid) AddEq(where, pars, pfk.TargetColumn, pid);
-        if (!TryAddKeyConditions(plan, dedupKeys, tgtToSrc, row, srcPk, where, pars)) return null;
+        if (pfk != null) AddEq(where, pars, pfk.TargetColumn, parentValue);
+        if (!TryAddKeyConditions(plan, dedupKeys, tgtToSrc, row, srcPk, insertable, where, pars)) return null;
 
         await using var cmd = _tcn!.CreateCommand();
         if (_tx != null) cmd.Transaction = _tx;
-        cmd.CommandText = $"SELECT TOP 1 RECORD_ID FROM [{plan.TargetTable}] WHERE {string.Join(" AND ", where)}";
+        // ORDER BY — 같은 키의 행이 여러 벌이면(기준본의 중복 적재) 어느 것을 재사용할지가 실행마다 같아야 한다.
+        cmd.CommandText = $"SELECT TOP 1 RECORD_ID FROM [{plan.TargetTable}] WHERE {string.Join(" AND ", where)} ORDER BY RECORD_ID";
         foreach (var (nm, v) in pars)
         {
             var p = cmd.CreateParameter();
@@ -94,6 +97,20 @@ internal sealed class TargetRowStore
         }
         var r = await cmd.ExecuteScalarAsync(ct);
         return r == null || r == DBNull.Value ? null : Convert.ToInt64(r);
+    }
+
+    internal async Task<List<ReusedRowMatcher.Row>> ReadFrameIdentityRowsAsync(
+        string table, IReadOnlyList<TargetColumn> columns, CancellationToken ct)
+    {
+        var rows = new List<ReusedRowMatcher.Row>();
+        await using var command = _tcn!.CreateCommand();
+        if (_tx != null) command.Transaction = _tx;
+        command.CommandTimeout = 300;
+        command.CommandText = $"SELECT [RECORD_ID], {string.Join(", ", columns.Select(c => "[" + c.Name + "]"))} FROM [{table}]";
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            rows.Add(new(Convert.ToInt64(reader.GetValue(0)), Enumerable.Range(1, columns.Count).Select(reader.GetValue).ToArray()));
+        return rows;
     }
 
     /// <summary>복합키 대조에 함께 거는 부모 FK: 서브트리 부모 컬럼, 없으면 필수 FK, 그것도 없으면 첫 FK.</summary>
@@ -111,26 +128,59 @@ internal sealed class TargetRowStore
     ///   (TRANSIENT.TR_NAME 복호 실패 → 클래스당 1건만 적재 → 그 자식 TR_FRAME 도 1벌만 남는 증상).
     ///   대조 불가일 때는 재사용하지 않고 INSERT 로 보낸다(중복이 누락보다 낫고, 경고로 드러난다).
     /// </summary>
-    private bool TryAddKeyConditions(
+    internal bool TryAddKeyConditions(
         TablePlan plan, IReadOnlyList<string> dedupKeys, IReadOnlyDictionary<string, string> tgtToSrc,
         IReadOnlyDictionary<string, object?> row, long srcPk,
-        List<string> where, List<(string Name, object Value)> pars)
+        IReadOnlyList<TargetColumn> insertable, List<string> where, List<(string Name, object Value)> pars)
     {
-        foreach (var keyCol in dedupKeys)
+        object? Resolve(string keyCol)
         {
-            object? val = tgtToSrc.TryGetValue(keyCol, out var srcCol)
+            object? v = tgtToSrc.TryGetValue(keyCol, out var srcCol)
                 ? _crypto.ResolveValue(plan.SourceTable, srcCol, row.GetValueOrDefault(srcCol), srcPk)
                 : null;
-            val = LegacyText.NormalizeValue(val);   // [NAIMS-ISSUE:CHAR-PADDING] 대조 규칙도 LegacyText 한 곳에서만
+            return LegacyText.NormalizeValue(v);   // [NAIMS-ISSUE:CHAR-PADDING] 대조 규칙도 LegacyText 한 곳에서만
+        }
+
+        var values = dedupKeys.Select(k => (Key: k, Val: Resolve(k))).ToList();
+        var fallback = BlankKeyFallbackRule.Applies(plan, values);   // 이름이 빈 행에 한해서만 켜진다
+
+        foreach (var (keyCol, val) in values)
+        {
+            var column = insertable.FirstOrDefault(c => c.Name.Equals(keyCol, StringComparison.OrdinalIgnoreCase));
+            if (val is string { Length: 0 } && fallback != null)
+            {
+                AddEq(where, pars, keyCol, "");   // 빈 문자열끼리 대조(NULL 은 여기 오지 않는다)
+                continue;
+            }
             if (val is null or DBNull || (val is string es && es.Length == 0))
             {
                 WarnDedupUnusable(plan, keyCol, tgtToSrc.ContainsKey(keyCol));
                 return false;
             }
-            AddEq(where, pars, keyCol, val);
+            AddEq(where, pars, keyCol, CompositeKeyValue(val, column));
+        }
+
+        if (fallback == null) return true;
+        foreach (var extra in fallback.ExtraColumns)
+        {
+            var val = Resolve(extra);
+            if (val is null or DBNull || (val is string es && es.Length == 0))
+            {
+                WarnDedupUnusable(plan, extra, tgtToSrc.ContainsKey(extra));
+                return false;
+            }
+            var column = insertable.FirstOrDefault(c => c.Name.Equals(extra, StringComparison.OrdinalIgnoreCase));
+            AddEq(where, pars, extra, CompositeKeyValue(val, column));
         }
         return true;
     }
+
+    // Oracle double을 그대로 보내면 SQL real 저장값이 double로 승격되어 대조에 실패한다.
+    // real 키만 INSERT와 같은 정밀도로 맞춘다. 빈 키 방어와 다른 타입의 대조는 유지한다.
+    internal static object CompositeKeyValue(object value, TargetColumn? column) =>
+        column?.DataType.Equals("real", StringComparison.OrdinalIgnoreCase) == true
+            ? ScalarConverter.ConvertScalar(value, column)!
+            : value;
 
     /// <summary>"[컬럼] = @kN" 조건을 붙인다. 값이 없으면 "IS NULL". 매개변수 이름은 붙인 순서로 매긴다.</summary>
     private static void AddEq(List<string> where, List<(string Name, object Value)> pars, string col, object? val)

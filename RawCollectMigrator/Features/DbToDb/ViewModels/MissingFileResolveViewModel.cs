@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
@@ -207,7 +207,7 @@ public sealed class MissingFileResolveViewModel : DialogViewModel
 
         try
         {
-            ManualFileDecisionStore.Save(map);
+            ManualFileDecisionStore.Save(ManualFileDecisionStore.Overlay(ManualFileDecisionStore.LoadForUpdate(), _all.Select(r => r.FileName), map));
         }
         catch (Exception ex)
         {

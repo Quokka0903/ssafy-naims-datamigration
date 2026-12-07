@@ -24,6 +24,7 @@ public sealed class GateReviewViewModel : DialogViewModel
     private bool _confirmResult;
     private bool _acceptBlocked;
     private string _approverName = "";
+    private bool _frameReviewChanged;
 
     /// <param name="gate">G4 채점 결과.</param>
     /// <param name="opt">이관 옵션(대상 표기 · 재구축 여부).</param>
@@ -71,6 +72,8 @@ public sealed class GateReviewViewModel : DialogViewModel
         ResolveOrphansCommand = new RelayCommand(ResolveOrphans);
         ResolveMissingFilesCommand = new RelayCommand(ResolveMissingFiles);
         ResolveConflictsCommand = new RelayCommand(ResolveConflicts);
+        ResolveFrameDuplicatesCommand = new RelayCommand(ResolveFrameDuplicates);
+        if (PendingFrameCount > 0) Hint = $"프레임 중복 후보 {PendingFrameCount}행을 먼저 판정하고 리허설을 다시 실행하세요.";
     }
 
     public string WindowTitle { get; }
@@ -83,7 +86,7 @@ public sealed class GateReviewViewModel : DialogViewModel
     public bool IsRebuild => RebuildWarnText.Length > 0;
     public IReadOnlyList<GateCheck> Checks => _gate.Checks;
     public bool HasBlocking { get; }
-    public string Hint { get; }
+    public string Hint { get; private set; }
     public bool IsReviewOnly { get; }
     public bool ShowApproval => !IsReviewOnly;
     public string ReviewHint { get; }
@@ -98,6 +101,10 @@ public sealed class GateReviewViewModel : DialogViewModel
     public bool ShowOrphans => OrphanCount > 0;
     public bool ShowMissingFiles => MissingFileCount > 0;
     public bool ShowConflicts => ConflictCount > 0;
+    public int FrameCandidateCount => _report?.Tables.Sum(t => t.FrameDuplicateCandidates.Count) ?? 0;
+    public int PendingFrameCount => _report?.Tables.Sum(t => FrameDuplicateReview.PendingCount(t.FrameDuplicateCandidates, _opt.FrameDuplicateDecisions)) ?? 0;
+    public bool ShowFrameDuplicates => FrameCandidateCount > 0;
+    public string FrameDuplicatesLabel => $"프레임 중복 후보 ({PendingFrameCount}/{FrameCandidateCount} 미결)";
 
     public bool ConfirmTarget { get => _confirmTarget; set => SetProperty(ref _confirmTarget, value); }
     public bool ConfirmResult { get => _confirmResult; set => SetProperty(ref _confirmResult, value); }
@@ -106,7 +113,8 @@ public sealed class GateReviewViewModel : DialogViewModel
 
     /// <summary>세 항목(+ 차단이 있으면 차단 수용)을 모두 갖췄는지.</summary>
     public bool CanApprove =>
-        ConfirmTarget && ConfirmResult && ApproverName.Trim().Length > 0 && (!HasBlocking || AcceptBlocked);
+        ConfirmTarget && ConfirmResult && ApproverName.Trim().Length > 0 && (!HasBlocking || AcceptBlocked)
+        && PendingFrameCount == 0 && !_frameReviewChanged;
 
     /// <summary>승인자. 승인하지 않았으면 null.</summary>
     public string? Approver { get; private set; }
@@ -117,6 +125,7 @@ public sealed class GateReviewViewModel : DialogViewModel
     public ICommand ResolveOrphansCommand { get; }
     public ICommand ResolveMissingFilesCommand { get; }
     public ICommand ResolveConflictsCommand { get; }
+    public ICommand ResolveFrameDuplicatesCommand { get; }
 
     /// <summary>
     /// [NAIMS-ISSUE:REBUILD-VS-KEY] 전량 재구축은 "넣기 전에 지우는" 작업이다.
@@ -160,6 +169,11 @@ public sealed class GateReviewViewModel : DialogViewModel
 
     private void Approve()
     {
+        if (!CanApprove)
+        {
+            _dialogs.ShowWarning("승인 조건을 먼저 확인하세요. 미결 프레임 후보가 있거나 선택이 바뀌면 판정 후 리허설을 다시 실행해야 합니다.", "실제 이관 승인");
+            return;
+        }
         var blocked = _gate.Checks.Where(c => !c.Pass && c.Blocking).Select(c => c.Name).ToList();
         var msg = "실제 이관을 시작합니다.\n\n" +
                   TargetText + "\n\n" +
@@ -201,6 +215,19 @@ public sealed class GateReviewViewModel : DialogViewModel
     }
 
     // [찾기:충돌해결]
+    private void ResolveFrameDuplicates()
+    {
+        if (_report == null) return;
+        var result = _resolve.ResolveFrameDuplicates(_report);
+        if (result == null) return;
+        _frameReviewChanged = true;
+        Hint = "프레임 선택이 바뀌었습니다. 리허설을 다시 실행해 결과를 확인하세요.";
+        OnPropertyChanged(nameof(Hint)); OnPropertyChanged(nameof(CanApprove));
+        CommandManager.InvalidateRequerySuggested();
+        int pending = _report.Tables.Sum(t => FrameDuplicateReview.PendingCount(t.FrameDuplicateCandidates, result));
+        _dialogs.ShowInfo($"선택을 저장했습니다. 미결 {pending}행입니다.\n창을 닫고 리허설을 다시 실행하세요. 이번 검토 결과로는 바로 승인하지 않습니다.", "프레임 중복 후보");
+    }
+
     private void ResolveConflicts()
     {
         if (_report == null) return;
@@ -229,7 +256,7 @@ public sealed class GateReviewViewModel : DialogViewModel
     private static string Describe(string conn)
     {
         if (string.IsNullOrWhiteSpace(conn)) return "(미지정)";
-        var masked = Regex.Replace(conn, @"(?i)\b(password|pwd)\s*=\s*[^;]*", "$1=***");
+        var masked = RawCollectMigrator.Infrastructure.SecretStore.Mask(conn);
         return masked.Length > 200 ? masked[..200] + "…" : masked;
     }
 
