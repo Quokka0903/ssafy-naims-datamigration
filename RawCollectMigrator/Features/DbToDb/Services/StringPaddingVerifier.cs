@@ -103,6 +103,9 @@ internal sealed class StringPaddingVerifier
             await using var cmd = _tcn!.CreateCommand();
             if (_tx != null) cmd.Transaction = _tx;
             cmd.CommandText = string.Join(" UNION ALL ", chunk);
+            // 이 점검은 커밋 직전, 같은 트랜잭션 안에서 표 전체를 훑는다. 기본 30초 제한이면 큰 표에서 시간 초과로
+            // 이미 끝난 이관 전체가 롤백된다 — 다른 대량 질의(재구축 비우기 300초)와 같은 자릿수의 여유를 준다.
+            cmd.CommandTimeout = 600;
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
             {

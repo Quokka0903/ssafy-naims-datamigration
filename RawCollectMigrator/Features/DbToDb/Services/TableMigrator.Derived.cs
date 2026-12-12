@@ -55,6 +55,7 @@ internal sealed partial class TableMigrator
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
+            res.DerivedChildFailures++;   // 표본 상한과 무관하게 센다 — 상한 뒤의 실패가 흔적 없이 사라지지 않게
             if (res.Errors.Count < ErrorSampleLimit)
                 res.Errors.Add($"{spec.TargetTable} 자식행 실패(부모 RECORD_ID={parentId}): " +
                                ExceptionText.Describe(ex));

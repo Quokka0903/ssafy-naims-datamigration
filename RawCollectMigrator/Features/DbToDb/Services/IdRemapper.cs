@@ -95,7 +95,9 @@ public sealed class IdRemapper
         {
             if (tx != null) cmd.Transaction = tx;
             cmd.CommandText =
-                $"SELECT [{targetKeyColumn}], RECORD_ID FROM [{targetTable}]";
+                // 같은 자연키가 둘 이상이면 아래 existing[k] = … 에서 마지막 행이 이긴다. 순서를 명시하지 않으면 어느 행이
+                // 재사용 대상이 될지 실행마다 달라질 수 있다 — RECORD_ID 순으로 읽어 항상 가장 큰 RECORD_ID 가 이기게 고정한다.
+                $"SELECT [{targetKeyColumn}], RECORD_ID FROM [{targetTable}] ORDER BY RECORD_ID";
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
             {

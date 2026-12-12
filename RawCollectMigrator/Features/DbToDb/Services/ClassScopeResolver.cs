@@ -1,4 +1,5 @@
 ﻿using System.Data.Common;
+using System.IO;
 using RawCollectMigrator.Features.DbToDb.Models;
 
 namespace RawCollectMigrator.Features.DbToDb.Services;
@@ -142,7 +143,7 @@ public sealed class ClassScopeResolver
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {
-            long id = ToLong(r.GetValue(0));
+            long id = ToLong(r.GetValue(0), "CLASSES.CLASS_ID");
             string typ = r.IsDBNull(1) ? "" : Convert.ToString(r.GetValue(1)) ?? "";
             list.Add((id, $"CLASS {id}" + (typ.Length > 0 ? $" ({typ})" : "")));
         }
@@ -178,16 +179,26 @@ public sealed class ClassScopeResolver
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {
-            long p = r.IsDBNull(0) ? 0 : ToLong(r.GetValue(0));
-            long va = r.IsDBNull(1) ? 0 : ToLong(r.GetValue(1));
-            long vb = (colB != null && !r.IsDBNull(2)) ? ToLong(r.GetValue(2)) : 0;
+            long p = r.IsDBNull(0) ? 0 : ToLong(r.GetValue(0), $"{table}.{pkCol}");
+            long va = r.IsDBNull(1) ? 0 : ToLong(r.GetValue(1), $"{table}.{colA}");
+            long vb = (colB != null && !r.IsDBNull(2)) ? ToLong(r.GetValue(2), $"{table}.{colB}") : 0;
             yield return (p, va, vb);
         }
     }
 
-    private static long ToLong(object? v)
+    /// <summary>
+    /// NULL 은 0(= 부모 없음 · 값 없음)으로 읽는다. 그 밖에 정수로 못 읽는 값은 <b>0 으로 삼키지 않고</b> 어디서 읽었는지 밝혀 예외로 올린다 —
+    /// 0 은 FK 의 「부모 없음」 센티넬과 같은 값이라, 깨진 값이 0 이 되면 그 행이 범위 계산에서 조용히 빠지거나 엉뚱한 부모에 붙는다.
+    /// </summary>
+    /// <param name="where">읽은 위치(표.열) — 예외 문구에 들어간다.</param>
+    internal static long ToLong(object? v, string where)
     {
         if (v == null || v is DBNull) return 0;
-        try { return Convert.ToInt64(v); } catch { return 0; }
+        try { return Convert.ToInt64(v, System.Globalization.CultureInfo.InvariantCulture); }
+        catch (Exception ex) when (ex is FormatException or OverflowException or InvalidCastException)
+        {
+            throw new InvalidDataException(
+                $"CLASS 범위 계산: {where} 의 값 '{v}'({v.GetType().Name}) 을(를) 정수로 읽을 수 없습니다.", ex);
+        }
     }
 }

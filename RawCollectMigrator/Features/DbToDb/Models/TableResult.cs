@@ -21,6 +21,12 @@ public sealed class TableResult
     public int DerivedChildren { get; set; }
 
     /// <summary>
+    /// 산출 자식행 INSERT 가 예외로 실패한 건수. 오류 표본(<see cref="Errors"/>)은 상한에서 멈추지만 이 수는 멈추지 않는다 —
+    /// 부모는 이미 적재로 세었고 재실행에서 부모가 재사용되면 자식이 다시 만들어지지 않으므로, 센 수가 없으면 영구 누락이 안 보인다.
+    /// </summary>
+    public int DerivedChildFailures { get; set; }
+
+    /// <summary>
     /// 이번 실행에서 타겟 행이 확정된 (소스 PK → 타겟 RECORD_ID) 짝. 이관 처리 순서 그대로다.
     /// 부모단위 스킵·링크 재사용처럼 타겟 RECORD_ID 를 모르는 행은 들어가지 않는다.
     /// </summary>
@@ -100,6 +106,7 @@ public sealed class TableResult
         Blocked ? $"{Source} → {Target}: 차단됨"
                 : $"{Source} → {Target}: 소스 {SourceRows} / 적재 {Inserted} / 재사용 {Reused} / 건너뜀 {Skipped}"
                   + (DerivedChildren > 0 ? $" / 산출자식 {DerivedChildren}" : "")
+                  + (DerivedChildFailures > 0 ? $" / 산출자식 실패 {DerivedChildFailures}" : "")
                   + (Errors.Count > 0 ? $" / 오류 {Errors.Count}" : "")
                   + (SkipReasons.Count > 0 ? $"   [{SkipBreakdown}]" : "");
 }
