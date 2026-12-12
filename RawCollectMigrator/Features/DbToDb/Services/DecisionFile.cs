@@ -39,26 +39,8 @@ internal static class DecisionFile
     }
 
     /// <summary>깨진 결정 파일을 지우지 않고 옆으로 옮긴다. 옮기지 못해도 이관을 막지 않는다.</summary>
-    internal static string? Quarantine(string path)
-    {
-        var broken = $"{path}.broken_{DateTime.Now:yyyyMMdd_HHmmss}";
-        try { File.Move(path, broken, overwrite: true); return broken; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
-    }
+    internal static string? Quarantine(string path) => Infrastructure.AtomicFile.Quarantine(path);
 
     /// <summary>임시 파일에 쓴 뒤 교체한다 — 쓰는 도중 죽어도 기존 파일이 온전히 남는다.</summary>
-    internal static void WriteAtomic(string path, string text)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            File.WriteAllText(temporary, text);
-            File.Move(temporary, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporary)) File.Delete(temporary);
-        }
-    }
+    internal static void WriteAtomic(string path, string text) => Infrastructure.AtomicFile.WriteAllText(path, text);
 }

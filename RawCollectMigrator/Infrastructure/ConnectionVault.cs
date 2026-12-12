@@ -164,6 +164,8 @@ public static class ConnectionVault
             }
             s_hidden = new HashSet<string>(dto.Hidden ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
         }
+        // 깨진 목록을 빈 채로 두면 다음 Save() 가 그 파일을 빈 목록으로 덮어써 저장된 접속 정보가 통째로 사라진다 — 옆으로 보존한다.
+        catch (JsonException) { AtomicFile.Quarantine(StorePath); }
         catch { /* 기억을 못 읽는 것이 작업을 막을 이유는 아니다 */ }
     }
 
@@ -190,9 +192,7 @@ public static class ConnectionVault
                 Note = "접속문자열은 Windows DPAPI(현재 사용자)로 암호화되어 있습니다. " +
                        "다른 계정·다른 PC 에서는 풀리지 않습니다.",
             };
-            File.WriteAllText(StorePath,
-                JsonSerializer.Serialize(dto, JsonFileOptions.IndentedReadable),
-                new UTF8Encoding(false));
+            AtomicFile.WriteAllText(StorePath, JsonSerializer.Serialize(dto, JsonFileOptions.IndentedReadable));
         }
         catch { /* 저장 실패가 작업을 막지 않는다 */ }
     }

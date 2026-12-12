@@ -227,6 +227,8 @@ public sealed class AppSession : INotifyPropertyChanged
             Current = s;   // 검증 상태는 복원하지 않는다 — 매 실행마다 다시 확인해야 한다.
             Current.CompleteFromVault();
         }
+        // 깨진 설정을 기본값으로만 읽고 두면 다음 Save() 가 그 파일을 덮어써 원래 내용을 잃는다 — 옆으로 보존한다.
+        catch (JsonException) { AtomicFile.Quarantine(ConfigPath); }
         catch { /* 설정 복원 실패는 기본값으로 계속 진행 */ }
     }
 
@@ -269,9 +271,7 @@ public sealed class AppSession : INotifyPropertyChanged
                 SettingsVersion = CurrentSettingsVersion,
                 SavedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
             };
-            File.WriteAllText(ConfigPath,
-                JsonSerializer.Serialize(dto, JsonFileOptions.IndentedReadable),
-                new UTF8Encoding(false));
+            AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(dto, JsonFileOptions.IndentedReadable));
         }
         catch { /* 저장 실패가 작업을 막지 않는다 */ }
     }
