@@ -44,6 +44,12 @@ public sealed partial class MigrationSession
     /// <summary>이 세션의 산출물 폴더.</summary>
     public string Dir { get; }
 
+    /// <summary>
+    /// 이 세션이 리허설 때 고정한 타겟 접속 문자열. Commit 은 이 값으로 실행된다 —
+    /// 승인 창이 지금 화면의 타겟을 보여 주면 승인한 곳과 쓰는 곳이 갈리므로 호출부가 대조한다.
+    /// </summary>
+    public string TargetConnStr => _base.TargetConnStr;
+
     public PreflightReport? Preflight { get; private set; }
     public SchemaMapResult? SchemaMap { get; private set; }
     public MigrationReport? DryRunReport { get; private set; }
@@ -222,16 +228,17 @@ public sealed partial class MigrationSession
     {
         _log("═══ [5/7] Commit 전 소스 지문 대조 ═══");
         var now = await TakeFingerprintAsync(ct);
-        var diff = Fingerprint?.Diff(now) ?? new List<string>();
+        // 변경 목록, 또는 비교 자체를 못 한 사유(빈 지문은 「차이 없음」이 아니라 측정 불능이다).
+        var diff = SourceFingerprint.AbortReasons(Fingerprint, now);
         if (diff.Count > 0)
         {
-            _log("‼ 소스가 Trial 이후 변경되었습니다 — 커밋을 중단합니다:");
+            _log("‼ 소스가 Trial 이후 변경되었거나 변경 여부를 확인할 수 없습니다 — 커밋을 중단합니다:");
             foreach (var d in diff.Take(20)) _log("    · " + d);
             WriteText("05_aborted_fingerprint.txt",
-                "Trial 이후 소스 변경으로 커밋 중단\n\n" + string.Join("\n", diff));
+                "Trial 이후 소스 변경(또는 확인 불능)으로 커밋 중단\n\n" + string.Join("\n", diff));
             return false;
         }
-        _log($"  ✓ 소스 지문 일치 ({Fingerprint?.Tables.Count ?? 0}개 테이블)");
+        _log($"  ✓ 소스 지문 일치 ({now.Tables.Count}개 테이블)");
         return true;
     }
 

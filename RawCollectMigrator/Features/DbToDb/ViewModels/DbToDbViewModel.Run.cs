@@ -348,6 +348,18 @@ public sealed partial class DbToDbViewModel
         }
         if (BuildOptions(RunMode.Commit) is not { } opt) return;
 
+        // 승인 창은 지금 화면의 타겟을 보여 주지만 Commit 은 리허설 때 고정된 타겟으로 실행된다.
+        // 둘이 다르면 사람이 승인한 DB 와 실제로 쓰이는 DB 가 갈리므로 여기서 막는다.
+        if (!DbToDbOptions.SameTarget(s.TargetConnStr, opt.TargetConnStr))
+        {
+            _dialogs.ShowWarning(
+                $"리허설을 돌린 타겟 [{DbToDbOptions.ServerNameOf(s.TargetConnStr)} / {DbToDbOptions.DatabaseOf(s.TargetConnStr)}] 과\n" +
+                $"지금 지정된 타겟 [{DbToDbOptions.ServerNameOf(opt.TargetConnStr)} / {DbToDbOptions.DatabaseOf(opt.TargetConnStr)}] 이 다릅니다.\n\n" +
+                "승인한 곳과 실제로 쓰이는 곳이 갈리지 않도록 중단합니다. 타겟을 바꿨다면 리허설을 다시 실행한 뒤 승인하세요.",
+                "실제 이관");
+            return;
+        }
+
         var approver = _windows.ApproveGate(g4, opt, s.Dir, s.TrialReport);
         if (string.IsNullOrWhiteSpace(approver)) return;
 

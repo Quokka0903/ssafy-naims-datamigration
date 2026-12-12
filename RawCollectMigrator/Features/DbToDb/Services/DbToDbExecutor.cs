@@ -123,6 +123,14 @@ public sealed class DbToDbExecutor
             // 6) 테이블별 이관
             await MigrateAllTablesAsync(plans, report, mode, ct);
 
+            // 6-A) Commit 은 테이블 전체 실패를 안은 채 커밋하지 않는다. 게이트는 Trial 결과만 채점하므로
+            //      Commit 때만 난 실패(타임아웃 등)는 여기서 막지 않으면 일부만 적재된 표가 그대로 커밋된다.
+            if (_opt.Mode == RunMode.Commit && CommitBlockReason(report) is { } blocked)
+            {
+                _log("!! " + blocked);
+                throw new InvalidOperationException(blocked);
+            }
+
             // 6-B) 자체 검증 — 문자열 패딩 오염. 커밋 <b>전에</b>, 같은 트랜잭션 안에서 본다.
             //      커밋한 뒤에 확인하면 이미 오염이 남은 것이고, 그때는 백필 말고 되돌릴 방법이 없다.
             if (_opt.Writes && _opt.VerifyStringPadding)
@@ -279,6 +287,22 @@ public sealed class DbToDbExecutor
             LogErrorDetail(res);
             report.Tables.Add(res);
         }
+    }
+
+    /// <summary>
+    /// Commit 을 막아야 하는지 판정한다 — 테이블 전체 실패(<see cref="SkipKind.TableFailed"/>)가 하나라도 있으면 사유를 돌려준다.
+    /// 이 표들은 일부 행만 적재됐거나 아예 빠진 상태라, 커밋하면 재실행의 부모단위 스킵이 빈 곳을 메우지 못한다.
+    /// 행 단위 스킵·오류는 막지 않는다(그건 게이트가 사람에게 보이는 몫이다).
+    /// </summary>
+    internal static string? CommitBlockReason(MigrationReport report)
+    {
+        var failed = report.Tables
+            .Where(t => t.SkipReasons.TryGetValue(SkipKind.TableFailed, out var n) && n > 0)
+            .Select(t => t.Source)
+            .ToList();
+        if (failed.Count == 0) return null;
+        return $"테이블 전체 실패 {failed.Count}개({string.Join(", ", failed)}) — 일부만 적재된 채 커밋하지 않고 롤백합니다. " +
+               "원인(타임아웃·접속 끊김 등)을 해소한 뒤 다시 실행하세요.";
     }
 
     /// <summary>실행 방식대로 트랜잭션을 끝낸다. Commit 은 커밋, Trial 은 롤백, DryRun 은 할 일 없음.</summary>

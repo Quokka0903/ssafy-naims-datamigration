@@ -214,6 +214,14 @@ public sealed class DbToDbOptions
         return "";
     }
 
+    /// <summary>
+    /// 두 접속 문자열이 같은 서버의 같은 DB 를 가리키는지. 자격증명·접속 옵션의 차이는 무시한다.
+    /// 승인 창이 보여 주는 타겟과 실제로 쓰일 타겟이 다른지 가리는 데 쓴다.
+    /// </summary>
+    public static bool SameTarget(string? a, string? b) =>
+        string.Equals(ServerNameOf(a ?? ""), ServerNameOf(b ?? ""), StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(DatabaseOf(a ?? ""), DatabaseOf(b ?? ""), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>접속 문자열의 서버 표기(로그·안내 문구용).</summary>
     public static string ServerNameOf(string conn)
     {
@@ -233,6 +241,13 @@ public sealed class DbToDbOptions
     public string? RebuildBlockReason()
     {
         if (!RebuildTargets) return null;
+        // 재구축은 표를 통째로 비우는데, 아래 두 옵션은 소스의 일부만 다시 채운다 — 비운 만큼 못 채워 자료가 사라진다.
+        if (ClassFilter.Count > 0)
+            return "CLASS 범위 필터와 전량 재구축은 함께 쓸 수 없습니다 — 재구축은 표 전체를 비우지만 이관은 선택한 CLASS 만 다시 채워, " +
+                   "선택하지 않은 CLASS 의 행이 사라집니다. 필터를 풀거나 재구축 대신 멱등 보충 모드로 진행하세요.";
+        if (MaxRowsPerTable > 0)
+            return "표당 행 수 제한과 전량 재구축은 함께 쓸 수 없습니다 — 표를 통째로 비운 뒤 일부 행만 채우게 됩니다. " +
+                   "제한을 0(전체)으로 두세요.";
         if (!TryParseSqlClient(TargetConnStr, out _))
             return "타겟 접속 문자열을 SqlClient 규격으로 읽을 수 없어 재구축을 거부합니다 — 서버·DB 를 정확히 알 수 없으면 비우지 않습니다.";
         var db = DatabaseOf(TargetConnStr);
