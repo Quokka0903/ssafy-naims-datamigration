@@ -39,6 +39,15 @@ public sealed class LegacyGrm
     /// </summary>
     public float[] Amplitude { get; init; } = Array.Empty<float>();
 
+    /// <summary>
+    /// <b>타겟에 저장하는 값</b> — NAIMS2 의 12-04 이후 스니펫 규약(전시값 0~255 정수, 읽을 때 로그·A/B 를 걸지 않음)에 맞춘 것.
+    /// NB(L/V/D) : 원본 BYTE 를 그대로 float 으로(레거시 BYTE 가 이미 화면에 보이던 값이다).
+    /// AI(A0)    : 3비트로 줄어든 BYTE 를 0~255 전시 눈금의 계단 중앙(32·단계+16)으로 되살린 정수.
+    /// 비어 있으면(RawFloat 등 근거 없는 종류) <see cref="Amplitude"/> 를 그대로 저장한다.
+    /// 근거·주의: docs 어긋남 목록(SNIPPET_GAPS) G1 · NAIMS2 GramPresetApplier.ConvertOldStoredToDisplayedInPlace 주석(261204-024).
+    /// </summary>
+    public float[] DisplayAmplitude { get; init; } = Array.Empty<float>();
+
     /// <summary>역산에 실제로 쓴 A/B 스케일과 그 출처(.set 경로 또는 "기본값").</summary>
     public float UsedAScale { get; init; }
     public float UsedBScale { get; init; }

@@ -99,6 +99,52 @@ public class LegacyGrmRealDataTests
                 Assert.True(g.Amplitude[i] > g.Amplitude[i - 1], "BYTE 대소가 진폭 대소와 어긋난다");
     }
 
+    /// <summary>
+    /// 실제 NB 스니펫을 R8 로 바꾼 결과가 NAIMS2 읽기 규약과 맞는지 — ① 본문 길이가 [TS16+float[bin]]×프레임 으로 정확히 맞고
+    /// ② 저장 값이 원본 BYTE 그대로의 0~255 정수(읽기 쪽 AreDisplayedValues 가 전시값으로 받는 조건)이며
+    /// ③ 헤더 주파수로 센 bin 수가 실제 bin 수와 같다(NAIMS2 레이아웃 판별이 헤더 주파수를 쓴다).
+    /// </summary>
+    [SkippableFact]
+    public void NB_실스니펫의_R8_변환은_NAIMS2_읽기_규약과_맞는다()
+    {
+        var files = Find(NbDir, "nb_*.grm");
+        Skip.If(files.Length == 0, $"NB 스니펫 자료 없음: {NbDir}");
+
+        int checkedCount = 0;
+        foreach (var f in files.Take(20))
+        {
+            var g = LegacyGrmReader.Read(f);
+            if (!g.Ok || g.Kind != LegacyGrmKind.NbSnippet) continue;
+
+            var r = GramConverter.ToR8(g);
+            Assert.True(r.Ok, $"{Path.GetFileName(f)}: {r.Message}");
+            Assert.Equal(66L + (long)g.FrameCount * (16 + g.BinCount * 4), r.Data.Length);
+
+            // 저장 값 = 원본 BYTE (프레임 f, 빈 b → 오프셋 66 + f×(16+4·bin) + 16 + 4·b)
+            int frameBytes = 16 + g.BinCount * 4;
+            for (int fr = 0; fr < Math.Min(g.FrameCount, 5); fr++)
+                for (int b = 0; b < g.BinCount; b += Math.Max(1, g.BinCount / 50))
+                {
+                    float v = BitConverter.ToSingle(r.Data, 66 + fr * frameBytes + 16 + b * 4);
+                    Assert.Equal((float)g.RawBody[fr * g.BinCount + b], v);
+                    Assert.True(v is >= 0f and <= 255f && v == MathF.Floor(v));
+                }
+
+            // 헤더 주파수로 센 bin 수 — 안 맞으면 NAIMS2 가 레이아웃을 헤더로 가를 때 다른 후보를 고를 수 있다.
+            var h = GramHeader66.TryRead(r.Data);
+            Assert.NotNull(h);
+            if (h!.BinResolution > 0)
+            {
+                double bins = (h.EndFreq - h.StartFreq) / h.BinResolution + 1;
+                Assert.True(Math.Abs(bins - g.BinCount) <= 1.0,
+                    $"{Path.GetFileName(f)}: 헤더 주파수로 센 bin {bins:F1} ≠ 실제 {g.BinCount}");
+            }
+            checkedCount++;
+        }
+
+        Skip.If(checkedCount == 0, "변환할 NB 스니펫이 없었다.");
+    }
+
     /// <summary>AI 실파일은 {0,4,…,28} 8단계뿐이고, 역산 결과가 전시 범위에 고르게 퍼져야 한다.</summary>
     [SkippableFact]
     public void AI_실파일은_8단계이고_전시범위에_고르게_퍼진다()

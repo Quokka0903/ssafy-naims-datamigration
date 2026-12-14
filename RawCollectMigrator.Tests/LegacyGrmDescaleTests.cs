@@ -169,6 +169,43 @@ public class LegacyGrmDescaleTests : IDisposable
         Assert.Equal(withSet, noSet, 5);
     }
 
+    // ── 저장 값(NAIMS2 12-04 이후 전시값 규약) ───────────────────────
+
+    /// <summary>
+    /// NB: 저장 값은 원본 BYTE 그대로다. .set 의 A/B 와 무관해야 한다 — BYTE 는 그 A/B 로 이미 만들어진
+    /// 「화면에 보이던 값」이고, NAIMS2 는 이것을 전시값 0~255 정수로 읽어 변환 없이 그린다.
+    /// </summary>
+    [Theory]
+    [InlineData(150f, 40f)]
+    [InlineData(250f, 40f)]
+    public void NB_저장값은_BYTE_그대로이고_A_B_와_무관하다(float a, float b)
+    {
+        WriteSet($"     {a:F7}      {b:F7}");
+        var body = new byte[] { 0, 4, 100, 200, 252, 255 };
+
+        var g = LegacyGrmReader.Read(WriteNbGrmRaw(body));
+
+        Assert.True(g.Ok, g.Error);
+        Assert.Equal(body.Select(x => (float)x), g.DisplayAmplitude);
+        // 읽는 쪽 판정(GramIntensityPipeline.AreDisplayedValues)과 같은 조건: 전부 0~255 정수.
+        Assert.All(g.DisplayAmplitude, v => Assert.True(v is >= 0f and <= 255f && v == MathF.Floor(v)));
+    }
+
+    /// <summary>AI: BYTE 0~28 을 그대로 쓰면 0~255 눈금의 11% 만 써서 검게 보인다 — 계단 중앙 32·단계+16 으로 되살린다.</summary>
+    [Theory]
+    [InlineData(0, 16f)]
+    [InlineData(4, 48f)]
+    [InlineData(12, 112f)]
+    [InlineData(28, 240f)]
+    public void AI_저장값은_계단_중앙의_전시값_정수다(byte raw, float expected)
+    {
+        var g = LegacyGrmReader.Read(WriteAiGrm(raw));
+
+        Assert.Equal(LegacyGrmKind.AiSnippet, g.Kind);
+        Assert.Equal(expected, g.DisplayAmplitude[0]);
+        Assert.True(g.DisplayAmplitude[0] == MathF.Floor(g.DisplayAmplitude[0]));
+    }
+
     // ── 도우미 ──────────────────────────────────────────────────
 
     private void WriteSet(string lastLine)

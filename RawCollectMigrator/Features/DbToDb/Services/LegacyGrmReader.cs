@@ -287,6 +287,7 @@ public static class LegacyGrmReader
                 RawBody = body,
                 Ali = ali,
                 Amplitude = DescaleToLinear(body, sc.A, sc.B),
+                DisplayAmplitude = BytesAsDisplayValues(body),
                 UsedAScale = sc.A,
                 UsedBScale = sc.B,
                 ScaleSource = sc.Source,
@@ -348,6 +349,7 @@ public static class LegacyGrmReader
                 HeaderSize = AiHeaderSize,
                 RawBody = body,
                 Amplitude = DescaleAiGram(body),
+                DisplayAmplitude = AiBytesAsDisplayValues(body),
                 ScaleSource = "AI: A/B 스케일 무관 ((BYTE÷4)→상대 dB)",
             };
         }
@@ -465,6 +467,38 @@ public static class LegacyGrmReader
         var f = new float[body.Length];
         for (int i = 0; i < body.Length; i++)
             f[i] = lut[body[i]];
+        return f;
+    }
+
+    /// <summary>
+    /// 저장용 값(NB): 원본 BYTE 를 그대로 float 으로. 레거시 BYTE 는 로그·×A+B·클램프가 끝난 <b>화면에 보이던 값</b>이라
+    /// NAIMS2 12-04 이후 규약(전시값 0~255 정수)과 같은 의미다. 역산(<see cref="DescaleToLinear"/>)으로 되돌려 넣으면
+    /// NAIMS2 는 이 자료를 「옛 규약」으로 보고 읽는 사람의 프리셋 A/B(기본 140/10 — 레거시 150/40 과 다르다)로 다시 전시값을 만들어
+    /// 원화면보다 어두워진다. 정수 0~255 이므로 읽기 쪽 판정(AreDisplayedValues)이 전시값으로 받는다.
+    /// </summary>
+    private static float[] BytesAsDisplayValues(byte[] body)
+    {
+        var f = new float[body.Length];
+        for (int i = 0; i < body.Length; i++) f[i] = body[i];
+        return f;
+    }
+
+    /// <summary>
+    /// 저장용 값(AI): 레거시 AR 그램 BYTE 는 상위 3비트만 남긴 {0,4,…,28} 이라 그대로 쓰면 0~255 눈금의 맨 아래 11% 만 쓴다(거의 검정).
+    /// 단계 i = BYTE÷4 가 덮던 v 구간 [32i, 32i+31] 의 중앙 정수 32·i+16 으로 되살린다 — NAIMS2 AR 전시 기본식 v=(dB+12)/18·255 가 그대로 전시되는
+    /// 눈금(<c>GramIntensityPipeline.Specs.ArGram</c>, 기본 A/B 140/10 에서 항등)과 같은 눈금이고, <see cref="DescaleAiGram"/> 의 중앙값(32·i+15.5)을 정수로 만든 것이다.
+    /// </summary>
+    private static float[] AiBytesAsDisplayValues(byte[] body)
+    {
+        var lut = new float[256];
+        for (int v = 0; v < 256; v++)
+        {
+            int step = Math.Min(v >> 2, 7);
+            lut[v] = step * 32 + 16;
+        }
+
+        var f = new float[body.Length];
+        for (int i = 0; i < body.Length; i++) f[i] = lut[body[i]];
         return f;
     }
 

@@ -64,10 +64,69 @@ public class GramConverterTests
     [Fact]
     public void 출력은_66B_헤더_뒤에_프레임당_TS16과_float가_온다()
     {
-        var g = Make(LegacyGrmKind.AiSnippet);
+        // NB 계열(L0/D0/V)은 프레임마다 [TS16 + float[bin]].
+        var g = Make(LegacyGrmKind.NbSnippet, "L");
         var r = GramConverter.ToR8(g);
         Assert.True(r.Ok);
         Assert.Equal(66 + g.FrameCount * (16 + g.BinCount * sizeof(float)), r.Data.Length);
+    }
+
+    [Theory]
+    [InlineData(3)]      // bin 이 1601 이 아니어도(읽기 쪽 하위호환은 1601 만 알아본다) 정본이어야 한다
+    [InlineData(1601)]
+    public void AiSnippet_A0_는_프레임_TS_없는_R10_이다(int bins)
+    {
+        // NAIMS2 ArGramCodec.Serialize/ResolveFrameLayout: 정본 = 66 + FC × bin × 4, 프레임 TS 없음.
+        // 「프레임 TS 판」은 bin==1601 일 때만 읽히므로 정본으로 써야 bin≠1601 자료가 밀려 그려지지 않는다.
+        var g = new LegacyGrm
+        {
+            Kind = LegacyGrmKind.AiSnippet, FrameCount = 2, BinCount = bins,
+            StartFreq = 0f, EndFreq = 100f, Resolution = 1f,
+            StartTimeMs = 1_000, EndTimeMs = 3_000, DetDate = new DateTime(2026, 8, 19),
+            Amplitude = new float[2 * bins],
+        };
+        var r = GramConverter.ToR8(g);
+        Assert.True(r.Ok, r.Message);
+        Assert.Equal("A0", r.Tag);
+        Assert.Equal(66 + 2L * bins * sizeof(float), r.Data.Length);
+
+        // 적분시간은 원본에 없으므로 (끝 − 시작) ÷ 프레임 수 — NAIMS2 Serialize 와 같다(헤더 38..41).
+        Assert.Equal(1.0f, BitConverter.ToSingle(r.Data, 38), 3);
+    }
+
+    [Fact]
+    public void NbSnippet_은_원본_BYTE_를_전시값_그대로_저장한다()
+    {
+        // 레거시 BYTE 는 화면에 보이던 값이다 — NAIMS2 12-04 규약(전시값 0~255 정수, 읽을 때 변환 없음)과 같다.
+        // 역산 값(선형)을 넣으면 NAIMS2 가 「옛 규약」으로 보고 읽는 사람의 프리셋 A/B(기본 140/10)로 다시 만들어 원화면보다 어두워진다.
+        byte[] body = { 0, 4, 40, 252, 255, 100 };
+        var g = new LegacyGrm
+        {
+            Kind = LegacyGrmKind.NbSnippet, GramTag = "L", FrameCount = 2, BinCount = 3,
+            StartFreq = 0f, EndFreq = 20f, Resolution = 10f,
+            StartTimeMs = 1_000, EndTimeMs = 2_000, DetDate = new DateTime(2026, 8, 19),
+            Amplitude = new float[6] { 9f, 9f, 9f, 9f, 9f, 9f },          // 역산 값(미리보기용) — 저장 값이 아니다
+            DisplayAmplitude = Array.ConvertAll(body, b => (float)b),
+        };
+        var r = GramConverter.ToR8(g);
+        Assert.True(r.Ok, r.Message);
+        for (int f = 0; f < 2; f++)
+            for (int b = 0; b < 3; b++)
+                Assert.Equal(body[f * 3 + b], BitConverter.ToSingle(r.Data, 66 + f * (16 + 12) + 16 + b * 4));
+    }
+
+    [Fact]
+    public void 근거가_없는_RawFloat_은_원본_그대로_저장한다()
+    {
+        var amp = new float[] { 0.25f, 1.5f, 2f, 3f, 4f, 5f };
+        var g = new LegacyGrm
+        {
+            Kind = LegacyGrmKind.RawFloat, FrameCount = 2, BinCount = 3, StartFreq = 0f, EndFreq = 20f, Resolution = 10f,
+            StartTimeMs = 1_000, EndTimeMs = 2_000, DetDate = new DateTime(2026, 8, 19), Amplitude = amp,
+        };
+        var r = GramConverter.ToR8(g);
+        Assert.True(r.Ok, r.Message);
+        Assert.Equal(0.25f, BitConverter.ToSingle(r.Data, 66 + 16));
     }
 
     // ══════════ [NAIMS-ISSUE:NB-GRAM-R8] 협대역 스니펫 그램 바이트 규격 ══════════

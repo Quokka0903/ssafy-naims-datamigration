@@ -15,11 +15,12 @@ namespace RawCollectMigrator.Features.DbToDb.Services;
 ///   [42..49] BinResolution double
 ///   [50..57] StartFreq  double
 ///   [58..65] EndFreq    double
-///   이후 프레임마다: TIMESTAMP(16) + float[BinCount]
+///   이후 프레임마다: TIMESTAMP(16) + float[BinCount]      ("A0" 만 예외 — 프레임 TS 없이 float[BinCount] 만, R10 정본)
 ///
 /// 레거시에는 프레임별 시각이 없으므로 Start~End 를 프레임 수로 균등 분할해 채운다.
-/// 진폭은 LegacyGrmReader 가 역산해 둔 값을 그대로 쓴다
-/// (NB = 선형, AI = log 영역 — 규약이 다르다. LegacyGrmReader 주석 참조).
+/// 진폭은 <b>NAIMS2 12-04 이후 규약의 전시값(0~255 정수)</b>으로 쓴다 — LegacyGrm.DisplayAmplitude
+/// (NB = 원본 BYTE 그대로, AI = 3비트 계단 중앙 32·i+16, 근거 없는 종류 RawFloat 만 원본 그대로).
+/// 역산 값(Amplitude: NB 선형 · AI 상대 dB)은 미리보기·진단용이다.
 /// </summary>
 public static class GramConverter
 {
@@ -117,12 +118,24 @@ public static class GramConverter
         return (start, end);
     }
 
-    /// <summary>R8 66B 공통 헤더 + 프레임(시각 + 진폭 float[bins]) 을 쓴다. 프레임 시각은 균등 분할한다.</summary>
+    /// <summary>
+    /// R8 66B 공통 헤더 + 프레임을 쓴다. 프레임 시각은 균등 분할한다.
+    /// 프레임 꼴은 태그가 정한다: "A0"(AR 그램)은 <b>프레임 TS 없이 float[bins] 만</b>(R10 정본), 그 밖은 [TS16 + float[bins]].
+    /// </summary>
     private static byte[] WriteR8(LegacyGrm g, string tag, DateTime start, DateTime end,
                                   int frames, int bins, double binRes)
     {
-        int frameBytes = GramHeader66.TimestampSize + bins * sizeof(float);
+        // [NAIMS-ISSUE:AI-A0-R10] NAIMS2 ArGramCodec.Serialize 는 항상 프레임 TS 없는 R10 으로 쓴다. 「프레임 TS 판」은
+        //   bin 이 정확히 1601 일 때만 길이로 알아보는 읽기 전용 하위호환이라, 정본으로 쓰지 않으면 bin≠1601 자료가 4칸씩 밀려 그려진다(오류 없음).
+        bool frameTs = tag != "A0";
+        int frameBytes = (frameTs ? GramHeader66.TimestampSize : 0) + bins * sizeof(float);
         var output = new byte[GramHeader66.TotalSize + (long)frames * frameBytes];
+
+        // 적분시간: 원본에 없으면(AI 헤더에는 없다) NAIMS2 와 같이 구간÷프레임 수로 채운다(서버 규약 End = Start + FC × IT).
+        //   구간이 없으면 0 그대로 둔다(값을 지어내지 않는다).
+        float integralTime = g.IntegralTime;
+        if (!frameTs && integralTime <= 0f && frames > 0 && end > start)
+            integralTime = (float)((end - start).TotalSeconds / frames);
 
         int pos = 0;
         output[pos++] = (byte)tag[0];
@@ -130,7 +143,7 @@ public static class GramConverter
         WriteTimestamp(output, ref pos, start);
         WriteTimestamp(output, ref pos, end);
         WriteInt32(output, ref pos, frames);
-        WriteSingle(output, ref pos, g.IntegralTime);
+        WriteSingle(output, ref pos, integralTime);
         WriteDouble(output, ref pos, binRes);
         WriteDouble(output, ref pos, g.StartFreq);
         WriteDouble(output, ref pos, g.EndFreq);
@@ -143,11 +156,13 @@ public static class GramConverter
         long spanTicks = frames > 1 ? (end - start).Ticks : 0L;
         int lastFrame = frames - 1;
 
-        var amp = g.Amplitude;
+        // 저장 값: 근거가 있는 종류(NB·AI)는 전시값, 없으면(RawFloat) 원본 그대로. 근거는 LegacyGrm.DisplayAmplitude.
+        var amp = g.DisplayAmplitude.Length > 0 ? g.DisplayAmplitude : g.Amplitude;
         for (int f = 0; f < frames; f++)
         {
-            WriteTimestamp(output, ref pos,
-                lastFrame > 0 ? start.AddTicks(spanTicks * f / lastFrame) : start);
+            if (frameTs)
+                WriteTimestamp(output, ref pos,
+                    lastFrame > 0 ? start.AddTicks(spanTicks * f / lastFrame) : start);
 
             int srcOffset = f * bins;
             int copy = Math.Min(bins, Math.Max(0, amp.Length - srcOffset));
