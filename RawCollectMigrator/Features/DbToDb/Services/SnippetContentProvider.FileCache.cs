@@ -26,6 +26,7 @@ public sealed partial class SnippetContentProvider
         _gramStartMs = -1; _gramEndMs = -1;
         _gramLegacy = null; _gramPassthrough = Array.Empty<byte>();
         _ndid = null;
+        _audioRaw = Array.Empty<byte>();
         _aiGramEmpty = false;
         _missingForKey = new List<(string, string)>();
         _fileCache = BuildFileCache(plan.TargetTable, audioName, gramName, imgName, flagName);
@@ -49,7 +50,7 @@ public sealed partial class SnippetContentProvider
         bool isTr = target.Equals("STD_TR_SNIPPET", StringComparison.OrdinalIgnoreCase);
         bool isAi = IsAiSnippetTable(target);
 
-        byte[] audioBytes = LoadAudio(audioName);
+        _ = LoadAudio(audioName);   // 결과는 _audioRaw / _wav / _ndid / _audioPath 에 남는다
 
         // ── GRAM (.grm → R8) : TR 은 그램 없음 ──
         var (legacy, gram, r8Bytes) = !isTr && !string.IsNullOrWhiteSpace(gramName)
@@ -63,9 +64,9 @@ public sealed partial class SnippetContentProvider
         Put(c, "STD_NB_GRAM_SNIPPET_FILE_NAME", gramName);
         Put(c, "GRAM_FILE_NAME", gramName);
 
-        // blob
-        Put(c, "CLASSIFI_NB_AUDIO_SNIPPET_FILE", audioBytes);
-        Put(c, "AUDIO_FILE", audioBytes);
+        // blob — 원음(CLASSIFI_NB_AUDIO_SNIPPET_FILE / AUDIO_FILE)은 여기서 넣지 않는다.
+        // bext 에 들어갈 시각이 행의 DET_DATE 에서 나오므로 <행 파생>(TryRowDerived → AudioBlobForRow)이다.
+        // 원본 바이트는 LoadAudio 가 _audioRaw 에 두었다(audioBytes).
 
         // 그램 blob(CLASSIFI_NB_GRAM_SNIPPET_FILE / GRAM_FILE)은 여기서 넣지 않는다 —
         // 행마다 시각이 달라질 수 있어 <행 파생>(TryRowDerived → BuildGramBlob)으로 옮겼다.
@@ -127,6 +128,8 @@ public sealed partial class SnippetContentProvider
     private byte[] LoadAudio(string audioName)
     {
         _audioPath = "";
+        _audioRaw = Array.Empty<byte>();
+        _audioName = audioName;
         if (string.IsNullOrWhiteSpace(audioName)) return Array.Empty<byte>();
 
         var a = _resolver.Resolve(audioName);
@@ -145,6 +148,7 @@ public sealed partial class SnippetContentProvider
         _wav = WavHeader.TryRead(aPath);
         _audioPath = aPath;
         _ndid = NdidChunk.TryRead(audioBytes);   // [찾기:NDID] 원음이 적어 둔 구간 시각
+        _audioRaw = audioBytes;
         return audioBytes;
     }
 

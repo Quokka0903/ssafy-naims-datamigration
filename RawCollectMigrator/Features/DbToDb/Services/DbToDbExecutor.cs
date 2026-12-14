@@ -152,6 +152,7 @@ public sealed class DbToDbExecutor
             if (_tcn != null) { await _tcn.DisposeAsync(); _tcn = null; }
         }
 
+        if (_snips?.Bext.Summary is { Length: > 0 } bextLine) _log("  · " + bextLine);
         _log($"완료 — 적재 {report.TotalInserted} / 재사용 {report.TotalReused} / 건너뜀 {report.TotalSkipped} / 오류 {report.TotalErrors}  [{modeLabel}]");
 
         // 종합 보고서 파일 (접속정보·테이블별 집계·소스PK→타겟RECORD_ID 매핑·오류)

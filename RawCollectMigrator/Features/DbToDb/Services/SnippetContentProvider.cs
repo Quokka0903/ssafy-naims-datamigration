@@ -36,6 +36,10 @@ public sealed partial class SnippetContentProvider
     /// <summary>현재 캐시 조합의 원음 WAV 실제 경로(스펙트로그램 생성 입력).</summary>
     private string _audioPath = "";
 
+    /// <summary>현재 캐시 조합의 원음 wav 원본 바이트(파일 파생). bext 보정은 행마다 이 위에서 한다.</summary>
+    private byte[] _audioRaw = Array.Empty<byte>();
+    private string _audioName = "";
+
     // 이 컬럼들은 이 제공자가 값을 만든다 (테이블별).
     private static readonly HashSet<string> Handled = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -85,6 +89,7 @@ public sealed partial class SnippetContentProvider
         IReadOnlyDictionary<string, DbToDbOptions.MissingFileDecision>? manual = null)
     {
         _log = log ?? (_ => { });
+        Bext = new AudioBextStage(_log);
         _emptyOnMissing = emptyOnMissing;
         _onMissing = onMissing;
         _manual = manual ?? new Dictionary<string, DbToDbOptions.MissingFileDecision>(StringComparer.OrdinalIgnoreCase);
@@ -208,6 +213,9 @@ public sealed partial class SnippetContentProvider
         // [찾기:음원구간] 음원 구간 시각도 행 파생이다(이 행의 NDID·DET_DATE·wav 길이에서 나온다).
         if (SnippetAudioRegion.IsColumn(tc.Name))
             return TryAudioRegionTime(tc.Name, row, out value);
+
+        // [찾기:bext보정] 원음 blob 의 bext 시각도 행의 DET_DATE 에서 나온다 → 행 파생.
+        if (AudioBextStage.IsAudioColumn(tc.Name)) { value = AudioBlobForRow(row); return true; }
 
         // 행 파생 컬럼: 캐시하지 않고 이 행의 DET_DATE/NO_FRAME 으로 매번 계산
         switch (tc.Name.ToUpperInvariant())
