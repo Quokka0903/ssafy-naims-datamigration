@@ -673,7 +673,18 @@
       "reason": "AIATUSW 동적 QA(NAIMS_QA_Macro)의 고정 자료 DB — 개발 DB 사본이고 QA 회차마다 기준 백업(F:\\zq\\db\\NAIMS2_QA_base_261114.bak)으로 SINGLE_USER·REPLACE 복원된다. 이관하면 QA 기준선을 오염시키고 복원이 이관 세션을 끊는다(2026-12-01 확인)."
     }
   ],
-  "_foreignTargetDatabasesNote": "NAIMS2 스키마라 표 모양으로는 우리 시험 DB 와 구별되지 않는 남의 DB. 연결 탐색의 DB 목록에서 고를 수 없고, 이관 직전 세대 실측(TargetProfile.ProbeAsync)에서도 막힌다.",
+  "retiredTargetTables": [
+    {
+      "name": "STD_CD_BACKUP_LOG",
+      "reason": "2026-12-15 개발 DB 덤프에서 표가 삭제된 것을 확인(11-30 덤프에는 있었다). 신규 체계에 대응 표가 없다"
+    },
+    {
+      "name": "STD_CCF2CD_LOG",
+      "reason": "2026-12-15 개발 DB 덤프에서 표가 삭제된 것을 확인(11-30 덤프에는 있었다). 신규 체계에 대응 표가 없다"
+    }
+  ],
+  "_retiredTargetTablesNote": "이관 계획에는 있으나 신규 개발 DB 에서 삭제된 타겟 표. 타겟에 그 표가 실제로 없을 때만 건너뛴다(있으면 옛 세대 DB 라 종전대로 이관). 목록에 없는 표가 없으면 표 전체 실패로 커밋을 막는다.",
+  "_foreignTargetDatabasesNote":"NAIMS2 스키마라 표 모양으로는 우리 시험 DB 와 구별되지 않는 남의 DB. 연결 탐색의 DB 목록에서 고를 수 없고, 이관 직전 세대 실측(TargetProfile.ProbeAsync)에서도 막힌다.",
   "schemaGeneration": {
     "probes": [
       {

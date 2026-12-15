@@ -40,6 +40,9 @@ public sealed class MigrationRulesModel
 
     /// <summary>NAIMS2 스키마지만 타겟으로 쓰면 안 되는 DB — <see cref="RuleForeignTarget"/> 참조.</summary>
     [JsonPropertyName("foreignTargetDatabases")] public List<RuleForeignTarget> ForeignTargetDatabases { get; set; } = new();
+
+    /// <summary>신규 DB 에서 삭제된 타겟 표 — <see cref="RuleRetiredTarget"/> 참조.</summary>
+    [JsonPropertyName("retiredTargetTables")] public List<RuleRetiredTarget> RetiredTargetTables { get; set; } = new();
     [JsonPropertyName("valueTransforms")] public List<RuleValueTransform> ValueTransforms { get; set; } = new();
 
     /// <summary>규격 enum 열의 값 영역. 세대와 무관하다 — <see cref="RuleEnumDomain"/> 참조.</summary>

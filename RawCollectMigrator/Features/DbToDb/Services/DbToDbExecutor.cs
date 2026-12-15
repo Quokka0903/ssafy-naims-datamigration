@@ -264,6 +264,13 @@ public sealed class DbToDbExecutor
                 continue;
             }
 
+            // 신규 DB 에서 삭제된 표(규칙 파일 retiredTargetTables)는 타겟에 실제로 없을 때만 건너뛴다 — 실패로 세지 않는다.
+            if (RetiredTargets.SkipReason(plan.TargetTable, _tgt.Columns(plan.TargetTable).Count) is { } retired)
+            {
+                _log($"  · {plan.SourceTable} → {plan.TargetTable}: 타겟에서 삭제된 표 — 건너뜀 ({retired})");
+                continue;
+            }
+
             try
             {
                 if (Svc.Source.NeedsDecryption(plan) && !_crypto.CanDecrypt)
