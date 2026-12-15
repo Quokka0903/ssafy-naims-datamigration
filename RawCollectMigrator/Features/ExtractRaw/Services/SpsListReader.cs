@@ -97,6 +97,7 @@ public static class SpsListReader
             //     레이아웃을 채택한다. 하나도 없으면 가장 많이 읽어낸 결과를 오류와 함께 돌려준다.
             var data = File.ReadAllBytes(filePath);
             if (data.Length == 0) return (new List<SdEvent>(), "빈 파일", null);
+            if (DrmContainer.IsFasoo(data)) return (new List<SdEvent>(), null, DrmContainer.Message);
 
             List<SdEvent>? bestEvents = null; string? bestError = null; long bestConsumed = -1;
 

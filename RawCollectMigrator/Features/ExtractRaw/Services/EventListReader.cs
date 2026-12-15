@@ -60,6 +60,7 @@ public static class EventListReader
         var events = new List<SdEvent>();
         string? error = null;
         if (!File.Exists(filePath)) return (header, events, null);
+        if (DrmContainer.IsFasoo(filePath)) return (header, events, DrmContainer.Message);
 
         try
         {
