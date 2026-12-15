@@ -15,6 +15,8 @@ public enum TargetDatabaseKind
     Legacy0,
     /// <summary>NAIMS2 · 묶음이 일부만 적용(세대 섞임) — 이관기는 중단한다.</summary>
     Mixed,
+    /// <summary>목록에는 보이지만 카탈로그를 읽지 못했다(권한·시간 초과·복원 중 등) — NAIMS2 인지 알 수 없다.</summary>
+    Unreadable,
 }
 
 // [찾기:타겟판정] [찾기:DB선택]
@@ -28,7 +30,8 @@ public sealed record TargetDatabaseInfo(
     int ProbeTablesPresent,
     int ProbeColumnsPresent,
     int ProbeCount,
-    int UserTableCount)
+    int UserTableCount,
+    string? Detail = null)
 {
     /// <summary>이관 타겟으로 고를 수 있는가(시스템 DB·NAIMS2 아님·세대 섞임은 불가).</summary>
     public bool CanUseAsTarget => Kind is TargetDatabaseKind.Final1 or TargetDatabaseKind.Legacy0;
@@ -36,13 +39,17 @@ public sealed record TargetDatabaseInfo(
     /// <summary>목록에 보일 판정 문구.</summary>
     public string Verdict => Kind switch
     {
+        TargetDatabaseKind.Unreadable => "읽지 못함 — 타겟 불가: " + (Detail ?? "원인 미상"),
         TargetDatabaseKind.System => "시스템 DB — 타겟 불가",
         TargetDatabaseKind.NotNaims2 => "NAIMS2 아님 — 타겟 불가",
         TargetDatabaseKind.Foreign => "다른 용도 DB — 타겟 불가: " + (ForeignReason(Name) ?? ""),
-        TargetDatabaseKind.Final1 => "NAIMS2 · 신세대(Final1)",
-        TargetDatabaseKind.Legacy0 => "NAIMS2 · 구세대(Legacy0)",
+        TargetDatabaseKind.Final1 => "NAIMS2 · 신세대(Final1)" + WarningSuffix,
+        TargetDatabaseKind.Legacy0 => "NAIMS2 · 구세대(Legacy0)" + WarningSuffix,
         _ => $"NAIMS2 · 세대 섞임(프로브 {ProbeColumnsPresent}/{ProbeCount}) — 타겟 불가",
     };
+
+    /// <summary>구조 경고(타겟으로 고르는 것은 막지 않는다). 없으면 빈 문자열.</summary>
+    private string WarningSuffix => string.IsNullOrEmpty(Detail) ? "" : " ⚠ " + Detail;
 
     /// <summary>
     /// 판정 규칙. 세대 프로브는 "열이 있나" 를 보므로, 그 열이 달린 <b>표</b>가 하나도 없으면

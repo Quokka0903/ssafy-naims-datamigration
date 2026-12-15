@@ -18,6 +18,11 @@ namespace RawCollectMigrator.Features.DbToDb.Services;
 /// </summary>
 public static class TargetDatabaseCatalog
 {
+    /// <summary>접속 시도 상한(초). 응답 없는 서버에서 창이 멈추지 않게 한다.</summary>
+    internal const int ConnectTimeoutSeconds = 10;
+    /// <summary>DB 한 개를 조회하는 명령 상한(초). 넘으면 그 DB 만 "읽지 못함" 이 된다.</summary>
+    internal const int PerDatabaseTimeoutSeconds = 15;
+
     /// <summary>
     /// 서버 접속문자열(Database 는 무시한다)로 붙어 접근 권한이 있는 온라인 DB 를 판정과 함께 돌려준다.
     /// 시스템 DB 도 목록에 넣는다 — 숨기면 "왜 master 가 안 보이지" 가 되므로 판정으로 막는다.
@@ -25,6 +30,7 @@ public static class TargetDatabaseCatalog
     public static async Task<List<TargetDatabaseInfo>> ListAsync(string serverConnStr, CancellationToken ct = default)
     {
         var b = new SqlConnectionStringBuilder(serverConnStr) { InitialCatalog = "" };
+        if (b.ConnectTimeout <= 0 || b.ConnectTimeout > ConnectTimeoutSeconds) b.ConnectTimeout = ConnectTimeoutSeconds;
         var list = new List<TargetDatabaseInfo>();
 
         await using var cn = new SqlConnection(b.ConnectionString);
@@ -33,6 +39,7 @@ public static class TargetDatabaseCatalog
         var names = new List<string>();
         await using (var cmd = cn.CreateCommand())
         {
+            cmd.CommandTimeout = PerDatabaseTimeoutSeconds;
             cmd.CommandText =
                 "SELECT name FROM sys.databases " +
                 "WHERE state_desc = N'ONLINE' AND HAS_DBACCESS(name) = 1 ORDER BY name";
@@ -47,17 +54,44 @@ public static class TargetDatabaseCatalog
             {
                 var (tables, columns, userTables) = await CountAsync(cn, name, ct);
                 int probes = MigrationRules.Model.SchemaGeneration.Probes.Count;
-                list.Add(new TargetDatabaseInfo(name,
-                    TargetDatabaseInfo.Classify(name, tables, columns, probes),
-                    tables, columns, probes, userTables));
+                var kind = TargetDatabaseInfo.Classify(name, tables, columns, probes);
+                string? warn = null;
+                if (kind is TargetDatabaseKind.Final1 or TargetDatabaseKind.Legacy0)
+                    warn = await StructureWarningAsync(cn, name, ct);
+                list.Add(new TargetDatabaseInfo(name, kind, tables, columns, probes, userTables, warn));
             }
-            catch (SqlException)
+            catch (SqlException ex)
             {
-                // 목록에 보이는데 카탈로그를 못 읽는 DB(권한·복원 중 등)는 고를 수 없게 NAIMS2 아님으로 둔다.
-                list.Add(new TargetDatabaseInfo(name, TargetDatabaseKind.NotNaims2, 0, 0, 0, 0));
+                // 목록에 보이는데 카탈로그를 못 읽는 DB(권한·시간 초과·복원 중 등)는 고를 수 없다.
+                // "NAIMS2 아님" 으로 뭉개지 않고 읽기 실패로 따로 표시해 사유를 남긴다.
+                list.Add(new TargetDatabaseInfo(name, TargetDatabaseKind.Unreadable, 0, 0, 0, 0, FirstLine(ex.Message)));
             }
         }
         return list;
+    }
+
+    private static string FirstLine(string m)
+    {
+        var lines = m.Split(new[] { (char)13, (char)10 }, StringSplitOptions.RemoveEmptyEntries);
+        return lines.Length > 0 ? lines[0] : m;
+    }
+
+    /// <summary>
+    /// 타겟 후보 DB 의 구조 경고. FILESTREAM 열이 하나도 없으면 blob 이 일반 varbinary(max) 로 들어간다
+    /// (운영 스키마는 FILESTREAM). 경고만 하고 선택은 막지 않는다. 조회가 실패하면 경고 없음.
+    /// </summary>
+    internal static async Task<string?> StructureWarningAsync(SqlConnection cn, string database, CancellationToken ct)
+    {
+        string prefix = "[" + database.Replace("]", "]]") + "].";
+        try
+        {
+            await using var cmd = cn.CreateCommand();
+            cmd.CommandTimeout = PerDatabaseTimeoutSeconds;
+            cmd.CommandText = $"SELECT COUNT(*) FROM {prefix}sys.columns WHERE is_filestream = 1";
+            int fs = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
+            return fs == 0 ? "FILESTREAM 열 0개(blob 이 일반 varbinary 로 저장됨)" : null;
+        }
+        catch (SqlException) { return null; }
     }
 
     /// <summary>
@@ -74,6 +108,7 @@ public static class TargetDatabaseCatalog
         var tableIn = new List<string>();
         var colPairs = new List<string>();
         await using var cmd = cn.CreateCommand();
+        cmd.CommandTimeout = PerDatabaseTimeoutSeconds;
         for (int i = 0; i < probes.Count; i++)
         {
             cmd.Parameters.Add(new SqlParameter("@t" + i, probes[i].Table));

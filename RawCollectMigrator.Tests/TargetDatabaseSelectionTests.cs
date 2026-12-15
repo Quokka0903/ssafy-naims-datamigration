@@ -62,6 +62,25 @@ public class TargetDatabaseSelectionTests
         Assert.Equal(usable, new TargetDatabaseInfo("d", kind, 0, 0, 4, 0).CanUseAsTarget);
     }
 
+    [Fact]
+    public void Unreadable_database_shows_its_reason_not_not_naims2()
+    {
+        var d = new TargetDatabaseInfo("Locked", TargetDatabaseKind.Unreadable, 0, 0, 0, 0, "The server principal is not able to access the database");
+        Assert.False(d.CanUseAsTarget);
+        Assert.StartsWith("읽지 못함", d.Verdict);
+        Assert.Contains("not able to access", d.Verdict);
+        Assert.DoesNotContain("NAIMS2 아님", d.Verdict);
+    }
+
+    [Fact]
+    public void Structure_warning_is_shown_but_does_not_block_picking()
+    {
+        var d = new TargetDatabaseInfo("Lite", TargetDatabaseKind.Final1, 4, 4, 4, 30, "FILESTREAM 열 0개");
+        Assert.True(d.CanUseAsTarget);
+        Assert.Contains("FILESTREAM 열 0개", d.Verdict);
+        Assert.DoesNotContain("⚠", new TargetDatabaseInfo("Ok", TargetDatabaseKind.Final1, 4, 4, 4, 30).Verdict);
+    }
+
     // ── 접속문자열 ────────────────────────────────────────────────
 
     private static DbEndpoint Local => new() { Kind = DbProviderKind.MsSql, Host = "localhost", Port = 1433 };

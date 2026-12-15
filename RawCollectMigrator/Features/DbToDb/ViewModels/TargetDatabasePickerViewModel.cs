@@ -55,8 +55,10 @@ public sealed class TargetDatabasePickerViewModel : DialogViewModel
             foreach (var d in list.OrderByDescending(x => x.CanUseAsTarget).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
                 Rows.Add(d);
             int usable = list.Count(x => x.CanUseAsTarget);
+            int unreadable = list.Count(x => x.Kind == TargetDatabaseKind.Unreadable);
             Status = $"DB {list.Count}개 · 타겟으로 쓸 수 있는 NAIMS2 DB {usable}개. " +
-                     "회색 행(시스템 DB · NAIMS2 아님 · 세대 섞임)은 고를 수 없습니다.";
+                     "회색 행(시스템 DB · NAIMS2 아님 · 세대 섞임 · 읽지 못함)은 고를 수 없습니다." +
+                     (unreadable > 0 ? $" 읽지 못한 DB {unreadable}개 — 판정 문구의 사유를 확인하세요." : "");
             Selected = Rows.FirstOrDefault(x => x.CanUseAsTarget);
         }
         catch (Exception ex)
