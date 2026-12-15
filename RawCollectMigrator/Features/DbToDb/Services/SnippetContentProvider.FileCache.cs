@@ -192,21 +192,31 @@ public sealed partial class SnippetContentProvider
 
     /// <summary>
     /// 이미 R8 인 그램 파일을 그대로 쓴다.
-    /// [NAIMS-ISSUE:AI-GRAM-A0] 이미 R8 이어도 AI 컬럼이 요구하는 태그는 "A0" 다.
-    ///   본문 레이아웃(GramHeader66 + 프레임[TS16+float]) 은 A0·S0·L0 가 모두 같으므로
-    ///   선두 2바이트만 고쳐 쓰면 무손실이다. 그대로 두면 전시 측이 legacy 213B 로
-    ///   오해해 오류 없이 잘못 그린다.
+    /// [NAIMS-ISSUE:AI-GRAM-A0] 이미 R8 이어도 AI 컬럼이 요구하는 형은 "A0" = R10(프레임 TS 없음)이다.
+    ///   12-14 이후 A0 본문은 프레임당 float[bin] 뿐이고 S0·L0 는 [TS16+float] 이라, 태그만 고쳐 쓰면
+    ///   프레임이 16B 씩 밀려 그려진다(오류 없음). 그래서 <see cref="GramConverter.ToArR10"/> 으로 TS16 을 벗긴다.
     /// </summary>
     private byte[] PassThroughR8(string gPath, string gramName, bool isAi)
     {
         var r8Bytes = File.ReadAllBytes(gPath);
-        if (isAi && !IsA0(r8Bytes))
+        if (isAi)
         {
-            r8Bytes = (byte[])r8Bytes.Clone();
-            r8Bytes[0] = (byte)'A';
-            r8Bytes[1] = (byte)'0';
-            WarnOnce(ref _aiTagRewriteLogged,
-                $"  · AI 스니펫 그램 태그를 'A0' 로 교정 (예: {gramName})");
+            var r10 = GramConverter.ToArR10(r8Bytes);
+            if (!ReferenceEquals(r10, r8Bytes))
+            {
+                r8Bytes = r10;
+                WarnOnce(ref _aiTagRewriteLogged,
+                    $"  · AI 스니펫 그램을 A0(R10, 프레임 TS 없음)으로 다시 씀 (예: {gramName})");
+            }
+            else if (!IsA0(r8Bytes))
+            {
+                // 해석할 수 없는 R8(헤더 불량 등) — 예전처럼 태그만 고친다.
+                r8Bytes = (byte[])r8Bytes.Clone();
+                r8Bytes[0] = (byte)'A';
+                r8Bytes[1] = (byte)'0';
+                WarnOnce(ref _aiTagRewriteLogged,
+                    $"  · AI 스니펫 그램 태그를 'A0' 로 교정 — 본문은 해석하지 못해 그대로 (예: {gramName})");
+            }
         }
         _gramPassthrough = r8Bytes;   // 이미 R8 — 제 시각을 갖고 있으니 손대지 않는다
         return r8Bytes;

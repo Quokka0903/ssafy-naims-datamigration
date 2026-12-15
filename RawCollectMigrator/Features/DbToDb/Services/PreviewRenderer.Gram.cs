@@ -236,13 +236,21 @@ public static partial class PreviewRenderer
 
     private static byte B(float v) => (byte)Math.Clamp(v * 255f, 0f, 255f);
 
-    /// <summary>R8 본문에서 빈 수를 역산한다: 본문 = (TS16 + float[bin]) × frame.</summary>
+    /// <summary>프레임당 TS16 바이트 수. A0(R10)는 0 — <see cref="GramConverter.FrameTsBytes"/>.</summary>
+    private static int FrameTs(byte[] blob, int frames)
+    {
+        if (frames <= 0 || blob.Length < 2) return GramHeader66.TimestampSize;
+        long perFrame = (blob.Length - GramHeader66.TotalSize) / frames;
+        return GramConverter.FrameTsBytes(new string(new[] { (char)blob[0], (char)blob[1] }), perFrame);
+    }
+
+    /// <summary>R8 본문에서 빈 수를 역산한다: 본문 = (TS16 + float[bin]) × frame (A0 는 TS16 없음).</summary>
     private static int BinsFromR8(byte[] blob, int frames)
     {
         if (frames <= 0) return 0;
         long body = blob.Length - GramHeader66.TotalSize;
         long perFrame = body / frames;
-        long bins = (perFrame - GramHeader66.TimestampSize) / sizeof(float);
+        long bins = (perFrame - FrameTs(blob, frames)) / sizeof(float);
         return bins > 0 && bins < 100000 ? (int)bins : 0;
     }
 
@@ -250,10 +258,11 @@ public static partial class PreviewRenderer
     {
         var amp = new float[(long)frames * bins];
         int pos = GramHeader66.TotalSize;
-        int frameBytes = GramHeader66.TimestampSize + bins * sizeof(float);
+        int ts = FrameTs(blob, frames);
+        int frameBytes = ts + bins * sizeof(float);
         for (int f = 0; f < frames; f++)
         {
-            int src = pos + f * frameBytes + GramHeader66.TimestampSize;
+            int src = pos + f * frameBytes + ts;
             if (src + bins * sizeof(float) > blob.Length) break;
             Buffer.BlockCopy(blob, src, amp, f * bins * sizeof(float), bins * sizeof(float));
         }

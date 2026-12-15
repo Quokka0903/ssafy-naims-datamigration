@@ -173,6 +173,47 @@ public static class GramConverter
         return output;
     }
 
+    /// <summary>AR 그램(A0)을 「프레임 TS 판」으로 알아보는 bin 수. 클라이언트 ArGramCodec 의 하위호환 읽기 규칙과 같다.</summary>
+    internal const int ArLegacyTsBins = 1601;
+
+    /// <summary>
+    /// R8 본문의 프레임당 TS16 바이트 수(16 또는 0). A0 는 프레임 TS 없는 R10 이 정본이고,
+    /// 옛 「TS 판」은 프레임이 정확히 16 + 1601×4 바이트일 때만 알아본다(클라이언트와 같은 길이 규칙).
+    /// 그 밖의 태그(S0·L0 등)는 항상 TS 판이다.
+    /// </summary>
+    internal static int FrameTsBytes(string tag, long perFrameBytes) =>
+        tag == "A0" && perFrameBytes != GramHeader66.TimestampSize + (long)ArLegacyTsBins * sizeof(float)
+            ? 0 : GramHeader66.TimestampSize;
+
+    /// <summary>
+    /// 이미 R8 인 AI 그램을 A0(R10 — 프레임 TS 없음)으로 맞춘다. 이미 R10 이면 같은 배열을 돌려준다.
+    /// 해석할 수 없으면(헤더 불량·길이가 프레임 수로 안 나뉨·빈 수가 정수가 아님) 그대로 돌려준다.
+    /// </summary>
+    internal static byte[] ToArR10(byte[] r8)
+    {
+        var h = GramHeader66.TryRead(r8);
+        if (h == null || h.FrameCount <= 0) return r8;
+        long body = r8.Length - GramHeader66.TotalSize;
+        long perFrame = body / h.FrameCount;
+        if (body != perFrame * h.FrameCount) return r8;
+        int ts = FrameTsBytes(h.GramType, perFrame);
+        if (ts == 0) return r8;                        // 이미 R10(A0)
+        long floatBytes = perFrame - ts;
+        if (floatBytes <= 0 || floatBytes % sizeof(float) != 0) return r8;
+
+        var output = new byte[GramHeader66.TotalSize + (long)h.FrameCount * floatBytes];
+        Buffer.BlockCopy(r8, 0, output, 0, GramHeader66.TotalSize);
+        output[0] = (byte)'A'; output[1] = (byte)'0';
+        // 적분시간이 비어 있으면 WriteR8 과 같이 구간÷프레임 수로 채운다(서버 규약 End = Start + FC × IT).
+        const int integralOffset = GramHeader66.TagSize + 2 * GramHeader66.TimestampSize + sizeof(int);
+        if (h.IntegralTime <= 0f && h.EndTime > h.StartTime)
+            BitConverter.GetBytes((float)((h.EndTime - h.StartTime).TotalSeconds / h.FrameCount)).CopyTo(output, integralOffset);
+        for (int f = 0; f < h.FrameCount; f++)
+            Buffer.BlockCopy(r8, GramHeader66.TotalSize + (int)(f * perFrame) + ts,
+                             output, GramHeader66.TotalSize + (int)(f * floatBytes), (int)floatBytes);
+        return output;
+    }
+
     /// <summary>파일을 읽어 곧바로 R8 바이너리로 변환한다.</summary>
     public static ConvertResult ConvertFile(string path, DateTime? baseDate = null)
         => ToR8(LegacyGrmReader.Read(path), baseDate);
