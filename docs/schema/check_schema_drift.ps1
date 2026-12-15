@@ -34,7 +34,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-if (-not $Baseline) { $Baseline = Join-Path $PSScriptRoot 'naims2_schema.json' }
+if (-not $Baseline) {
+  # 12-15 개발 서버 덤프(naims2_schema_1215.json)가 있으면 그것을 기본 기준본으로 쓴다. 12-07 기준본은 11-30 시점이라
+  # 폐기 표 4개·신규 열이 항상 차이로 걸린다. 옛 기준본은 -Baseline 으로 지정한다.
+  $Baseline = Join-Path $PSScriptRoot 'naims2_schema_1215.json'
+  if (-not (Test-Path $Baseline)) { $Baseline = Join-Path $PSScriptRoot 'naims2_schema.json' }
+}
 
 if (-not (Test-Path $Baseline)) {
   Write-Warning "베이스라인이 없습니다: $Baseline"
