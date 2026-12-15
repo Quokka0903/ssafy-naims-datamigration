@@ -127,7 +127,8 @@ public class DbToDbRigCommitTests
             _out.WriteLine($"  2회차에도 늘어난 표: {t.Summary}");
 
         Assert.False(run1.DryRun);
-        Assert.Equal(afterFirst - before, run1.TotalInserted);   // 보고 수치와 실제 행 증가가 같아야 한다
+        // 보고 수치와 실제 행 증가가 같아야 한다. 산출 자식(스펙트로그램 등)은 TotalInserted 에 들어 있지 않으므로 더해서 본다.
+        Assert.Equal(afterFirst - before, run1.TotalInserted + run1.TotalDerivedChildren);
         Assert.True(run2.TotalInserted == 0 && afterSecond == afterFirst,
             $"멱등성 불합격 — 같은 입력 재실행이 {afterSecond - afterFirst}행을 또 넣었다(보고 적재 {run2.TotalInserted}).");
     }
